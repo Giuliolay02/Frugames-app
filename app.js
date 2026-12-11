@@ -163,7 +163,8 @@
   const GH_KEY = "frugames-github", SYNC_KEY = "frugames-sync";
   const readKey = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch { return null; } };
   async function gh(conf, path, opts = {}) {
-    const res = await fetch(`https://api.github.com/repos/${conf.repo}/${path}`, {cache: "no-store", ...opts,
+    // Niente "/" finale: per ".../Frugames/" GitHub rifiuta il controllo CORS e il browser dice solo "Failed to fetch".
+    const res = await fetch(`https://api.github.com/repos/${conf.repo}${path ? "/" + path : ""}`, {cache: "no-store", ...opts,
       headers: {Authorization: `Bearer ${conf.token}`, Accept: "application/vnd.github+json", ...(opts.body ? {"Content-Type": "application/json"} : {})}});
     if (!res.ok) {
       const error = new Error(res.status === 401 ? "la chiave GitHub non è valida o è scaduta."
