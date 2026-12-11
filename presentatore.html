@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frugames · Presentatore</title>
+  <link rel="icon" href="frugamesLogo.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, sans-serif; background: #1b1126; color: #f3ecf8; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #2a1a3a; border-bottom: 1px solid #73518e; }
+    header img { width: 34px; height: 34px; }
+    header h1 { margin: 0; font-size: 1.05rem; flex: 1; }
+    header small { opacity: .7; font-weight: 400; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #c0392b; }
+    .dot.on { background: #2ecc71; }
+    main { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+    .head { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: #cdb6e0; font-weight: 800; }
+    .q { font-size: 1.25rem; font-weight: 600; line-height: 1.35; white-space: pre-line; }
+    .a { font-size: 1.7rem; font-weight: 900; color: #8ff0b7; padding: 10px 14px; border-radius: 12px; background: #1f9d5526; border: 1px solid #8ff0b7; white-space: pre-line; }
+    .a.hidden { color: transparent; text-shadow: 0 0 14px #8ff0b7aa; user-select: none; }
+    .list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .list li { padding: 6px 10px; border-radius: 8px; background: #ffffff0d; }
+    .note { opacity: .85; font-style: italic; white-space: pre-line; }
+    .rank { border-top: 1px solid #73518e; padding-top: 8px; }
+    .rank h3 { margin: 0 0 6px; font-size: .95rem; }
+    .rank div { display: flex; justify-content: space-between; padding: 2px 4px; }
+    .rank div:first-of-type { color: #f6c61b; font-weight: 800; }
+    footer { padding: 10px; background: #2a1a3a; border-top: 1px solid #73518e; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    footer button { padding: 14px 6px; border-radius: 12px; border: 1px solid #8b66a9; background: #ffffff14; color: inherit; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+    footer button:active { background: #ffffff33; }
+    footer .main { grid-column: span 2; background: #f6c61b; color: #2a1a05; border-color: #f6c61b; }
+    footer .ok { background: #1f9d5540; }
+    footer .ko { background: #c0392b40; }
+    .nums { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+    .nums button { padding: 10px 0; }
+    .idle { opacity: .6; text-align: center; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="frugamesLogo.png" alt="">
+    <h1 id="game">Presentatore <small id="serata"></small></h1>
+    <button type="button" id="hide" title="Nascondi la risposta (se qualcuno sbircia)">🙈</button>
+    <span class="dot" id="dot" title="Collegamento con la finestra del gioco"></span>
+  </header>
+  <main id="main"><p class="idle">In attesa della finestra del gioco… (va aperta su questo stesso PC, dallo stesso browser)</p></main>
+  <footer>
+    <button type="button" data-key="ArrowLeft">← Indietro</button>
+    <button type="button" class="main" data-key=" ">Spazio · avanti / rivela</button>
+    <button type="button" data-key="ArrowRight">Avanti →</button>
+    <button type="button" class="ok" data-key="ArrowUp">✓ Giusta (↑)</button>
+    <button type="button" class="ko" data-key="ArrowDown">✗ Sbagliata (↓)</button>
+    <button type="button" data-key="Enter">Invio</button>
+    <button type="button" data-key="Escape">← Menù (Esc)</button>
+    <div class="nums"></div>
+  </footer>
+  <script>
+    "use strict";
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+    const nums = document.querySelector(".nums");
+    nums.innerHTML = [..."12345678"].map(n => `<button type="button" data-key="${n}">${n}</button>`).join("");
+    let hide = false, last = null, seen = 0;
+    const chan = "BroadcastChannel" in window ? new BroadcastChannel("frugames-presentatore") : null;
+    function show(d) {
+      last = d; seen = Date.now();
+      document.getElementById("game").innerHTML = `${esc(d.game || "Frugames")} <small>${d.serata ? "· 🎉 " + esc(d.serata) : ""}</small>`;
+      const parts = [];
+      if (d.head) parts.push(`<div class="head">${esc(d.head)}</div>`);
+      if (d.q) parts.push(`<div class="q">${esc(d.q)}</div>`);
+      if (d.a) parts.push(`<div class="a ${hide ? "hidden" : ""}">${esc(d.a)}</div>`);
+      if (d.list?.length) parts.push(`<ul class="list">${d.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`);
+      if (d.note) parts.push(`<div class="note">${esc(d.note)}</div>`);
+      if (d.rank?.length) parts.push(`<div class="rank"><h3>🏆 Classifica della serata</h3>${[...d.rank].sort((a, b) => b.score - a.score).map(p => `<div><span>${esc(p.name)}</span><b>${p.score}</b></div>`).join("")}</div>`);
+      document.getElementById("main").innerHTML = parts.join("") || `<p class="idle">Niente da mostrare.</p>`;
+    }
+    if (!chan) document.getElementById("main").innerHTML = `<p class="idle">Questo browser non supporta il collegamento tra finestre.</p>`;
+    else {
+      chan.onmessage = e => { if (e.data && !e.data.cmd) show(e.data); };
+      chan.postMessage({cmd: "hello"});
+      // Segnale ogni 2 secondi: la finestra del gioco prepara i dati solo finché il presentatore è aperto.
+      setInterval(() => { document.getElementById("dot").classList.toggle("on", Date.now() - seen < 5000); chan.postMessage({cmd: Date.now() - seen > 4000 ? "hello" : "ping"}); }, 2000);
+    }
+    document.addEventListener("click", e => {
+      const b = e.target.closest("[data-key]");
+      if (b && chan) chan.postMessage({cmd: "key", key: b.dataset.key});
+    });
+    document.getElementById("hide").addEventListener("click", () => { hide = !hide; if (last) show(last); });
+    // Anche i tasti premuti qui vanno al gioco.
+    document.addEventListener("keydown", e => {
+      if (!chan || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (/^(Arrow(Left|Right|Up|Down)|Enter|Escape|[ 1-8a-zA-Z])$/.test(e.key)) { e.preventDefault(); chan.postMessage({cmd: "key", key: e.key}); }
+    });
+  </script>
+</body>
+</html>
