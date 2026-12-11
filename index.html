@@ -85,6 +85,7 @@
     .menu-head .logo-heading { margin: 0; line-height: 0; }
     .menu-footer { min-height: 26px; color: var(--muted); font-size: .9rem; line-height: 1.5; }
     .menu-footer div + div { margin-top: 4px; }
+    .landing .menu-footer { text-align: center; min-height: 0; font-size: .8rem; opacity: .8; }
 
     .logo-button { display: inline-block; width: clamp(150px, min(26vw, 28vh), 320px); padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 1000px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .logo-float, .logo-tilt, .logo-spin { display: block; transform-style: preserve-3d; }
@@ -689,6 +690,24 @@
     .br-rank li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 18px; border-radius: 12px; background: #ffffff0d; border: 1px solid #73518e; font-size: 1.2rem; font-weight: 700; }
     .br-rank li.is-first { background: #1f9d5540; border-color: #8ff0b7; font-size: 1.45rem; }
     @media (max-width: 780px) { .jp-board { gap: 5px; } .jp-cat { min-height: 40px; padding: 4px; } .jp-team { min-width: 0; } }
+    /* Telefono in orizzontale (circa 873×393): poca altezza, quindi tutto più basso perché le caselle restino leggibili. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .app:has(.view.jp) { padding: 6px 0; }
+      .view.jp { gap: 6px; }
+      .jp-panel { padding: 6px !important; }
+      .jp-board { gap: 4px; }
+      .jp-cat { min-height: 0; padding: 3px 4px; font-size: .72rem; letter-spacing: .02em; border-radius: 8px; }
+      .jp-cell { padding: 0; line-height: 1; font-size: clamp(.9rem, 6.5vh, 1.6rem); border-width: 2px; border-radius: 8px; box-shadow: 0 2px 0 #0004; }
+      .jp-cell.is-locked { font-size: clamp(.8rem, 5vh, 1.3rem); }
+      .jp-teams { gap: 8px; }
+      .jp-team { padding: 2px 6px; gap: 6px; }
+      .jp-team-info { flex-direction: row; gap: 8px; }
+      .jp-team-name, .jp-team.is-turn .jp-team-name { font-size: .9rem; }
+      .jp-team.is-turn .jp-team-name::before { content: "TOCCA A "; display: inline; font-size: .7em; }
+      .jp-team-score { font-size: 1.2rem; }
+      .jp-team.is-turn { transform: none; margin: 0; }
+      .jp-pt { min-width: 38px; height: 38px; padding: 0 8px; font-size: 1rem; }
+    }
 
     /* ===== App e tablet (app.js) ===== */
     .app-tools { position: absolute; top: 14px; right: 14px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100% - 28px); }

@@ -310,7 +310,7 @@
     overlay.innerHTML = `<div class="ed-dialog ed-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="app-dlg-title">
         <h3 id="app-dlg-title">📦 Trasferisci quiz</h3>
         ${welcome ? `<div class="ed-note is-warn"><span>Su questo tablet non ci sono ancora quiz: carica il pacchetto preparato sul PC.</span></div>` : ""}
-        <p class="app-where">${TABLET ? "📱 Questo è il <b>tablet</b>" : "💻 Questo è il <b>PC</b>"}: <span data-app-count>conto i quiz…</span></p>
+        <p class="app-where">${TABLET ? "📱 Questo è il <b>tablet</b>" : "💻 Questo è il <b>PC</b>"}: <span data-app-count>conto i quiz…</span> · Frugames versione ${typeof FRU_VERSION === "string" ? FRU_VERSION : "?"}</p>
         <div class="app-steps">
           <div class="app-step">
             <h4>⬇️ Crea il pacchetto</h4>

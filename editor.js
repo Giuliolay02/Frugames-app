@@ -395,6 +395,8 @@ const edFem = m => /^(domanda|categoria|cella|lettera)/.test(edUnit(m));
 const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
+// Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
+const FRU_VERSION = "1.2";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -412,6 +414,7 @@ function landingHtml() {
         <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="write"><span class="landing-icon">✏️</span><h2>Scrivi i quiz</h2><p>Domande sfuse, bozze e quiz completi di ogni gioco.</p></button>
         <button class="tile tile--active landing-tile" type="button" data-ses="open"><span class="landing-icon">🎉</span><h2>Serate</h2><p>Scegli i giochi della serata e giocali quando vuoi, anche a punti.</p></button>
       </div>
+      <footer class="menu-footer">Frugames versione ${FRU_VERSION}</footer>
     </section>`;
 }
 
