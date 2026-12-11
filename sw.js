@@ -4,7 +4,7 @@
       tablet (IndexedDB) e qui si risponde alle stesse richieste a cui risponde server.ps1 sul PC
       (/__list, /__dirs, /__write, /__delete, /__all e i file dentro quiz/ e test/).
    Va registrato solo fuori dal PC (vedi app.js). Cambia VERSION quando cambi i file dell'app. */
-const VERSION = "frugames-2026-12-11-2008";
+const VERSION = "frugames-2026-12-11-2052";
 const SHELL = ["./", "index.html", "editor.js", "sessione.js", "app.js", "presentatore.html", "frugamesLogo.png",
   "manifest.webmanifest", "icone/icona-180.png", "icone/icona-192.png", "icone/icona-512.png", "icone/icona-maskable-512.png"];
 const BASE = new URL(self.registration.scope).pathname;
@@ -70,7 +70,9 @@ async function api(name, url, request) {
     }
     if (name === "__all") return json(sortIt((await allPaths()).filter(okPath)));
     const path = (url.searchParams.get("path") || "").replace(/\\/g, "/").replace(/^\/+/, "");
-    if (request.method !== "POST" || !okPath(path) || !WRITABLE.test(path)) return json({ok: false, error: "percorso non permesso"}, 403);
+    // Come server.ps1: solo l'app stessa (header X-Frugames) può salvare o cancellare, non un modulo di un altro sito.
+    if (request.method !== "POST" || request.mode === "navigate" || request.headers.get("X-Frugames") !== "1"
+      || !okPath(path) || !WRITABLE.test(path)) return json({ok: false, error: "percorso non permesso"}, 403);
     if (name === "__write") {
       const data = await request.arrayBuffer();
       await putFile(path, new Blob([data], {type: typeOf(path)}));
@@ -84,7 +86,9 @@ async function api(name, url, request) {
 async function quizFile(path) {
   try {
     const blob = await getFile(path);
-    if (blob) return new Response(blob, {headers: {"Content-Type": typeOf(path), "Cache-Control": "no-store"}});
+    // "sandbox": un file .html dei quiz aperto come pagina non può eseguire codice (il gioco lo legge lo stesso).
+    if (blob) return new Response(blob, {headers: {"Content-Type": typeOf(path), "Cache-Control": "no-store",
+      "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"}});
   } catch {}
   return new Response("Non trovato", {status: 404, headers: {"Content-Type": TYPES.txt}});
 }

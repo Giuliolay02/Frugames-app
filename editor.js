@@ -15,6 +15,8 @@
 
 /* ---------- Utilità ---------- */
 const edId = () => Math.random().toString(36).slice(2, 10);
+// Un id letto da un file entra nell'HTML: se non è una parola semplice (file ricevuto da altri) se ne fa uno nuovo.
+const edSafeId = id => typeof id === "string" && /^[\w-]{1,40}$/.test(id) ? id : edId();
 const edClone = o => JSON.parse(JSON.stringify(o));
 const edEsc = s => escapeHtml(s ?? "");
 // Testo su una riga sola (i file dei quiz sono a righe).
@@ -396,7 +398,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.2";
+const FRU_VERSION = "1.3";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -422,7 +424,7 @@ function landingHtml() {
 async function edLoadGame(m) {
   const spec = ED_SPECS[m], base = edBase(m);
   const sfuse = await edReadJson(edSfusePath(m), {items: []});
-  sfuse.items = (sfuse.items || []).map(s => ({id: s.id || edId(), data: s.data || {}, used: s.used || []}));
+  sfuse.items = (sfuse.items || []).map(s => ({id: edSafeId(s.id), data: s.data || {}, used: s.used || []}));
   const bozze = [];
   if (edHasBozze(m)) for (const f of await edList(edBozzeDir(m), /\.json$/i)) {
     const path = edBozzeDir(m) + "/" + f;
@@ -1166,7 +1168,7 @@ const edBozzaLabel = name => `Bozza «${name}»`;
 
 async function edReadBozza(path) {
   const b = JSON.parse(await fetchText(path));
-  const doc = {type: "bozza", path, name: b.name, header: b.header || {}, items: (b.items || []).map(it => ({id: it.id || edId(), from: it.from || null, fromTotale: !!it.fromTotale, data: it.data || {}}))};
+  const doc = {type: "bozza", path, name: b.name, header: b.header || {}, items: (b.items || []).map(it => ({id: edSafeId(it.id), from: it.from || null, fromTotale: !!it.fromTotale, data: it.data || {}}))};
   if (edSpec().pool) doc.cats = edCatsOf(b.cats, doc.items.map(it => it.data));
   return doc;
 }

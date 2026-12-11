@@ -121,7 +121,7 @@ function sesEditHtml() {
             <label class="ed-field"><span class="ed-lab">Domande</span><select class="g3-input" data-sesf="src" data-i="${i}">${src ? src.map(s => `<option value="${edEsc(s.v)}" ${s.v === (g.src || "") ? "selected" : ""}>${edEsc(s.label)}</option>`).join("") || `<option value="">(nessun file)</option>` : `<option>Carico…</option>`}</select></label>
             ${sesHasOrder(g.m) ? `<label class="ed-field ed-narrow"><span class="ed-lab">Ordine delle domande</span><select class="g3-input" data-sesf="order" data-i="${i}"><option value="file" ${g.order !== "random" ? "selected" : ""}>📄 Come nel file</option><option value="random" ${g.order === "random" ? "selected" : ""}>🔀 Casuale</option></select></label>` : ""}
             <label class="ed-field ed-narrow"><span class="ed-lab">A punti si gioca</span><select class="g3-input" data-sesf="teams" data-i="${i}"><option value="0" ${g.teams ? "" : "selected"}>👤 Da soli</option><option value="1" ${g.teams ? "selected" : ""}>👥 A squadre</option></select></label>
-            ${g.teams ? `<label class="ed-field ed-narrow"><span class="ed-lab">Squadre</span><input class="g3-input" type="number" min="2" max="8" data-sesf="count" data-i="${i}" value="${g.count || 2}"></label>` : ""}
+            ${g.teams ? `<label class="ed-field ed-narrow"><span class="ed-lab">Squadre</span><input class="g3-input" type="number" min="2" max="8" data-sesf="count" data-i="${i}" value="${Number(g.count) || 2}"></label>` : ""}
           </div></div>
         <div class="ed-card-actions">
           <button class="plain-button" type="button" data-ses="gmove" data-i="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Sposta su">↑</button>

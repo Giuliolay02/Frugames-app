@@ -158,6 +158,19 @@
     }
     @media (min-width: 1100px) { .tiles.tiles--many { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
     @media (orientation: landscape) and (min-width: 900px) and (max-width: 1099px) { .tiles.tiles--many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    /* Telefono in orizzontale (circa 873×393): 5 colonne con solo icona e nome, logo piccolo, così il menù sta in una schermata. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .app:has(.tiles--many) { padding: 8px 0; }
+      .menu:has(.tiles--many) { gap: 8px; }
+      .menu:has(.tiles--many) .logo-button { width: 64px; }
+      .menu:has(.tiles--many) .mode-toggle[data-ses="presenter"] { top: 14px !important; right: auto; left: 110px; }
+      .tiles.tiles--many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+      .tiles--many .tile { padding: 8px 10px; gap: 0; border-radius: 14px; min-height: 60px; justify-content: center; }
+      .tiles--many .tile-icon { top: 6px; right: 8px; font-size: 1.3rem; }
+      .tiles--many .tile h2 { padding-right: 1.8rem; font-size: .95rem; }
+      .tiles--many .tile p, .tiles--many .tile-bottom { display: none; }
+      .menu:has(.tiles--many) .menu-footer:empty { display: none; }
+    }
     @media (min-width: 1400px) { .app { width: min(1640px, calc(100% - 80px)); } }
     @media (max-width: 1050px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Tablet in verticale: tre colonne, così il menù completo sta quasi tutto in una schermata. */
@@ -302,6 +315,10 @@
       .identity { width: clamp(100px, 23vw, 170px); }
       .facts-list { gap: 4px; }
       .fact { grid-template-columns: minmax(48px, 19%) minmax(0, 1fr); gap: 6px; padding: 3px 5px; }
+      /* Telefono in verticale: i tasti in alto non devono finire sopra il logo. */
+      .landing .app-tools { position: static; justify-content: center; max-width: none; }
+      .menu:not(.landing) .menu-head { padding-top: 62px; }
+      .menu:has(.mode-toggle[data-ses="presenter"]) .menu-head { padding-top: 102px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; }
@@ -707,6 +724,16 @@
       .jp-team-score { font-size: 1.2rem; }
       .jp-team.is-turn { transform: none; margin: 0; }
       .jp-pt { min-width: 38px; height: 38px; padding: 0 8px; font-size: 1rem; }
+      /* Scelta delle squadre: tutto in una schermata, con "Nuova partita →" visibile senza scorrere. */
+      .view.jp .game-panel { padding: 8px 14px; }
+      .view.jp .g3-setup { gap: 8px; }
+      .view.jp .g3-setup h2 { font-size: 1.3rem; margin: 0; }
+      .view.jp .g3-round { width: 44px; height: 44px; font-size: 1.4rem; }
+      .jp-count-value { min-width: 90px; font-size: 2.2rem; padding: 0 10px; }
+      .view.jp .g3-names { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 10px; }
+      .view.jp .g3-names label { font-size: 0; gap: 0; }   /* "SQUADRA 1" è già scritto dentro il campo */
+      .view.jp .g3-names .g3-input { padding: 6px 10px; }
+      .view.jp .jp-lockpick .plain-button, .view.jp .g3-setup-actions .nav-button { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }
     }
 
     /* ===== App e tablet (app.js) ===== */

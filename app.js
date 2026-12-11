@@ -248,7 +248,7 @@
     for (const p of plan.up) upload[p] = localBytes[p];
     let merged = 0, copies = 0;
     for (const p of plan.both) {
-      progress(`Unisco le modifiche di ${p.split("/").pop()}…`);
+      progress(`Unisco le modifiche di ${esc(p.split("/").pop())}…`);
       const theirs = await blobBytes(remote[p]), b = base[p] ? parse(await blobBytes(base[p])) : {items: []};
       const m = parse(localBytes[p]), t = parse(theirs);
       if (/\.json$/i.test(p) && mergeable(b, m, t)) {
