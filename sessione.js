@@ -1,11 +1,11 @@
 "use strict";
 /* =====================================================================
-   FRUGAMES — SERATE e SCHERMO DEL PRESENTATORE
-   Serata: una scaletta di giochi, ognuno con il suo file di domande, preparata prima
+   FRUGAMES — SESSIONI e SCHERMO DEL PRESENTATORE
+   Sessione: una scaletta di giochi, ognuno con il suo file di domande, preparata prima
    (quiz/_sessioni/<nome>.json). Avviata, mostra solo i suoi giochi come il menù e si sceglie via via cosa fare. Si può giocare a punti: i giocatori
    si scrivono una volta sola, ogni gioco si fa da soli o a squadre, e alla fine di ogni
-   gioco i punti vanno nella classifica della serata (a squadre: a ogni componente).
-   La serata in corso resta salvata nel browser: ricaricando la pagina si riprende.
+   gioco i punti vanno nella classifica della sessione (a squadre: a ogni componente).
+   La sessione in corso resta salvata nel browser: ricaricando la pagina si riprende.
    Presentatore: presentatore.html, una seconda finestra con domanda, risposta e comandi
    del gioco in corso (si parlano con un BroadcastChannel, sullo stesso PC).
    Usa le funzioni di index.html e di editor.js; tutto gira dopo che la pagina è pronta.
@@ -20,7 +20,7 @@ const sesTeamDefault = m => [4, 14, 15].includes(m);       // giochi nati a squa
 const sesGameName = m => gameTitle(m) || "Gioco " + m;
 
 let ses = {view: "home", list: [], edit: null, start: null, sources: {}, err: "", msg: ""};
-let sesRun = null;   // la serata in corso
+let sesRun = null;   // la sessione in corso
 let sesBack = null;  // per tornare al gioco appena lasciato (solo finché la pagina resta aperta)
 
 function sesSaveRun() {
@@ -46,7 +46,7 @@ async function sesSources(m) {
   const rel = p => p.slice(dataRoot().length + 1), show = f => fileShow(f.replace(/\.(txt|html?)$/i, ""));
   let list = [];
   try {
-    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: (m === 7 ? "Partita: " : "Quiz a parte: ") + f.name}))];
+    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: "Gruppo: " + f.name}))];
     else if (m === 4) { await loadJpList(); list = jpGroups.flatMap(g => g.files.map(i => ({v: rel(jpFiles[i].path), label: (jpGroups.length > 1 ? g.name + " · " : "") + show(jpFiles[i].name)}))); }
     else if (m === 12) { await loadLgList(); list = lgGroups.flatMap(g => g.files.map(i => ({v: rel(lgFiles[i].path), label: (lgGroups.length > 1 ? g.name + " · " : "") + show(lgFiles[i].name)}))); }
     else if (m === 13) { await loadPpList(); list = ppGroups.flatMap(g => g.files.map(i => ({v: rel(ppFiles[i].path), label: (ppGroups.length > 1 ? g.name + " · " : "") + show(ppFiles[i].name)}))); }
@@ -61,15 +61,15 @@ const sesNotes = () => `${ses.err ? `<div class="ed-note is-error" role="alert">
     ${ses.msg ? `<div class="ed-note is-ok">${edEsc(ses.msg)} <button type="button" data-ses="noteclose">✕</button></div>` : ""}`;
 
 function sesHtml() {
-  // Serata avviata: stessa schermata del menù dei giochi.
+  // Sessione avviata: stessa schermata del menù dei giochi.
   if (SERVED && ((ses.view === "run" && sesRun) || (ses.view === "start" && ses.start))) return sesShell(ses.view === "start" ? sesStartHtml() : sesRunHtml());
   const top = `<div class="game-top">
       <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ses="landing">← Menù</button>
-        ${ses.view !== "home" ? `<button class="plain-button" type="button" data-ses="home">← Serate</button>` : ""}</div>
-      <div class="progress">🎉 Serate${testMode ? " · 🧪 cartella test" : ""}</div>
+        ${ses.view !== "home" ? `<button class="plain-button" type="button" data-ses="home">← Sessioni</button>` : ""}</div>
+      <div class="progress">🎉 Sessioni${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
   let body;
-  if (!SERVED) body = `<div class="ed-empty">Per le serate apri Frugames con <strong>Avvia Frugames.bat</strong>.</div>`;
+  if (!SERVED) body = `<div class="ed-empty">Per le sessioni apri Frugames con <strong>Avvia Frugames.bat</strong>.</div>`;
   else if (ses.view === "edit") body = sesEditHtml();
   else body = sesHomeHtml();
   return `<section class="view ed ses">${top}<div class="game-panel ed-panel" id="ses-main">${sesNotes()}${body}</div></section>`;
@@ -79,10 +79,10 @@ function sesShell(inner) {
   return `
     <section class="view menu ses-menu">
       <header class="menu-head">
-        <div class="eyebrow">Serata giochi</div>
+        <div class="eyebrow">Sessione giochi</div>
         <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
       </header>
-      <button class="home-back" type="button" data-ses="home">← Serate</button>
+      <button class="home-back" type="button" data-ses="home">← Sessioni</button>
       <button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>
       ${ses.err || ses.msg ? `<div class="ses-notes">${sesNotes()}</div>` : ""}
       ${inner}
@@ -92,14 +92,14 @@ function sesShell(inner) {
 function sesHomeHtml() {
   const r = sesRun, n = r ? r.played.filter(Boolean).length : 0;
   const run = r ? `<div class="ses-running">
-      <div><strong>Serata in corso: ${edEsc(r.name)}</strong><small>${n} ${n === 1 ? "gioco fatto" : "giochi fatti"} su ${r.games.length}${r.points ? " · a punti" : ""}</small></div>
+      <div><strong>Sessione in corso: ${edEsc(r.name)}</strong><small>${n} ${n === 1 ? "gioco fatto" : "giochi fatti"} su ${r.games.length}${r.points ? " · a punti" : ""}</small></div>
       <button class="plain-button confirm" type="button" data-ses="resume">▶ Riprendi</button>
-      <button class="plain-button ed-del" type="button" data-ses="close">Chiudi la serata</button>
+      <button class="plain-button ed-del" type="button" data-ses="close">Chiudi la sessione</button>
     </div>` : "";
-  return `<h2 class="ed-title">🎉 Serate</h2>
-    <p class="ed-help">Una serata è l'elenco dei giochi da fare, ognuno con le sue domande. Preparala prima, poi avviala: compaiono solo i suoi giochi e scegli via via quale fare. Se vuoi, si gioca a punti con la classifica della serata.</p>
+  return `<h2 class="ed-title">🎉 Sessioni</h2>
+    <p class="ed-help">Una sessione è l'elenco dei giochi da fare, ognuno con le sue domande. Preparala prima, poi avviala: compaiono solo i suoi giochi e scegli via via quale fare. Se vuoi, si gioca a punti con la classifica della sessione.</p>
     ${run}
-    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ses="new">+ Nuova serata</button></div>
+    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ses="new">+ Nuova sessione</button></div>
     <div class="ed-cards">${ses.list.length ? ses.list.map((s, i) => `<div class="ed-card">
         <span class="ed-num">🎉</span>
         <div class="ed-card-text"><strong>${edEsc(s.name)}</strong><small>${s.broken ? "file non leggibile" : s.games.length ? s.games.map(g => edEsc(sesGameName(g.m))).join(" · ") : "nessun gioco"}</small></div>
@@ -107,7 +107,7 @@ function sesHomeHtml() {
           <button class="plain-button confirm" type="button" data-ses="startpick" data-i="${i}" ${s.games.length ? "" : "disabled"}>▶ Avvia</button>
           <button class="plain-button" type="button" data-ses="edit" data-i="${i}">Modifica</button>
           <button class="plain-button ed-del" type="button" data-ses="del" data-i="${i}" aria-label="Elimina">🗑</button></div>
-      </div>`).join("") : `<div class="ed-empty">Nessuna serata preparata. Inizia con «+ Nuova serata».</div>`}</div>`;
+      </div>`).join("") : `<div class="ed-empty">Nessuna sessione preparata. Inizia con «+ Nuova sessione».</div>`}</div>`;
 }
 
 function sesEditHtml() {
@@ -119,6 +119,10 @@ function sesEditHtml() {
         <div class="ses-row-main"><strong>${gameIcon(g.m)} ${edEsc(sesGameName(g.m))}</strong>
           <div class="ses-row-opts">
             <label class="ed-field"><span class="ed-lab">Domande</span><select class="g3-input" data-sesf="src" data-i="${i}">${src ? src.map(s => `<option value="${edEsc(s.v)}" ${s.v === (g.src || "") ? "selected" : ""}>${edEsc(s.label)}</option>`).join("") || `<option value="">(nessun file)</option>` : `<option>Carico…</option>`}</select></label>
+            <div class="ses-src-actions">
+              <button class="plain-button ed-small" type="button" data-ses="srcedit" data-i="${i}" ${src && src.some(s => s.v === (g.src || "")) ? "" : "disabled"}>✎ Modifica questo</button>
+              <button class="plain-button ed-small" type="button" data-ses="srcnew" data-i="${i}">+ ${g.m === 14 ? "Nuovo quiz" : ED_SPECS[g.m]?.kind === "groups" ? "Nuovo (bozza)" : "Nuovo gruppo"}</button>
+            </div>
             ${sesHasOrder(g.m) ? `<label class="ed-field ed-narrow"><span class="ed-lab">Ordine delle domande</span><select class="g3-input" data-sesf="order" data-i="${i}"><option value="file" ${g.order !== "random" ? "selected" : ""}>📄 Come nel file</option><option value="random" ${g.order === "random" ? "selected" : ""}>🔀 Casuale</option></select></label>` : ""}
             <label class="ed-field ed-narrow"><span class="ed-lab">A punti si gioca</span><select class="g3-input" data-sesf="teams" data-i="${i}"><option value="0" ${g.teams ? "" : "selected"}>👤 Da soli</option><option value="1" ${g.teams ? "selected" : ""}>👥 A squadre</option></select></label>
             ${g.teams ? `<label class="ed-field ed-narrow"><span class="ed-lab">Squadre</span><input class="g3-input" type="number" min="2" max="8" data-sesf="count" data-i="${i}" value="${Number(g.count) || 2}"></label>` : ""}
@@ -129,16 +133,18 @@ function sesEditHtml() {
           <button class="plain-button ed-del" type="button" data-ses="gdel" data-i="${i}" aria-label="Togli">🗑</button></div>
       </div>`;
   }).join("");
-  return `<h2 class="ed-title">✎ ${e.path ? "Modifica la serata" : "Nuova serata"}</h2>
-    <div class="ed-header"><label class="ed-field ed-wide"><span class="ed-lab">Nome della serata</span><input class="g3-input" type="text" id="ses-name" value="${edEsc(e.name)}" placeholder="Serata di sabato" autocomplete="off"></label></div>
-    <p class="ed-help">I giochi della serata, nell'ordine in cui compaiono (durante la serata si giocano in qualunque ordine). Per ognuno scegli le domande. «Da soli / A squadre» vale quando la serata si gioca a punti: le squadre si compongono prima di ogni gioco.</p>
+  return `<h2 class="ed-title">✎ ${e.path ? "Modifica la sessione" : "Nuova sessione"}</h2>
+    <div class="ed-header"><label class="ed-field ed-wide"><span class="ed-lab">Nome della sessione</span><input class="g3-input" type="text" id="ses-name" value="${edEsc(e.name)}" placeholder="Sessione di sabato" autocomplete="off"></label></div>
+    <p class="ed-help">I giochi della sessione, nell'ordine in cui compaiono (durante la sessione si giocano in qualunque ordine). Per ognuno scegli le domande. «Da soli / A squadre» vale quando la sessione si gioca a punti: le squadre si compongono prima di ogni gioco.</p>
     <div class="ed-cards">${rows || `<div class="ed-empty">Ancora nessun gioco: aggiungine uno qui sotto.</div>`}</div>
-    <div class="ed-toolbar">
-      <select class="g3-input ses-add" id="ses-add">${ED_ORDER.map(m => `<option value="${m}">${edEsc(sesGameName(m))}</option>`).join("")}</select>
-      <button class="plain-button" type="button" data-ses="gadd">+ Aggiungi gioco</button>
+    <div class="ses-addbox">
+      <label class="ed-field"><span class="ed-lab">Gioco da aggiungere</span><select class="g3-input ses-add" id="ses-add">${ED_ORDER.map(m => `<option value="${m}">${gameIcon(m)} ${edEsc(sesGameName(m))}</option>`).join("")}</select></label>
+      <button class="plain-button" type="button" data-ses="gadd">+ Aggiungi alla sessione</button>
+    </div>
+    <div class="ed-toolbar ses-savebar">
       <span class="ed-spacer"></span>
-      <button class="plain-button" type="button" data-ses="home">Annulla</button>
-      <button class="plain-button confirm" type="button" data-ses="save">💾 Salva la serata</button>
+      <button class="plain-button" type="button" data-ses="cancel">✕ Annulla le modifiche</button>
+      <button class="plain-button confirm" type="button" data-ses="save">💾 Salva la sessione</button>
     </div>`;
 }
 
@@ -147,7 +153,7 @@ const sesSeg = (act, on, opts) => opts.map(([v, label]) => `<button class="plain
 function sesStartHtml() {
   const st = ses.start;
   return `<div class="pick-src"><div class="pick-card">
-      <div class="pick-head"><span class="pick-eyebrow">Serata</span><h2>${edEsc(st.name)}</h2></div>
+      <div class="pick-head"><span class="pick-eyebrow">Sessione</span><h2>${edEsc(st.name)}</h2></div>
       <div class="order-pick"><span>Si gioca a punti?</span>${sesSeg("spoints", st.points ? "1" : "0", [["1", "🏆 Sì, con la classifica"], ["0", "🎈 No, solo per giocare"]])}</div>
       ${st.points ? `<h3 class="pick-sub">Quanti giocatori?</h3>
         <div class="g3-count">
@@ -157,12 +163,12 @@ function sesStartHtml() {
         </div>
         <div class="g3-names">${Array.from({length: st.count}, (_, i) => `<label>Giocatore ${i + 1}<input class="g3-input" type="text" data-sesname="${i}" value="${edEsc(st.names[i] || "")}" placeholder="Giocatore ${i + 1}" autocomplete="off" ${i ? "" : "data-focus"}></label>`).join("")}</div>` : ""}
       <div class="g3-setup-actions">
-        <button class="plain-button" type="button" data-ses="home">← Serate</button>
-        <button class="nav-button nav-button--next" type="button" data-ses="begin">Inizia la serata →</button></div>
+        <button class="plain-button" type="button" data-ses="home">← Sessioni</button>
+        <button class="nav-button nav-button--next" type="button" data-ses="begin">Inizia la sessione →</button></div>
     </div></div>`;
 }
 
-// Classifica della serata.
+// Classifica della sessione.
 function sesRankList() {
   if (!sesRun?.points) return [];
   return sesRun.players.map(name => ({name, score: sesRun.totals[name] || 0}));
@@ -176,7 +182,7 @@ function sesBarHtml() {
   return `<div class="ses-bar">
       <span class="ses-bar-title">🎉 ${edEsc(r.name)}</span>
       ${r.points ? `<div class="ses-chips">${list.map(p => `<span class="ses-chip ${pos(p) === 1 && p.score > 0 ? "is-first" : ""}">${medal(p)} ${edEsc(p.name)} <b>${p.score}</b></span>`).join("")}</div>` : `<span class="ses-bar-sub">si gioca senza punti</span>`}
-      <span class="ses-bar-actions">${back}<button class="plain-button" type="button" data-ses="finish">🏁 Fine serata</button></span>
+      <span class="ses-bar-actions">${back}<button class="plain-button" type="button" data-ses="finish">🏁 Fine sessione</button></span>
     </div>`;
 }
 
@@ -200,12 +206,12 @@ function sesRunHtml() {
   const r = sesRun, g = r.games[r.cur];
   if (r.phase === "end") {
     return `<div class="pick-src"><div class="pick-card">
-        <div class="pick-head"><span class="pick-eyebrow">${edEsc(r.name)}</span><h2>🏁 Fine serata!</h2></div>
+        <div class="pick-head"><span class="pick-eyebrow">${edEsc(r.name)}</span><h2>🏁 Fine sessione!</h2></div>
         ${r.points ? rankHtml(sesRankList()) : `<p class="ses-help">${r.played.filter(Boolean).length} giochi fatti. Alla prossima!</p>`}
         ${r.history.length ? `<details class="ses-history"><summary>Punti gioco per gioco</summary>${r.history.map(h => `<p><b>${edEsc(sesGameName(r.games[h.gi].m))}</b>: ${h.rows.map(x => `${edEsc(x.name)} ${x.score}`).join(" · ")}</p>`).join("")}</details>` : ""}
         <div class="g3-setup-actions">
           <button class="plain-button" type="button" data-ses="unfinish">← Torna ai giochi</button>
-          <button class="nav-button" type="button" data-ses="close">Chiudi la serata</button></div>
+          <button class="nav-button" type="button" data-ses="close">Chiudi la sessione</button></div>
       </div></div>`;
   }
   if (r.phase === "result" && g) {
@@ -235,7 +241,7 @@ function sesRunHtml() {
         <div class="g3-setup-actions">
           <button class="plain-button" type="button" data-ses="tiles">← Torna ai giochi</button>
           <button class="nav-button nav-button--next" type="button" data-ses="play" data-focus>Inizia →</button></div>
-        <p class="ses-help">Finita la partita, «← Serata» (o Esc) riporta qui per segnare i punti.</p>
+        <p class="ses-help">Finita la partita, «← Sessione» (o Esc) riporta qui per segnare i punti.</p>
       </div></div>`;
   }
   return sesTilesHtml();
@@ -258,8 +264,8 @@ function sesTeamsHtml() {
     </div>`;
 }
 
-/* ---------- La serata in corso ---------- */
-// Prima di un gioco: da soli o a squadre come scelto nella serata (la composizione delle squadre resta).
+/* ---------- La sessione in corso ---------- */
+// Prima di un gioco: da soli o a squadre come scelto nella sessione (la composizione delle squadre resta).
 function sesPrepareGame() {
   const r = sesRun, g = r.games[r.cur];
   if (!g) return;
@@ -283,7 +289,7 @@ function sesToTiles() {
   sesSaveRun();
 }
 
-// I giocatori (o le squadre) della serata entrano già scritti nel gioco.
+// I giocatori (o le squadre) della sessione entrano già scritti nel gioco.
 function sesPrime(m, names) {
   if (m === 3) g3Players = [...names];
   if (m === 4) jpTeams = names.map(n => ({name: n, score: 0}));
@@ -303,7 +309,7 @@ async function sesLaunch() {
       const how = {4: [loadJpList, () => jpFiles, jpChooseFile], 12: [loadLgList, () => lgFiles, lgChooseFile], 13: [loadPpList, () => ppFiles, ppChooseFile], 14: [loadTvList, () => tvFiles, tvChooseFile]}[m];
       await how[0]();
       const i = how[1]().findIndex(f => f.path === full);
-      if (i < 0) throw new Error("non trovo il file «" + g.src + "»: forse è stato spostato o rinominato. Modifica la serata.");
+      if (i < 0) throw new Error("non trovo il file «" + g.src + "»: forse è stato spostato o rinominato. Modifica la sessione.");
       if (m === 4) jpScreen = "list"; else if (m === 12) lgScreen = "list"; else if (m === 13) ppScreen = "list"; else tvScreen = "list";
       await startGame(m);          // con l'animazione del logo, come dal menù
       if (names) sesPrime(m, names);
@@ -311,7 +317,7 @@ async function sesLaunch() {
       if (m === 4 && names) { jpSetup.count = names.length; jpSetup.names = [...names]; renderFull(1, false); }
     }
   } catch (e) { errorMessage = e?.message || String(e); }
-  // Qualcosa non va (file mancante...): si torna alla serata con l'errore.
+  // Qualcosa non va (file mancante...): si torna alla sessione con l'errore.
   if (errorMessage || (!launching && step < 0)) {
     ses.err = sesGameName(m) + ": " + (errorMessage || "non è stato possibile avviare il gioco.");
     errorMessage = "";
@@ -332,7 +338,7 @@ function sesCapture(m) {
   return null;
 }
 
-// "← Menù" o Esc durante un gioco della serata: si torna alla serata (a punti: a segnare i punti).
+// "← Menù" o Esc durante un gioco della sessione: si torna alla sessione (a punti: a segnare i punti).
 function sesMenu() {
   if (!sesRun || sesRun.phase !== "playing" || area !== "play") return false;
   const r = sesRun, g = r.games[r.cur];
@@ -355,7 +361,7 @@ function sesMenu() {
   return true;
 }
 window.sesMenu = sesMenu;
-// Si sta giocando un gioco della serata: «← Menù» riporta alla serata.
+// Si sta giocando un gioco della sessione: «← Menù» riporta alla sessione.
 function sesInGame() { return !!sesRun && sesRun.phase === "playing" && area === "play"; }
 
 /* ---------- Azioni ---------- */
@@ -390,10 +396,28 @@ async function sesAction(act, ds, el) {
       }
       case "del": {
         const s = ses.list[Number(ds.i)];
-        if (!s || !confirm(`Eliminare la serata «${s.name}»? (Resta una copia di sicurezza in _backup.)`)) break;
+        if (!s || !confirm(`Eliminare la sessione «${s.name}»? (Resta una copia di sicurezza in _backup.)`)) break;
         await edDelete(s.path);
-        ses.msg = `Serata «${s.name}» eliminata.`;
+        ses.msg = `Sessione «${s.name}» eliminata.`;
         await sesLoadList(); sesRender();
+        break;
+      }
+      case "cancel": if (!confirm("Uscire senza salvare? Le modifiche alla sessione si perdono.")) break; ses.view = "home"; ses.err = ""; ses.msg = ""; await sesLoadList(); sesRender(); break;
+      // Dal modulo si va nell'editor a modificare il file scelto o a crearne uno nuovo; «← Sessione» riporta qui.
+      case "srcedit": case "srcnew": {
+        const e = ses.edit, i = Number(ds.i), g = e.games[i];
+        e.name = activeView.querySelector("#ses-name")?.value ?? e.name;
+        const before = (ses.sources[g.m] || []).map(s => s.v);
+        await edOpenForSession(g.m, act === "srcnew" ? null : g.src || "", async () => {
+          area = "session"; ses.view = "edit"; ses.err = ""; ses.msg = ""; step = -1;
+          renderFull(-1);
+          ses.sources = {};
+          for (const m of new Set(e.games.map(x => x.m))) await sesSources(m);
+          // Un file appena creato viene scelto subito.
+          const added = act === "srcnew" ? ses.sources[g.m].find(s => s.v && !before.includes(s.v)) : null;
+          if (added && e.games[i] === g) g.src = added.v;
+          sesRender();
+        });
         break;
       }
       case "gadd": {
@@ -407,22 +431,22 @@ async function sesAction(act, ds, el) {
       case "gdel": ses.edit.games.splice(Number(ds.i), 1); sesRender(); break;
       case "save": {
         const e = ses.edit, name = (activeView.querySelector("#ses-name")?.value || "").trim();
-        if (!name) throw new Error("Scrivi il nome della serata.");
+        if (!name) throw new Error("Scrivi il nome della sessione.");
         if (!e.games.length) throw new Error("Aggiungi almeno un gioco.");
         const bad = e.games.find(g => SES_FILE_GAMES.includes(g.m) && !g.src);
         if (bad) throw new Error(`${sesGameName(bad.m)}: scegli quale file giocare.`);
         const file = edFileName(name), path = SES_DIR() + "/" + file + ".json";
-        if (path !== e.path && ses.list.some(s => s.path.toLowerCase() === path.toLowerCase()) && !confirm(`C'è già una serata «${fileShow(file)}». Sostituirla?`)) break;
+        if (path !== e.path && ses.list.some(s => s.path.toLowerCase() === path.toLowerCase()) && !confirm(`C'è già una sessione «${fileShow(file)}». Sostituirla?`)) break;
         await edWrite(path, JSON.stringify({name, games: e.games}, null, 1));
         if (e.path && e.path.toLowerCase() !== path.toLowerCase()) await edDelete(e.path);
-        ses.msg = `Serata «${name}» salvata.`;
+        ses.msg = `Sessione «${name}» salvata.`;
         ses.view = "home"; ses.err = "";
         await sesLoadList(); sesRender();
         break;
       }
       case "startpick": {
         const s = ses.list[Number(ds.i)];
-        if (sesRun && !confirm(`C'è già la serata «${sesRun.name}» in corso. Chiuderla e iniziare questa?`)) break;
+        if (sesRun && !confirm(`C'è già la sessione «${sesRun.name}» in corso. Chiuderla e iniziare questa?`)) break;
         const prev = sesRun?.players || [];
         ses.start = {name: s.name, games: edClone(s.games), points: true, count: Math.max(2, prev.length || 4), names: [...prev]};
         ses.view = "start"; ses.err = ""; ses.msg = "";
@@ -452,7 +476,7 @@ async function sesAction(act, ds, el) {
       }
       case "resume": ses.view = "run"; ses.err = ""; ses.msg = ""; for (const m of new Set(r.games.map(g => g.m))) await sesSources(m); sesRender(); break;
       case "close":
-        if (!r || !confirm(`Chiudere la serata «${r.name}»?${r.points && r.phase !== "end" ? " La classifica della serata si perde." : ""}`)) break;
+        if (!r || !confirm(`Chiudere la sessione «${r.name}»?${r.points && r.phase !== "end" ? " La classifica della sessione si perde." : ""}`)) break;
         sesRun = null; sesBack = null; sesSaveRun(); ses.view = "home"; await sesLoadList(); sesRender();
         break;
       case "tiles": ses.err = ""; sesToTiles(); sesRender(); break;
@@ -476,7 +500,7 @@ async function sesAction(act, ds, el) {
         await sesLaunch();
         break;
       }
-      case "finish": if (confirm("Finire la serata e vedere la classifica finale?")) { r.phase = "end"; r.cur = null; ses.msg = ""; ses.err = ""; sesSaveRun(); sesRender(); } break;
+      case "finish": if (confirm("Finire la sessione e vedere la classifica finale?")) { r.phase = "end"; r.cur = null; ses.msg = ""; ses.err = ""; sesSaveRun(); sesRender(); } break;
       case "unfinish": ses.msg = ""; sesToTiles(); sesRender(); break;
       case "rstep": { const inp = activeView.querySelector(`[data-sesscore="${ds.i}"]`); inp.value = (Number(inp.value) || 0) + Number(ds.d); r.result[Number(ds.i)].score = Number(inp.value); sesSaveRun(); break; }
       case "commit": {
@@ -539,7 +563,7 @@ const prText = html => { const d = document.createElement("div"); d.innerHTML = 
 // Cosa vede il presentatore: domanda, risposta e dettagli del gioco in corso.
 function prInfo() {
   const info = {game: "", head: "", q: "", a: "", list: [], note: "", rank: sesRankList(), serata: sesRun ? sesRun.name : ""};
-  if (area === "session") return {...info, game: "🎉 Serata", note: sesRun ? ({result: "Si segnano i punti del gioco", end: "Serata finita", prep: "Si prepara: " + sesGameName(sesRun.games[sesRun.cur]?.m)}[sesRun.phase] || "Si sceglie il prossimo gioco") : "Scelta della serata"};
+  if (area === "session") return {...info, game: "🎉 Sessione", note: sesRun ? ({result: "Si segnano i punti del gioco", end: "Sessione finita", prep: "Si prepara: " + sesGameName(sesRun.games[sesRun.cur]?.m)}[sesRun.phase] || "Si sceglie il prossimo gioco") : "Scelta della sessione"};
   if (area !== "play" || step < 0) return {...info, game: "Frugames", note: "Nessun gioco in corso"};
   info.game = gameTitle(mode);
   const end = {...info, note: "Fine partita"};
@@ -632,10 +656,14 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ses-running small { opacity: .8; }
   .ses-row { align-items: flex-start; }
   .ses-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  .ses-row-opts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ses-row-opts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
   .ses-row-opts .ed-field { min-width: 150px; }
   .ses-row-opts .ed-field:first-child { flex: 1; min-width: 240px; }
+  .ses-row-opts .ed-field.ed-narrow { flex: 0 0 auto; }
   .ses-add { width: auto; min-width: 220px; }
+  .ses-src-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: -4px; }
+  .ses-addbox { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px; border: 1px dashed currentColor; border-radius: 12px; opacity: .95; }
+  .ses-savebar { border-top: 1px solid #fff2; padding-top: 12px; }
   .ses-menu .pick-card { position: relative; }
   .ses-notes { width: min(100%, 900px); margin: -24px auto 0; }
   .ses-help { margin: 0; color: var(--muted); text-align: center; }

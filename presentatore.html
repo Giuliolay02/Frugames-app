@@ -71,7 +71,7 @@
       if (d.a) parts.push(`<div class="a ${hide ? "hidden" : ""}">${esc(d.a)}</div>`);
       if (d.list?.length) parts.push(`<ul class="list">${d.list.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`);
       if (d.note) parts.push(`<div class="note">${esc(d.note)}</div>`);
-      if (d.rank?.length) parts.push(`<div class="rank"><h3>🏆 Classifica della serata</h3>${[...d.rank].sort((a, b) => b.score - a.score).map(p => `<div><span>${esc(p.name)}</span><b>${p.score}</b></div>`).join("")}</div>`);
+      if (d.rank?.length) parts.push(`<div class="rank"><h3>🏆 Classifica della sessione</h3>${[...d.rank].sort((a, b) => b.score - a.score).map(p => `<div><span>${esc(p.name)}</span><b>${p.score}</b></div>`).join("")}</div>`);
       document.getElementById("main").innerHTML = parts.join("") || `<p class="idle">Niente da mostrare.</p>`;
     }
     if (!chan) document.getElementById("main").innerHTML = `<p class="idle">Questo browser non supporta il collegamento tra finestre.</p>`;

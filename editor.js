@@ -4,8 +4,8 @@
    Per ogni gioco, nella sua cartella (quiz/<gioco>/ o test/<gioco>/):
    - _editor/sfuse.json      le domande sfuse (idee da validare); ognuna ricorda dove è stata usata
    - _editor/bozze/*.json    le bozze (Jeopardy, Categorie, Logic puzzle, Passaparola)
-   - giochi con un file solo → <file>.txt con tutte le domande + selezioni/*.txt (quiz a parte)
-   - Categorie               → categorie.txt (le categorie da 20 domande) + selezioni/*.txt (partite)
+   - giochi con un file solo → <file>.txt con tutte le domande + selezioni/*.txt (gruppi)
+   - Categorie               → categorie.txt (le categorie da 20 domande) + selezioni/*.txt (gruppi)
    - Domande secche          → _editor/tutte.json (tutte le domande, con o senza categoria) + un .txt per quiz
    - Jeopardy, Logic, Passaparola → un .txt per quiz, nelle sottocartelle delle categorie
    Jeopardy e Categorie lavorano a domande singole, ognuna con la sua categoria.
@@ -81,7 +81,7 @@ function edSortPts(list, get = x => x.data, emptyFirst = edView.emptyFirst) {
 }
 
 /* ---------- I giochi: campi dei moduli, lettura e scrittura dei file ----------
-   kind: single (un file con tutte le domande + quiz a parte) | groups (un file per quiz, in sottocartelle)
+   kind: single (un file con tutte le domande + gruppi) | groups (un file per quiz, in sottocartelle)
          | secche (Domande secche: tutte le domande in _editor/tutte.json + un file per quiz)
    pool: domande singole con categoria (need = quante ne servono per categoria)
    fields: i campi di una domanda (when(d, ctx): campo visibile solo in certi casi; ctx = "sfuse" | "doc")
@@ -362,9 +362,17 @@ const ED_SPECS = {
     sum: d => d.q, sub: d => d.a,
     read: text => ({items: parseAtempo(text).map(it => ({q: it.q, a: it.a}))}),
     write: (h, items) => items.map(d => `${edCell(d.q)} | ${edOne(d.a)}`).join("\n"),
-    check: text => { parseAtempo(text); }}
+    check: text => { parseAtempo(text); }},
+
+  16: {dir: "sbaglia", file: "sbaglia.txt", kind: "single",
+    fields: [{k: "q", label: "Domanda", type: "area", wide: true}, {k: "ok", label: "Risposta giusta", wide: true}, {k: "ko", label: "Risposta sbagliata", wide: true}],
+    blank: () => ({q: "", ok: "", ko: ""}),
+    sum: d => d.q, sub: d => `✓ ${d.ok || ""} · ✗ ${d.ko || ""}`,
+    read: text => ({items: parseSbaglia(text).map(it => ({q: it.q, ok: it.ok, ko: it.ko}))}),
+    write: (h, items) => items.map(d => `${edCell(d.q)} | ${edCell(d.ok)} | ${edCell(d.ko)}`).join("\n"),
+    check: text => { parseSbaglia(text); }}
 };
-const ED_ORDER = [14, 15, 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+const ED_ORDER = [14, 15, 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16];
 // Nomi di righe o colonne del Logic puzzle: "a | b | c" (senza i vuoti in fondo).
 function edLgNames(s) {
   const list = String(s || "").split("|").map(x => edOne(x));
@@ -398,7 +406,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.3";
+const FRU_VERSION = "1.4";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -406,15 +414,16 @@ function landingHtml() {
         <button class="pill-btn app-install" type="button" data-app="install">📲 Installa l'app</button>
         <button class="pill-btn app-fs" type="button" data-app="fs"><span class="fs-on">⛶ Schermo intero</span><span class="fs-off">✕ Esci dallo schermo intero</span></button>
         <button class="pill-btn" type="button" data-app="transfer">📦 Trasferisci quiz</button>
+        <button class="pill-btn" type="button" data-look="open">🎨 Aspetto</button>
       </div>
       <header class="menu-head">
-        <div class="eyebrow">Serata giochi</div>
+        <div class="eyebrow">Sessione giochi</div>
         <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
       </header>
       <div class="landing-choices">
-        <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="play"><span class="landing-icon">🎮</span><h2>Gioca</h2><p>Il menù dei giochi per la serata.</p></button>
+        <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="play"><span class="landing-icon">🎮</span><h2>Gioca</h2><p>Il menù dei giochi per la sessione.</p></button>
         <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="write"><span class="landing-icon">✏️</span><h2>Scrivi i quiz</h2><p>Domande sfuse, bozze e quiz completi di ogni gioco.</p></button>
-        <button class="tile tile--active landing-tile" type="button" data-ses="open"><span class="landing-icon">🎉</span><h2>Serate</h2><p>Scegli i giochi della serata e giocali quando vuoi, anche a punti.</p></button>
+        <button class="tile tile--active landing-tile" type="button" data-ses="open"><span class="landing-icon">🎉</span><h2>Sessioni</h2><p>Scegli i giochi della sessione e giocali quando vuoi, anche a punti.</p></button>
       </div>
       <footer class="menu-footer">Frugames versione ${FRU_VERSION}</footer>
     </section>`;
@@ -549,10 +558,13 @@ async function edUsedSecche() {
 const edSaveSfuse = () => edWrite(edSfusePath(edG.m), JSON.stringify({items: edG.sfuse.items.map(s => edG.m === 14 ? {id: s.id, data: s.data} : s)}, null, 1));
 
 async function edReadDoc(m, path, label) {
-  const spec = ED_SPECS[m], name = path.split("/").pop();
   let text = "";
   try { text = await fetchText(path); }
   catch (e) { if (!/File non trovato/.test(e?.message || "")) throw e; }
+  return edDocFromText(m, path, label, text);
+}
+function edDocFromText(m, path, label, text, name = path.split("/").pop()) {
+  const spec = ED_SPECS[m];
   const parsed = text.trim() ? spec.read(text, name) : {items: [], cats: []};
   const doc = {type: "file", path, name: label || fileShow(name.replace(/\.(txt|html?)$/i, "")), header: parsed.header || {}, converted: !!parsed.converted,
     comments: edSplitComments(text), totale: spec.kind === "single" && path === edTotalePath(m),
@@ -573,6 +585,7 @@ function edInnerHtml() {
   const inDoc = ed.view === "doc", tabDoc = inDoc && (ed.tab === "tutte" || (ed.m === 7 && ed.tab === "bozze"));
   const top = `<div class="game-top">
       <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ed="area" data-a="">← Menù</button>
+        ${edReturn ? `<button class="plain-button confirm" type="button" data-ed="backses">← Sessione</button>` : ""}
         ${ed.view !== "home" ? `<button class="plain-button" type="button" data-ed="${inDoc && !tabDoc ? "backgame" : "home"}">← ${inDoc && !tabDoc ? edEsc(gameTitle(ed.m)) : "Tutti i giochi"}</button>` : ""}</div>
       <div class="progress">✏️ Scrivi i quiz${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
@@ -598,8 +611,8 @@ function edRender() {
 }
 
 function edHomeHtml() {
-  const desc = m => m === 14 ? "Domande secche, categorie e quiz" : m === 7 ? "Sfuse, bozze, categorie complete e partite"
-    : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e quiz a parte" : "Sfuse, bozze e quiz completi";
+  const desc = m => m === 14 ? "Domande secche, categorie e quiz" : m === 7 ? "Sfuse, bozze, categorie complete e gruppi"
+    : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e gruppi" : "Sfuse, bozze e quiz completi";
   return `<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
     <div class="tiles ed-tiles">${ED_ORDER.map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
         <span class="tile-icon" aria-hidden="true">${gameIcon(m)}</span><h2>${edEsc(gameTitle(m))}</h2><p>${edEsc(desc(m))}</p><span class="tile-bottom">Apri ↗</span></button>`).join("")}</div>`;
@@ -665,8 +678,8 @@ async function edFindDup(d, skip) {
 function edTabList(m) {
   const k = ED_SPECS[m].kind;
   if (k === "secche") return [["secche", "Domande secche"], ["categorie", "Categorie"], ["quiz", "Quiz"]];
-  if (m === 7) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Categorie complete"], ["quiz", "Partite"]];
-  if (k === "single") return [["sfuse", "Domande sfuse"], ["tutte", "Tutte le domande"], ["quiz", "Quiz"]];
+  if (m === 7) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Categorie complete"], ["quiz", "Gruppi"]];
+  if (k === "single") return [["sfuse", "Domande sfuse"], ["tutte", "Tutte le domande"], ["quiz", "Gruppi"]];
   if (ED_SPECS[m].catReg) return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"], ["cats", "Categorie"]];
   return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"]];
 }
@@ -744,14 +757,59 @@ function edPoolHtml(list, o) {
 }
 
 function edFlatHtml(list, o) {
-  const shown = edFiltered(list);
-  return edFilterBar({freeLabel: o.freeLabel, usedLabel: o.usedLabel}) + (shown.length
+  const shown = o.noFilter ? list : edFiltered(list);
+  return (o.noFilter ? "" : edFilterBar({freeLabel: o.freeLabel, usedLabel: o.usedLabel})) + (shown.length
     ? `<div class="ed-cards">${shown.map(x => edQCard(x, o, false)).join("")}</div>`
     : `<div class="ed-empty">${edEsc(list.length ? "Nessuna con questo filtro." : o.empty)}</div>`);
 }
 
+// «Scarica il modello» e «Importa un file»: per scrivere i quiz fuori dall'app e poi caricarli.
+const edCanImport = m => ED_SPECS[m].kind === "groups" || (ED_SPECS[m].kind === "single" && !ED_SPECS[m].pool);
+function edFilesBar() {
+  const m = ed.m;
+  return `<div class="ed-toolbar ed-filesbar">
+      <button class="plain-button ed-small" type="button" data-ed="tpl-down">⬇ Scarica il modello (.txt)</button>
+      ${edCanImport(m) ? `<label class="plain-button ed-small ed-upload">⬆ Importa un file${m === 4 ? " (.txt o .html di JeopardyLabs)" : " (.txt)"}<input type="file" accept="${m === 4 ? ".txt,.html,.htm" : ".txt"}" data-edimport hidden></label>` : ""}
+    </div>`;
+}
+
+async function edDownloadTemplate(m) {
+  let text = null;
+  for (const root of [dataRoot(), "quiz"]) { try { text = await fetchText(root + "/" + ED_SPECS[m].dir + "/TEMPLATE.txt"); break; } catch {} }
+  if (text === null) throw new Error("Modello non trovato.");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\uFEFF" + text.replace(/^\uFEFF/, "").replace(/\r?\n/g, "\r\n")], {type: "text/plain;charset=utf-8"}));
+  a.download = "Modello " + gameTitle(m).replace(/[\\/:*?"<>|]/g, "") + ".txt";
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  edMsg = "Modello scaricato: «" + a.download + "». Scrivi le domande seguendo le righe che iniziano con #, poi «⬆ Importa un file».";
+}
+
+// Un file scritto fuori dall'app (o un Jeopardy salvato da JeopardyLabs) diventa un quiz completo / un gruppo in .txt.
+async function edImportFile(file) {
+  const m = ed.m, spec = ED_SPECS[m];
+  if (!edCanImport(m)) throw new Error("Per questo gioco l'importazione non c'è.");
+  if (file.size > 2e6) throw new Error("File troppo grande.");
+  const html = /\.html?$/i.test(file.name);
+  if (html && m !== 4) throw new Error("Si possono importare solo file .txt.");
+  const text = await file.text();
+  const probe = edDocFromText(m, "x.txt", "", text, file.name);
+  const n = fileShow(edFileName((html && probe.header.title) || file.name.replace(/\.(txt|html?)$/i, "")));
+  if (!n) throw new Error("Il file non ha un nome valido.");
+  if (!probe.items.length) throw new Error("Nel file non ho trovato domande: segui il modello.");
+  const groups = spec.kind === "groups", path = edBase(m) + (groups ? "/" : "/selezioni/") + edFileName(n) + ".txt";
+  if ((groups ? edG.completi : edG.files).some(c => c.path.toLowerCase() === path.toLowerCase()) && !confirm(`C'è già «${n}». Sostituirlo?`)) return;
+  const doc = {...probe, path, name: n, converted: false, comments: html ? "" : probe.comments, totale: false, dirty: true};
+  const prev = ed;
+  ed = {view: "doc", m, tab: groups ? "completi" : "quiz", doc};
+  try { await edSaveDoc(); } catch (e) { ed = prev; throw e; }
+  const msg = `Importato «${n}» (${doc.items.length} ${doc.items.length === 1 ? edUnit(m) : "elementi"}).` + (edMsg || "").replace(/^Salvato\./, ""), warn = edWarn;
+  await edGo({view: "doc", m, tab: ed.tab, doc, reload: true});
+  edMsg = msg; edWarn = warn;
+}
+
 function edGameHtml() {
-  const head = edTabsHtml() + edSearchBar(), t = ed.tab;
+  const head = edTabsHtml() + edSearchBar() + edFilesBar(), t = ed.tab;
   if (edSearch?.m === ed.m) return head + edSearchHtml();
   if (t === "sfuse") return head + edSfuseHtml();
   if (t === "bozze") return head + edBozzeHtml();
@@ -763,7 +821,7 @@ function edGameHtml() {
 
 function edSfuseHtml() {
   const spec = edSpec(), m = ed.m, single = spec.kind === "single" && !spec.pool;
-  const help = single ? "Le idee da validare, anche non finite. Quando una è pronta la porti in «Tutte le domande»: resta anche qui, segnata."
+  const help = single ? "Le idee da validare, anche non finite. Quando una è pronta la sposti in «Tutte le domande» e sparisce da qui."
     : "Le idee da validare. Da qui le copi in una bozza (anche una domanda alla volta, scegliendo la categoria): restano anche qui, segnate con la bozza o il quiz in cui sono finite.";
   const toolbar = `<div class="ed-toolbar">
       <button class="plain-button confirm" type="button" data-ed="sfusa-new">+ ${edEsc(edNew(m))}</button>
@@ -776,9 +834,12 @@ function edSfuseHtml() {
       ${single ? `<button class="plain-button" type="button" data-ed="totutte" data-id="${x.id}">→ Tutte</button>` : `<button class="plain-button" type="button" data-ed="tobozza" data-id="${x.id}">→ Bozza</button>`}
       <button class="plain-button ed-del" type="button" data-ed="sfusa-del" data-id="${x.id}" aria-label="Elimina">🗑</button>`;
   const list = edG.sfuse.items.map(s => ({id: s.id, data: s.data, used: s.used}));
-  const o = {sel: edSel, selKind: "sel", actions, fold: "s:", empty: `Nessuna domanda sfusa. Inizia con «+ ${edNew(m)}».`,
+  // Domande spostate in Tutte prima che «→ Tutte» le togliesse da qui.
+  const old = single ? list.filter(x => x.used?.includes("Tutte le domande")).length : 0;
+  const cleanBtn = old ? `<div class="ed-toolbar"><button class="plain-button" type="button" data-ed="sfuse-clean">🧹 Togli le ${old} già in «Tutte le domande»</button></div>` : "";
+  const o = {sel: edSel, selKind: "sel", actions, fold: "s:", noFilter: single, empty: `Nessuna domanda sfusa. Inizia con «+ ${edNew(m)}».`,
     freeLabel: single ? "Non ancora in Tutte" : "Non usate", usedLabel: single ? "Già in Tutte o in un quiz" : "Già in bozza o quiz", usedShort: "già usate"};
-  return `<p class="ed-help">${help}</p>` + toolbar + (spec.pool ? edPoolHtml(list, o) : edFlatHtml(list, o));
+  return `<p class="ed-help">${help}</p>` + toolbar + cleanBtn + (spec.pool ? edPoolHtml(list, o) : edFlatHtml(list, o));
 }
 
 // Domande secche: quelle senza categoria, o quelle divise per categoria.
@@ -798,8 +859,8 @@ function edBozzeHtml() {
   const help = spec.pool ? `Qui componi ${ed.m === 4 ? "i tabelloni" : "le categorie"}. In bozza una categoria può avere quante domande vuoi; per confermarla ne servono esattamente ${spec.need}.`
     : "Qui componi i quiz. Quando una bozza è pronta, «Conferma bozza» la porta nei completi.";
   return `<p class="ed-help">${help}</p>
-    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="bozza-new">+ Nuova bozza</button></div>
-    <div class="ed-cards">${g.bozze.length ? g.bozze.map((b, i) => `<div class="ed-card">
+    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="bozza-new">+ Nuova bozza</button><span class="ed-spacer"></span>${g.bozze.length > 1 ? fruOrderHtml() : ""}</div>
+    <div class="ed-cards">${g.bozze.length ? fruSort(g.bozze.map((b, i) => [b, i]), ([b]) => b.name).map(([b, i]) => `<div class="ed-card">
         <span class="ed-num">📝</span>
         <div class="ed-card-text"><strong>${edEsc(b.name)}</strong><small>${b.broken ? "file non leggibile" : spec.pool
           ? `${b.count} ${b.count === 1 ? "domanda" : "domande"}${b.cats.length ? " · " + b.cats.join(", ") : ""}` : b.count + " " + (b.count === 1 ? edUnit(ed.m) : "elementi")}</small></div>
@@ -812,7 +873,8 @@ function edBozzeHtml() {
 function edCompletiHtml() {
   const g = edG, groups = [...new Set(g.completi.map(c => c.group || ""))];
   return `<p class="ed-help">I quiz pronti da giocare. Puoi modificarli e risalvarli.</p>
-    ${groups.map(gr => `${gr ? `<h3 class="ed-group">${edEsc(gr)}</h3>` : ""}<div class="ed-cards">${g.completi.map((c, i) => (c.group || "") !== gr ? "" : `<div class="ed-card">
+    ${g.completi.length > 1 ? `<div class="ed-toolbar"><span class="ed-spacer"></span>${fruOrderHtml()}</div>` : ""}
+    ${groups.map(gr => `${gr ? `<h3 class="ed-group">${edEsc(gr)}</h3>` : ""}<div class="ed-cards">${fruSort(g.completi.map((c, i) => [c, i]), ([c]) => c.label).map(([c, i]) => (c.group || "") !== gr ? "" : `<div class="ed-card">
         <span class="ed-num">✅</span>
         <div class="ed-card-text"><strong>${edEsc(c.label)}</strong><small>${edEsc(c.path.replace(dataRoot() + "/", ""))}</small></div>
         <div class="ed-card-actions"><button class="plain-button confirm" type="button" data-ed="open-file" data-i="${i}">Apri</button>
@@ -834,20 +896,20 @@ function edRegHtml() {
       </div>`).join("") || `<div class="ed-empty">Nessuna categoria.</div>`}</div>`;
 }
 
-// Quiz a parte (giochi con un file solo), partite (Categorie) e quiz (Domande secche).
+// Gruppi (giochi con un file solo e Categorie) e quiz (Domande secche).
 function edFilesHtml() {
   const m = ed.m, partite = m === 7;
   const help = m === 14 ? "I quiz da giocare. In ognuno scegli categorie intere o singole domande. Togliere una domanda da un quiz non la toglie dalle altre schede; una domanda nuova scritta in un quiz finisce anche lì."
-    : partite ? "Le partite: per ognuna scegli quali categorie complete giocare. Quando avvii Categorie scegli quale partita."
-    : "I quiz a parte: scelte di domande da giocare da sole. Quando avvii il gioco scegli se giocare tutte le domande o uno di questi.";
+    : partite ? "I gruppi: per ognuno scegli quali categorie complete giocare. Quando avvii Categorie scegli se giocarle tutte o un gruppo."
+    : "I gruppi: scelte di domande da giocare da sole. Quando avvii il gioco scegli se giocare tutte le domande o un gruppo.";
   return `<p class="ed-help">${help}</p>
-    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="sel-new">+ ${partite ? "Nuova partita" : "Nuovo quiz"}</button></div>
-    <div class="ed-cards">${edG.files.length ? edG.files.map((c, i) => `<div class="ed-card">
-        <span class="ed-num">${partite ? "🎯" : "✅"}</span>
+    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="sel-new">+ ${m === 14 ? "Nuovo quiz" : "Nuovo gruppo"}</button><span class="ed-spacer"></span>${edG.files.length > 1 ? fruOrderHtml() : ""}</div>
+    <div class="ed-cards">${edG.files.length ? fruSort(edG.files.map((c, i) => [c, i]), ([c]) => c.label).map(([c, i]) => `<div class="ed-card">
+        <span class="ed-num">${m === 14 ? "✅" : "🎯"}</span>
         <div class="ed-card-text"><strong>${edEsc(c.label)}</strong><small>${edEsc(c.path.replace(dataRoot() + "/", ""))}</small></div>
         <div class="ed-card-actions"><button class="plain-button confirm" type="button" data-ed="open-qfile" data-i="${i}">Apri</button>
           <button class="plain-button ed-del" type="button" data-ed="qfile-del" data-i="${i}" aria-label="Elimina">🗑</button></div>
-      </div>`).join("") : `<div class="ed-empty">${partite ? "Nessuna partita ancora." : "Nessun quiz ancora."}</div>`}</div>`;
+      </div>`).join("") : `<div class="ed-empty">${m === 14 ? "Nessun quiz ancora." : "Nessun gruppo ancora."}</div>`}</div>`;
 }
 
 function edItemCard(spec, d, i, actions, extra = "", after = "") {
@@ -863,8 +925,8 @@ function edItemCard(spec, d, i, actions, extra = "", after = "") {
 
 const edRenameBtn = doc => doc.type === "bozza" ? ` <button class="plain-button ed-small" type="button" data-ed="bozza-rename">✎ Rinomina</button>` : "";
 const edDirtyHtml = doc => doc.type !== "bozza" && doc.dirty ? ` <small class="ed-dirty">modifiche non salvate</small>` : "";
-const edSaveBtn = doc => doc.type === "bozza" ? `<button class="plain-button confirm" type="button" data-ed="bozza-confirm">${ed.m === 7 ? "✔ Conferma le categorie da 20" : "✔ Conferma bozza"}</button>`
-  : `<button class="plain-button confirm" type="button" data-ed="doc-save" ${doc.dirty ? "" : "disabled"}>💾 Salva</button>`;
+const edSaveBtn = doc => doc.type === "bozza" ? (ed.m === 7 ? "" : `<button class="plain-button confirm" type="button" data-ed="bozza-confirm">✔ Conferma bozza</button>`)
+  : doc.totale && !doc.dirty ? "" : `<button class="plain-button confirm" type="button" data-ed="doc-save" ${doc.dirty ? "" : "disabled"}>💾 Salva</button>`;
 const edBoardToggle = () => `<span class="ed-seg"><button type="button" class="${edView.board ? "" : "is-on"}" data-ed="view" data-k="board" data-v="false">☰ Elenco</button><button type="button" class="${edView.board ? "is-on" : ""}" data-ed="view" data-k="board" data-v="true">▦ Tabellone</button></span>`;
 
 function edDocHtml() {
@@ -875,9 +937,9 @@ function edDocHtml() {
   const headerFields = (spec.header || []).filter(f => !(board && f.list)).map(f => edFieldHtml(f, doc.header[f.k], "", `data-h="${f.k}"`)).join("");
   const title = doc.totale ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
   const help = isBozza ? "La bozza si salva da sola. Le domande nuove scritte qui vanno anche nelle sfuse."
-    : doc.totale ? `Tutte le domande del gioco.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}`
+    : doc.totale ? `Tutte le domande del gioco. Ogni modifica si salva da sola.${doc.dirty ? " <b>Non salvata: premi «Salva».</b>" : ""}`
     : m === 14 ? "«Togli» toglie la domanda solo da questo quiz. Le domande nuove scritte qui finiscono anche in «Domande secche» o «Categorie». Ricordati di salvare."
-    : spec.kind === "single" ? "Quiz a parte: le domande nuove scritte qui finiscono anche in «Tutte le domande» quando salvi. Ricordati di salvare."
+    : spec.kind === "single" ? "Gruppo: le domande nuove scritte qui finiscono anche in «Tutte le domande» quando salvi. Ricordati di salvare."
     : "Quiz completo. Ricordati di salvare.";
   const actions = (it, i) => `<button class="plain-button" type="button" data-ed="item-edit" data-i="${i}">Modifica</button>
      ${m === 1 ? `<button class="plain-button" type="button" data-ed="prova-one" data-i="${i}">▶ Prova</button>` : ""}
@@ -909,7 +971,7 @@ function edPoolDocHtml() {
   const board = spec.board && edView.board;
   const headerFields = (spec.header || []).map(f => edFieldHtml(f, doc.header[f.k], "", `data-h="${f.k}"`)).join("");
   const title = doc.totale || (isBozza && ed.m === 7) ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
-  const help = isBozza && ed.m === 7 ? `Tutte le categorie da finire, in una bozza sola che si salva da sola. Una categoria può avere quante domande vuoi: quelle con esattamente ${spec.need} domande le porti in «Categorie complete» con «Conferma». Le domande nuove scritte qui vanno anche nelle sfuse.`
+  const help = isBozza && ed.m === 7 ? `Tutte le categorie da finire, in una bozza sola che si salva da sola. Una categoria può avere quante domande vuoi: quando una ha esattamente ${spec.need} domande la porti in «Categorie complete» con il suo «✔ Conferma». Le domande nuove scritte qui vanno anche nelle sfuse.`
     : isBozza ? `La bozza si salva da sola. Ogni categoria può avere quante domande vuoi, ma per confermare la bozza ne servono esattamente ${spec.need} per categoria. Le domande nuove scritte qui vanno anche nelle sfuse.`
     : doc.totale ? `Le categorie complete (${spec.need} domande) che si giocano.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}` : "Ricordati di salvare.";
   return `${title}
@@ -942,6 +1004,7 @@ function edPoolSectionsHtml(doc) {
           <span class="ed-count ${n === spec.need ? "is-ok" : n > spec.need ? "is-over" : ""}">${n} / ${spec.need}</span>
           ${spec.bonanza && edIsBonanza(c) ? `<small>domande prese dalle altre categorie</small>` : ""}
           <span class="ed-spacer"></span>
+          ${doc.type === "bozza" && ed.m === 7 ? `<button class="plain-button ed-small confirm" type="button" data-ed="cat-confirm" data-cat="${ci}" ${n === spec.need ? "" : `disabled title="Servono esattamente ${spec.need} domande"`}>✔ Conferma</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="item-new" data-cat="${ci}">+ Domanda</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-rename" data-cat="${ci}">✎ Rinomina</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-move" data-cat="${ci}" data-d="-1" ${ci ? "" : "disabled"} aria-label="Sposta prima">${side ? "←" : "↑"}</button>
@@ -1000,7 +1063,7 @@ function edPartitaHtml() {
   all.sort((a, b) => edCmp(a.name, b.name));
   const chosen = new Set(doc.cats.filter(c => edInCat(own, c).length).map(edKey));
   return `<h2 class="ed-title">🎯 ${edEsc(doc.name)}${edDirtyHtml(doc)}</h2>
-    <p class="ed-help">Spunta le categorie da giocare in questa partita: ${chosen.size} ${chosen.size === 1 ? "scelta" : "scelte"}. Ricordati di salvare.</p>
+    <p class="ed-help">Spunta le categorie da giocare in questo gruppo: ${chosen.size} ${chosen.size === 1 ? "scelta" : "scelte"}. Ricordati di salvare.</p>
     <div class="ed-toolbar">
       <button class="plain-button" type="button" data-ed="partall" data-v="1">Tutte</button>
       <button class="plain-button" type="button" data-ed="partall" data-v="0">Nessuna</button>
@@ -1260,10 +1323,11 @@ async function edToTutte(ids) {
     await edWrite(path, text);
     edG.total = tot.items.length + add.length;
   }
-  for (const id of ids) edAddUsed(edG.sfuse.items.find(x => x.id === id), "Tutte le domande");
+  // Spostate: non restano nelle sfuse (anche quelle che in Tutte c'erano già).
+  edG.sfuse.items = edG.sfuse.items.filter(x => !ids.includes(x.id));
   await edSaveSfuse();
   edSel.clear();
-  edMsg = add.length ? `Aggiunte ${add.length} a «Tutte le domande».${add.length < ids.length ? ` (${ids.length - add.length} c'erano già.)` : ""}` : "C'erano già tutte in «Tutte le domande».";
+  edMsg = add.length ? `Spostate ${add.length} in «Tutte le domande».${add.length < ids.length ? ` (${ids.length - add.length} c'erano già.)` : ""}` : "C'erano già tutte in «Tutte le domande».";
 }
 
 async function edConfirmBozza(name, group) {
@@ -1300,9 +1364,10 @@ async function edConfirmBozza(name, group) {
 }
 
 // Categorie: le categorie con esattamente 20 domande vanno in categorie.txt; le altre restano nella bozza.
-async function edConfirmCategorie(doc, datas) {
-  const spec = edSpec(), ready = doc.cats.filter(c => edInCat(datas, c).length === spec.need);
-  if (!ready.length) throw new Error(`Nessuna categoria ha esattamente ${spec.need} domande.`);
+// only = nome di una categoria: si conferma solo quella.
+async function edConfirmCategorie(doc, datas, only) {
+  const spec = edSpec(), ready = doc.cats.filter(c => (!only || edKey(c) === edKey(only)) && edInCat(datas, c).length === spec.need);
+  if (!ready.length) throw new Error(only ? `«${only}» deve avere esattamente ${spec.need} domande.` : `Nessuna categoria ha esattamente ${spec.need} domande.`);
   const isReady = d => ready.some(c => edKey(c) === edKey(d.cat));
   const tot = await edReadDoc(7, edTotalePath(7));
   const same = ready.filter(c => tot.cats.some(x => edKey(x) === edKey(c)));
@@ -1344,7 +1409,7 @@ async function edSaveDoc() {
   const spec = edSpec(), doc = ed.doc, m = ed.m, datas = doc.items.map(it => it.data);
   const text = edDocText(spec, doc.comments, doc.header, datas, doc.cats);
   let warnings = edCheck(spec, text, doc.path.split("/").pop().replace(/\.html?$/i, ".txt"));
-  // Quiz a parte: le domande che non sono in «Tutte le domande» vengono aggiunte anche lì.
+  // Gruppi: le domande che non sono in «Tutte le domande» vengono aggiunte anche lì.
   let totText = null, extra = "";
   if (spec.kind === "single" && !spec.pool && !doc.totale) {
     const tot = await edReadDoc(m, edTotalePath(m));
@@ -1403,6 +1468,26 @@ async function edGo(next) {
     delete ed.reload;
   } catch (e) { edErr = e?.message || String(e); }
   edRender();
+}
+
+// Dal modulo di una sessione: apre il file scelto (src "" = tutte le domande) o, con src null, fa crearne uno nuovo.
+// back() riporta alla sessione (pulsante «← Sessione»).
+let edReturn = null;
+async function edOpenForSession(m, src, back) {
+  edReturn = back; area = "write"; menuPick = null; step = -1; edSel.clear();
+  const spec = ED_SPECS[m], label = src ? fileShow(src.split("/").pop().replace(/\.(txt|html?)$/i, "")) : "";
+  await edGo({view: "game", m, tab: src === null ? (spec.kind === "groups" ? "bozze" : "quiz") : edTabList(m)[0][0], reload: true});
+  if (src === null) {
+    edModal = spec.kind === "groups" ? {kind: "name", title: "Nuova bozza", label: "Nome della bozza", purpose: "bozza"}
+      : {kind: "name", title: m === 14 ? "Nuovo quiz" : "Nuovo gruppo", label: m === 14 ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"};
+    if (spec.kind === "groups") edMsg = "Quando la bozza è pronta, confermala: poi «← Sessione» e la trovi nell'elenco.";
+    edRender();
+    return;
+  }
+  if (!src) { await edOpenDoc(await edReadDoc(m, edTotalePath(m), m === 7 ? "Categorie complete" : "Tutte le domande"), "tutte"); return; }
+  const doc = await edReadDoc(m, dataRoot() + "/" + src, label);
+  if (m === 7) { doc.partita = true; doc.source = await edReadDoc(7, edTotalePath(7)); }
+  await edGo({view: "doc", m, tab: spec.kind === "groups" ? "completi" : "quiz", doc});
 }
 
 async function edOpenDoc(doc, tab) {
@@ -1486,7 +1571,7 @@ async function edFormSave() {
     }
     edEnsureCats(doc);
     if (spec.pool && edOne(f.data.cat)) edView.open.add("d:" + edKey(f.data.cat));
-    if (doc.type === "bozza") await edSaveBozza(doc); else doc.dirty = true;
+    if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc);
   }
   edForm = null;
   edErr = "";
@@ -1498,8 +1583,11 @@ async function edAction(act, ds, el) {
   edBusy = true;
   try {
     switch (act) {
+      case "tpl-down": edErr = ""; await edDownloadTemplate(ed.m); edRender(); break;
+      case "backses": { if (!edLeaveDoc() || !edReturn) break; const back = edReturn; edReturn = null; edForm = null; edModal = null; await back(); break; }
       case "area":
         if (!edLeaveDoc()) break;
+        edReturn = null;
         area = ds.a || null; menuPick = null; step = -1; errorMessage = "";
         if (area === "write") { ed = {view: "home"}; edForm = null; edModal = null; edErr = ""; edMsg = ""; edWarn = []; }
         renderFull(area ? 1 : -1, true);
@@ -1584,6 +1672,14 @@ async function edAction(act, ds, el) {
         edRender();
         break;
       }
+      case "sfuse-clean": {
+        const n = edG.sfuse.items.length;
+        edG.sfuse.items = edG.sfuse.items.filter(x => !x.used?.includes("Tutte le domande"));
+        await edSaveSfuse();
+        edMsg = `Tolte ${n - edG.sfuse.items.length} sfuse: sono già in «Tutte le domande».`;
+        edRender();
+        break;
+      }
       case "totutte": { const ids = ds.id ? [ds.id] : [...edSel]; if (ids.length) { await edToTutte(ids); edRender(); } break; }
       case "bozza-new": edModal = {kind: "name", title: "Nuova bozza", label: "Nome della bozza", purpose: "bozza"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
       case "bozza-rename": {
@@ -1633,7 +1729,7 @@ async function edAction(act, ds, el) {
         edRender();
         break;
       }
-      case "sel-new": edModal = {kind: "name", title: ed.m === 7 ? "Nuova partita" : "Nuovo quiz", label: ed.m === 7 ? "Nome della partita" : "Nome del quiz", purpose: "sel", ok: "Crea"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
+      case "sel-new": edModal = {kind: "name", title: ed.m === 14 ? "Nuovo quiz" : "Nuovo gruppo", label: ed.m === 14 ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
 
       case "item-new": {
         const d = spec.blank();
@@ -1743,6 +1839,12 @@ async function edAction(act, ds, el) {
         break;
       }
       case "doc-save": await edSaveDoc(); edRender(); break;
+      case "cat-confirm": {
+        const c = ed.doc.cats[Number(ds.cat)];
+        if (c && confirm(`Confermare «${c}»? Va in «Categorie complete» ed esce dalla bozza.`)) await edConfirmCategorie(ed.doc, ed.doc.items.map(it => it.data), c);
+        edRender();
+        break;
+      }
       case "bozza-confirm": edModal = {kind: "confirm", title: "Conferma la bozza «" + ed.doc.name + "»"}; edRender(); break;
 
       case "form-cancel": edForm = null; edErr = ""; edRender(); break;
@@ -1773,8 +1875,14 @@ async function edAction(act, ds, el) {
 async function edDocChanged() {
   const doc = ed.doc;
   edEnsureCats(doc);
-  if (doc.type === "bozza") await edSaveBozza(doc); else doc.dirty = true;
+  if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc);
   edRender();
+}
+
+// «Tutte le domande» si salva da sola come le bozze; gli altri file aspettano «Salva».
+async function edDirty(doc) {
+  doc.dirty = true;
+  if (doc.totale && doc === ed.doc) await edSaveDoc();
 }
 
 async function edModalOk() {
@@ -1914,8 +2022,16 @@ document.addEventListener("change", async event => {
     } else ed.doc.header[t.dataset.h] = t.value;
     try {
       if (ed.doc.type === "bozza") await edSaveBozza(ed.doc);
+      else if (ed.doc.totale) await edDirty(ed.doc);
       else { ed.doc.dirty = true; activeView.querySelector('[data-ed="doc-save"]')?.removeAttribute("disabled"); }
     } catch (e) { edErr = e?.message || String(e); edRender(); }
+    return;
+  }
+  if (t.matches("[data-edimport]") && t.files?.[0]) {
+    const file = t.files[0];
+    t.value = "";
+    try { edErr = ""; edMsg = ""; edWarn = []; await edImportFile(file); } catch (e) { edErr = e?.message || String(e); }
+    edRender();
     return;
   }
   // Immagine caricata dal computer: va nella cartella del gioco e si sceglie subito.
@@ -1967,6 +2083,176 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && (edForm || edModal)) { event.preventDefault(); edForm = null; edModal = null; edErr = ""; edRender(); return; }
   if (event.key === "Enter" && event.target.id === "ed-search") { event.preventDefault(); edAction("search", {}, event.target); return; }
   if (event.key === "Enter" && (event.target.id === "ed-name" || event.target.id === "ed-cat" || event.target.matches?.(".ed-dialog [data-catnew]")) && edModal) { event.preventDefault(); edAction("modal-ok", {}, event.target); }
+});
+
+/* ---------- Aspetto: logo e colore di fondo ----------
+   Stanno in quiz/_aspetto/ (aspetto.json + logo.*): così arrivano anche su tablet e telefono con la sincronizzazione. */
+const LOOK_DIR = "quiz/_aspetto", LOOK_FILE = LOOK_DIR + "/aspetto.json", LOOK_COLOR = "#61358b";
+let fruLook = {}, lookDraft = null, lookFrame = 0;
+const lookColor = l => /^#[0-9a-f]{6}$/i.test(l?.colore || "") ? l.colore.toLowerCase() : LOOK_COLOR;
+const lookLogo = l => /^logo\.(png|jpe?g|webp|gif)$/i.test(l?.logo || "") ? LOOK_DIR + "/" + l.logo + "?v=" + (Number(l.v) || 0) : "frugamesLogo.png";
+// Tinta (gradi) e saturazione di un colore #rrggbb.
+function lookHs(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return lookHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+function lookHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+function lookRgb(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r, g, b].map(v => Math.round((v + m) * 255));
+}
+/* Tutto il viola dell'app (sfondo, tessere, blocchi, finestre, bordi) passa alla tinta scelta:
+   stessa luminosità di prima (le scritte restano leggibili), tinta e saturazione del colore scelto.
+   Rossi, verdi, oro e azzurri restano come sono. */
+const LOOK_BASE = lookHs(LOOK_COLOR);
+function lookShift(r, g, b, t) {
+  const [h, s, l] = lookHsl(r, g, b);
+  if (s < .08 || h < 250 || h > 305) return null;
+  const nh = (t[0] + (h - LOOK_BASE[0]) + 360) % 360, ns = Math.min(1, s * (t[1] / LOOK_BASE[1]));
+  return lookRgb(nh, ns, l);
+}
+const LOOK_HAS = /#[0-9a-f]{3,8}\b|rgba?\(/i;
+function lookRecolorText(v, t) {
+  return v.replace(/#([0-9a-f]{3,8})\b|rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)/gi, (m, hex, r, g, b, a) => {
+    if (hex) {
+      if (![3, 4, 6, 8].includes(hex.length)) return m;
+      const full = hex.length <= 4 ? [...hex].map(c => c + c).join("") : hex;
+      const x = lookShift(parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16), t);
+      return x ? "#" + x.map(v => v.toString(16).padStart(2, "0")).join("") + full.slice(6) : m;
+    }
+    const x = lookShift(+r, +g, +b, t);
+    return x ? (a !== undefined ? `rgba(${x.join(", ")}, ${a})` : `rgb(${x.join(", ")})`) : m;
+  });
+}
+// I valori originali di ogni regola, per poter ricolorare più volte e tornare al viola.
+const lookOrig = new WeakMap();
+function lookRecolorDecl(st, t) {
+  // Si lavora sul testo intero della regola: così si prendono anche i colori dentro regole con var().
+  let orig = lookOrig.get(st);
+  if (orig === undefined) {
+    if (!t) return;
+    orig = LOOK_HAS.test(st.cssText) ? st.cssText : null;
+    lookOrig.set(st, orig);
+  }
+  if (orig !== null) st.cssText = t ? lookRecolorText(orig, t) : orig;
+}
+function lookRecolorRules(list, t) { for (const r of list) { if (r.style) lookRecolorDecl(r.style, t); if (r.cssRules) lookRecolorRules(r.cssRules, t); } }
+let lookTint = null;
+function lookRecolor(c) {
+  const t = c === LOOK_COLOR ? null : lookHs(c);
+  if (!t && !lookTint) return;
+  lookTint = t;
+  for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch { continue; } lookRecolorRules(rules, t); }
+  document.querySelectorAll("[style]").forEach(el => lookRecolorDecl(el.style, t));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t ? lookRecolorText("#160e20", t) : "#160e20");
+}
+function lookApply(l = fruLook) {
+  lookRecolor(lookColor(l));
+  const logo = lookLogo(l), root = document.documentElement.style;
+  root.setProperty("--logo-mask", `url("${logo}")`);
+  document.querySelectorAll("img[data-fru-logo], img[src='frugamesLogo.png']").forEach(img => { img.dataset.fruLogo = "1"; if (img.getAttribute("src") !== logo) img.src = logo; });
+}
+// Ogni schermata nuova ha i suoi <img src="frugamesLogo.png"> e i suoi colori scritti nell'HTML (style="..."):
+// si cambiano appena compaiono.
+new MutationObserver(list => {
+  const logo = lookLogo(fruLook) !== "frugamesLogo.png";
+  if (!logo && !lookTint) return;
+  for (const r of list) for (const n of r.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    if (lookTint) { if (n.hasAttribute("style")) lookRecolorDecl(n.style, lookTint); n.querySelectorAll("[style]").forEach(el => lookRecolorDecl(el.style, lookTint)); }
+    if (logo) n.querySelectorAll?.("img[src='frugamesLogo.png']").forEach(img => { img.dataset.fruLogo = "1"; img.src = lookLogo(fruLook); });
+  }
+}).observe(document.documentElement, {childList: true, subtree: true});
+
+async function lookLoad() {
+  try {
+    const res = await fetch(LOOK_FILE, {cache: "no-store"});
+    fruLook = res.ok ? JSON.parse((await res.text()).replace(/^﻿/, "") || "{}") || {} : {};
+  } catch { fruLook = {}; }
+  lookApply();
+}
+addEventListener("DOMContentLoaded", () => { if (typeof SERVED !== "undefined" && SERVED) lookLoad(); });
+
+function lookOpen() {
+  document.querySelector(".look-dialog")?.remove();
+  lookDraft = {colore: lookColor(fruLook), logo: fruLook.logo || "", v: fruLook.v || 0, file: null};
+  const o = document.createElement("div");
+  o.className = "ed-overlay look-dialog";
+  o.innerHTML = `<div class="ed-dialog" role="dialog" aria-modal="true" aria-labelledby="look-title">
+      <h3 id="look-title">🎨 Aspetto</h3>
+      <p class="ed-help">Il colore (sfondo, tessere, blocchi, finestre: tutto ciò che ora è viola) e il logo valgono su tutti i dispositivi: arrivano su tablet e telefono con «☁️ Sincronizza con GitHub».</p>
+      <label class="ed-field look-color"><span class="ed-lab">Colore dell'app</span><input type="color" data-look-color value="${lookDraft.colore}"></label>
+      <div class="look-logo"><img data-look-preview src="${edEsc(lookLogo(fruLook))}" alt="Logo">
+        <label class="plain-button ed-upload">🖼️ Cambia logo…<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-look-file hidden></label></div>
+      <p class="ed-help">Meglio un'immagine PNG con lo sfondo trasparente, più o meno quadrata.</p>
+      <p class="look-err" role="alert"></p>
+      <div class="ed-dialog-actions">
+        <button class="plain-button" type="button" data-look="reset">↺ Torna all'originale</button>
+        <span class="ed-spacer"></span>
+        <button class="plain-button" type="button" data-look="close">Annulla</button>
+        <button class="plain-button confirm" type="button" data-look="save">💾 Salva</button>
+      </div>
+    </div>`;
+  document.body.append(o);
+}
+function lookClose() { document.querySelector(".look-dialog")?.remove(); lookDraft = null; lookApply(); }
+
+document.addEventListener("click", async event => {
+  const b = event.target.closest("[data-look]"), dlg = document.querySelector(".look-dialog");
+  if (dlg && event.target === dlg) { lookClose(); return; }
+  if (!b) return;
+  const err = t => { const p = document.querySelector(".look-err"); if (p) p.textContent = t; };
+  if (b.dataset.look === "open") {
+    if (typeof SERVED === "undefined" || !SERVED) { alert("Per cambiare l'aspetto apri Frugames con Avvia Frugames.bat."); return; }
+    lookOpen(); return;
+  }
+  if (!lookDraft) return;
+  if (b.dataset.look === "close") lookClose();
+  else if (b.dataset.look === "reset") {
+    lookDraft = {colore: LOOK_COLOR, logo: "", v: 0, file: null};
+    dlg.querySelector("[data-look-color]").value = LOOK_COLOR;
+    dlg.querySelector("[data-look-preview]").src = "frugamesLogo.png";
+    lookApply(lookDraft);
+  } else if (b.dataset.look === "save") {
+    b.disabled = true;
+    try {
+      const next = {colore: lookDraft.colore, logo: lookDraft.logo, v: lookDraft.v};
+      if (lookDraft.file) {
+        const ext = lookDraft.file.name.split(".").pop().toLowerCase().replace("jpeg", "jpg");
+        next.logo = "logo." + ext; next.v = Date.now();
+        await edPost("/__write?path=" + encodeURIComponent(LOOK_DIR + "/" + next.logo), lookDraft.file);
+      }
+      await edWrite(LOOK_FILE, JSON.stringify(next, null, 1));
+      fruLook = next; lookDraft = null;
+      document.querySelector(".look-dialog")?.remove();
+      lookApply();
+    } catch (e) { err(e?.message || String(e)); b.disabled = false; }
+  }
+});
+document.addEventListener("input", event => {
+  if (!lookDraft || !event.target.matches("[data-look-color]")) return;
+  lookDraft.colore = event.target.value.toLowerCase();
+  // Ricolorare tutto costa: al massimo una volta per fotogramma mentre si trascina.
+  if (lookFrame) return;
+  lookFrame = requestAnimationFrame(() => { lookFrame = 0; if (lookDraft) lookRecolor(lookColor(lookDraft)); });
+});
+document.addEventListener("change", event => {
+  const t = event.target;
+  if (!lookDraft || !t.matches("[data-look-file]") || !t.files?.[0]) return;
+  const f = t.files[0], p = document.querySelector(".look-err");
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type) || f.size > 3e6) { if (p) p.textContent = "Scegli un'immagine PNG, JPG, WEBP o GIF fino a 3 MB."; return; }
+  if (p) p.textContent = "";
+  lookDraft.file = f;
+  const prev = document.querySelector("[data-look-preview]");
+  if (prev) { URL.revokeObjectURL(prev.dataset.blob || ""); prev.dataset.blob = prev.src = URL.createObjectURL(f); }
 });
 
 /* ---------- Stile ---------- */
@@ -2036,7 +2322,8 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-note.is-ok { background: #1f4d33; border: 1px solid #8ff0b7; }
   .ed-dirty { font-size: .55em; color: #f6c61b; vertical-align: middle; }
   .ed-header { display: flex; gap: 12px; flex-wrap: wrap; }
-  .ed-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px; min-width: 0; }
+  /* justify-content: flex-end: nella stessa riga le caselle restano allineate anche se un'etichetta va a capo. */
+  .ed-field { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; flex: 1 1 180px; min-width: 0; }
   .ed-field.ed-wide { flex: 3 1 280px; }
   .ed-field.ed-narrow { flex: 0 1 120px; }
   .ed-field .g3-input { font-size: 1rem; padding: 8px 10px; }
@@ -2082,6 +2369,10 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-lgcell em { border: 0; padding: 0; font-size: .72rem; opacity: .75; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .ed-lghead { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 4px; text-align: center; color: #c9a7e6; font-weight: 900; }
   .ed-lghead .g3-input { font-size: .8rem; padding: 4px 6px; text-align: center; }
+  .look-logo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .look-logo img { width: 96px; height: 96px; object-fit: contain; border-radius: 12px; background: #0003; }
+  .look-color input { width: 96px; height: 48px; padding: 2px; border: 0; background: none; cursor: pointer; }
+  .look-err { color: #ffb4ab; margin: 0; min-height: 1em; }
   .ed-overlay { position: fixed; inset: 0; z-index: 50; background: #0a0612cc; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .ed-dialog { width: min(100%, 560px); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #2a1a3a; border: 2px solid #a680c4; box-shadow: 0 20px 60px #0008; }
   .ed-dialog--wide { width: min(100%, 900px); }

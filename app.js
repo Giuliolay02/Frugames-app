@@ -1,5 +1,5 @@
 /* Frugames come app (tablet):
-   - schermo intero e schermo sempre acceso durante la serata;
+   - schermo intero e schermo sempre acceso durante la sessione;
    - installazione sulla schermata Home (manifest.webmanifest + sw.js);
    - "📦 Trasferisci quiz": pacchetto con tutti i quiz, dal PC al tablet e ritorno.
    Sul PC (localhost) i quiz li legge e salva server.ps1; fuori dal PC li tiene sw.js nella memoria del tablet. */
@@ -310,11 +310,11 @@
     overlay.innerHTML = `<div class="ed-dialog ed-dialog--wide" role="dialog" aria-modal="true" aria-labelledby="app-dlg-title">
         <h3 id="app-dlg-title">📦 Trasferisci quiz</h3>
         ${welcome ? `<div class="ed-note is-warn"><span>Su questo tablet non ci sono ancora quiz: carica il pacchetto preparato sul PC.</span></div>` : ""}
-        <p class="app-where">${TABLET ? "📱 Questo è il <b>tablet</b>" : "💻 Questo è il <b>PC</b>"}: <span data-app-count>conto i quiz…</span> · Frugames versione ${typeof FRU_VERSION === "string" ? FRU_VERSION : "?"}</p>
+        <p class="app-where"><span data-app-count>conto i quiz…</span> · Frugames versione ${typeof FRU_VERSION === "string" ? FRU_VERSION : "?"}</p>
         <div class="app-steps">
           <div class="app-step">
             <h4>⬇️ Crea il pacchetto</h4>
-            <p>${TABLET ? "Tutti i quiz del tablet in un solo file, da riportare sul PC (o da tenere come copia)." : "Tutti i quiz del PC (anche quelli di prova e le serate) in un solo file. Mandalo al tablet come preferisci: Drive, WhatsApp, e-mail o cavo."}</p>
+            <p>${TABLET ? "Tutti i quiz del tablet in un solo file, da riportare sul PC (o da tenere come copia)." : "Tutti i quiz del PC (anche quelli di prova e le sessioni) in un solo file. Mandalo al tablet come preferisci: Drive, WhatsApp, e-mail o cavo."}</p>
             <button class="plain-button app-main-btn" type="button" data-app="pack">⬇️ Crea il pacchetto</button>
           </div>
           <div class="app-step">
