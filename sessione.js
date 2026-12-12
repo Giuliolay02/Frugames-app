@@ -46,7 +46,7 @@ async function sesSources(m) {
   const rel = p => p.slice(dataRoot().length + 1), show = f => fileShow(f.replace(/\.(txt|html?)$/i, ""));
   let list = [];
   try {
-    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: "Gruppo: " + f.name}))];
+    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 || m === 16 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: "Gruppo: " + f.name}))];
     else if (m === 4) { await loadJpList(); list = jpGroups.flatMap(g => g.files.map(i => ({v: rel(jpFiles[i].path), label: (jpGroups.length > 1 ? g.name + " · " : "") + show(jpFiles[i].name)}))); }
     else if (m === 12) { await loadLgList(); list = lgGroups.flatMap(g => g.files.map(i => ({v: rel(lgFiles[i].path), label: (lgGroups.length > 1 ? g.name + " · " : "") + show(lgFiles[i].name)}))); }
     else if (m === 13) { await loadPpList(); list = ppGroups.flatMap(g => g.files.map(i => ({v: rel(ppFiles[i].path), label: (ppGroups.length > 1 ? g.name + " · " : "") + show(ppFiles[i].name)}))); }
@@ -64,7 +64,7 @@ function sesHtml() {
   // Sessione avviata: stessa schermata del menù dei giochi.
   if (SERVED && ((ses.view === "run" && sesRun) || (ses.view === "start" && ses.start))) return sesShell(ses.view === "start" ? sesStartHtml() : sesRunHtml());
   const top = `<div class="game-top">
-      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ses="landing">← Menù</button>
+      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ses="landing">← Giochi</button>
         ${ses.view !== "home" ? `<button class="plain-button" type="button" data-ses="home">← Sessioni</button>` : ""}</div>
       <div class="progress">🎉 Sessioni${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
@@ -381,7 +381,7 @@ async function sesAction(act, ds, el) {
   try {
     switch (act) {
       case "open": area = "session"; step = -1; ses.err = ""; ses.msg = ""; sesLoadRun(); if (sesRun && !Array.isArray(sesRun.played)) sesRun = null; ses.view = sesRun ? "run" : "home"; renderFull(1); await sesLoadList(); if (sesRun) for (const m of new Set(sesRun.games.map(g => g.m))) await sesSources(m); sesRender(); break;
-      case "landing": area = null; step = -1; renderFull(-1); break;
+      case "landing": area = "play"; step = -1; menuPick = null; renderFull(-1); break;
       case "home": ses.view = "home"; ses.err = ""; ses.msg = ""; await sesLoadList(); sesRender(); break;
       case "noteclose": ses.err = ""; ses.msg = ""; sesRender(); break;
       case "presenter": prOpen(); break;

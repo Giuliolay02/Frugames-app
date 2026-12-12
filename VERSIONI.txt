@@ -1,0 +1,106 @@
+﻿FRUGAMES — VERSIONI
+Il numero della versione si vede in fondo alla schermata d'inizio e nella finestra
+"📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
+del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
+
+1.6 — 12 dicembre 2026
+- Risposte dinamiche: nel modulo di una domanda puoi incollare il link di una ricerca di
+  query.wikidata.org e provarlo con "🌐 Controlla": la risposta poi si controlla da sola.
+- Barra di ricerca nell'elenco delle risposte dinamiche.
+- Il link del controllo automatico si aggiunge o si cambia anche dall'elenco delle risposte
+  dinamiche ("💾 Salva e controlla").
+- Il controllo automatico funziona anche con il link a una tabella di Wikipedia (es. i record
+  del Liverpool): basta incollare il link della sezione.
+- Si controllano da sole anche: gol in un singolo Europeo, presenze della Spagna e del Real Madrid.
+- Opzioni del link (⚙): più righe (pari merito o tutte), solo nomi in grassetto, risposta con il
+  numero «Nome (numero)», riga che contiene un testo; le pagine senza tabella si leggono dall'elenco.
+- "🌐 Controlla" su ogni singola domanda; "Controllata il" dice anche l'ora.
+- Elenco delle risposte dinamiche: filtri (da ricontrollare, nuove risposte, automatiche, a mano…),
+  filtro per gioco e ordinamento; la domanda non si sposta più dopo un controllo.
+- Cambio automatico per gioco: la risposta nuova si scrive da sola (nel Passaparola solo se resta la
+  stessa lettera, se vuoi). Anche per una sola domanda: "🤖 Si aggiorna da sola".
+- Risposte dinamiche: il risultato di un controllo si legge dentro la domanda; opzioni nuove
+  (colonna del nome, ultima riga, paese della bandiera, {anno} nel link = anno in corso);
+  "🔎 Cerca su Google" per le domande da controllare a mano; se cancelli una domanda sparisce
+  anche dall'elenco; se la cambi nel quiz si aggiorna anche lì quando salvi.
+- Se togli una risposta da un quiz completo, salvando il quiz torna nelle bozze (avvisa se è in
+  una sessione).
+- Le ricerche nell'editor filtrano mentre scrivi, senza premere Invio.
+- "Cultura generale" è sempre la prima nell'elenco delle categorie.
+- Funziona anche il tasto Avanti del browser e del telefono.
+- "📜 Novità delle versioni" in fondo alla schermata d'inizio.
+- "🎨 Aspetto" si chiama "🎨 Stile e colori" e c'è anche in "Scrivi i quiz".
+- Con qualsiasi colore scelto le scritte restano leggibili (giallo, verde, azzurro compresi).
+- Scelta delle domande: "Tutte le domande" si legge anche con lo stile Material e l'ordine scelto
+  ("Come nel file" / "Casuale") si vede in tutti e due gli stili; pulsanti arancioni più leggibili.
+- "Sessioni" è dentro "Gioca": in alto si sceglie fra tutti i giochi e le sessioni.
+- Due stili nuovi in "🎨 Stile e colori": "📘 Quaderno" e "☁️ Nuvola",
+  chiari o scuri ("☀️ Chiaro" / "🌙 Scuro"); il colore scelto prende il posto
+  del loro blu.
+- Il gioco "Sbaglia tutto" si chiama "Avanti un altro" (le domande restano le stesse).
+- Avanti un altro si scrive come Dinne 20: domande sfuse, una bozza divisa per categorie, "✔ Conferma"
+  per portare una categoria (con quante domande vuoi) in "Categorie complete", gruppi di categorie.
+  In partita si sceglie la categoria dal tabellone, come in Dinne 20, poi "Prossima categoria".
+- Il gioco "Categorie" si chiama "Dinne 20".
+- Menù dei giochi: l'icona non copre più la descrizione e i nomi lunghi stanno interi (PC e tablet).
+
+1.5 — 12 dicembre 2026
+- "⏳ Risposte dinamiche" nell'editor: le domande con risposte che cambiano nel tempo tornano
+  da ricontrollare ogni 6 mesi; alcune si controllano da sole su Wikidata ogni 7 giorni (o subito con
+  "🔄 Controlla tutte ora") e la nuova risposta trovata si conferma con un tocco.
+- "🎨 Aspetto": stile "Material" (riquadri piatti, angoli tondi, pulsanti a pillola) oltre al
+  Classico; colori pronti da toccare e avviso se il colore scelto resta viola.
+- Programma per PC: Frugames.exe apre il gioco in una finestra sua; "Installa Frugames per
+  PC.bat" mette l'icona sul desktop e nel menù Start. Nel programma c'è "⛶ Schermo intero".
+- Dal sito si installa Frugames anche su un PC (Chrome o Edge), come sul telefono, con
+  "⛶ Schermo intero".
+
+1.4 — 11 dicembre 2026
+- "Serate" si chiamano ora "Sessioni" (schermata d'inizio, pulsanti, presentatore, LEGGIMI).
+  Le sessioni già salvate e quella in corso restano come prima.
+- Gioco nuovo "Sbaglia tutto" (gioco finale): due risposte, bisogna dire sempre quella
+  sbagliata; una giusta e si riparte da zero. Si scelgono il tempo, le domande per vincere e
+  dopo quante si sblocca il FREEZE (ferma il tempo, ma da lì un errore fa perdere).
+- Sessioni e editor: nella stessa riga le caselle restano allineate anche se un'etichetta va a capo.
+- "🎨 Aspetto" nella schermata d'inizio: colore dell'app (tutto il viola) e logo a scelta, su tutti i dispositivi.
+- Editor: "⬇ Scarica il modello" e "⬆ Importa un file" (anche i Jeopardy di JeopardyLabs).
+- Editor: "Quiz a parte" e "Partite" si chiamano ora "Gruppi".
+- Editor: "→ Tutte" sposta le domande sfuse (niente più filtro) e "Tutte le domande" si
+  salva da sola. In Categorie si conferma una categoria alla volta.
+- Il tasto Indietro del browser e del telefono torna alla schermata precedente (prima sul PC
+  non faceva nulla e sul telefono chiudeva l'app).
+- Ordine dei quiz "Default / A→Z / Z→A" negli elenchi dell'editor e dei giochi.
+- Sessioni: "✎ Modifica questo" e "+ Nuovo" accanto alle domande di ogni gioco;
+  "✕ Annulla le modifiche" accanto a "💾 Salva"; riquadro "Gioco da aggiungere" più chiaro.
+- Telefono e tablet: niente indicazioni dei tasti e la tastiera non si apre più da sola.
+- Passaparola: tolta l'opzione da 1 minuto. Tolta la scritta "Questo è il tablet / PC".
+- Tolti i file originali (Word/Excel e i Jeopardy .html, convertiti in .txt).
+- Menù dei giochi: con 16 giochi 6 colonne sugli schermi larghi, tutto in una schermata.
+
+1.3 — 11 dicembre 2026
+- Jeopardy sul telefono in orizzontale: la scelta delle squadre sta tutta in una schermata,
+  con "Nuova partita →" visibile senza scorrere (anche con 6 squadre).
+- Menù dei giochi sul telefono in orizzontale: tutti i 15 giochi in una schermata (5 colonne,
+  solo icona e nome), senza scorrere.
+- Telefono in verticale: i tasti in alto (Schermo intero, Trasferisci quiz, Modalità test,
+  Presentatore) non finiscono più sopra il logo.
+- Sicurezza (controllo completo): un sito web o un file di quiz ricevuto da altri non può più
+  far partire codice dentro Frugames, cambiare o cancellare i quiz sul tablet, né leggere la
+  chiave GitHub. Il server del PC risponde solo al PC stesso, non agli altri dispositivi in rete.
+
+1.2 — 11/12/2026
+- Jeopardy sul telefono in orizzontale: tabellone leggibile (caselle dei punti più alte,
+  categorie e squadre più compatte, niente più pagina da scorrere).
+- Numero di versione visibile nell'app e questo elenco delle novità.
+
+1.1 — 11/12/2026
+- Telefono e tablet: "☁️ Sincronizza con GitHub" nella finestra "📦 Trasferisci quiz".
+- Corretto: rinominando una bozza con "?" nel nome (o con lettere accentate) restava anche
+  quella vecchia.
+- Corretto: chiudendo la finestrella di Frugames compariva "Terminate batch job (Y/N)?" e le
+  modifiche non partivano per GitHub.
+
+1.0 — 11/12/2026
+- Prima versione su GitHub: quiz e app nel repository privato Frugames, app installabile dal
+  sito https://giuliolay02.github.io/Frugames-app/
+- Avvia Frugames.bat scarica le novità da GitHub all'avvio e carica le modifiche alla chiusura.

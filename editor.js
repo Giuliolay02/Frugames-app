@@ -28,6 +28,8 @@ const edFileName = s => fileSafe(String(s || "").replace(/[\u0000-\u001f]/g, "")
 // Per confrontare testi e categorie: niente maiuscole, accenti o punteggiatura.
 const edKey = s => edOne(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 const edCmp = (a, b) => String(a).localeCompare(String(b), "it", {sensitivity: "base", numeric: true});
+// Categorie: "Cultura generale" (quella generica, se non sai dove metterla) sempre per prima, poi in ordine alfabetico.
+const edCatCmp = (a, b) => (edKey(b) === "cultura generale") - (edKey(a) === "cultura generale") || edCmp(a, b);
 const edPts = d => { const n = parseInt(d?.points, 10); return Number.isFinite(n) ? n : null; };
 
 async function edPost(url, body) {
@@ -227,7 +229,7 @@ const ED_SPECS = {
     write: (h, items) => items.map(d => `${edCell(d.title)} | ${edOne(d.desc)}`).join("\n"),
     check: text => { parseAnime(text); }},
 
-  7: {dir: "categorie", file: "categorie.txt", kind: "single", pool: true, need: 20, unit: "domanda",
+  7: {dir: "categorie", file: "categorie.txt", kind: "single", pool: true, need: 20, unit: "domanda", catGame: true,
     fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Geografia"}, {k: "q", label: "Domanda", wide: true}, {k: "a", label: "Risposta", wide: true}],
     blank: () => ({cat: "", q: "", a: ""}),
     sum: d => edOne(d.q), sub: d => d.a ? "= " + edOne(d.a) : "",
@@ -364,12 +366,19 @@ const ED_SPECS = {
     write: (h, items) => items.map(d => `${edCell(d.q)} | ${edOne(d.a)}`).join("\n"),
     check: text => { parseAtempo(text); }},
 
-  16: {dir: "sbaglia", file: "sbaglia.txt", kind: "single",
-    fields: [{k: "q", label: "Domanda", type: "area", wide: true}, {k: "ok", label: "Risposta giusta", wide: true}, {k: "ko", label: "Risposta sbagliata", wide: true}],
-    blank: () => ({q: "", ok: "", ko: ""}),
+  16: {dir: "sbaglia", file: "sbaglia.txt", kind: "single", pool: true, unit: "domanda", catGame: true,
+    fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Calcio"}, {k: "q", label: "Domanda", type: "area", wide: true}, {k: "ok", label: "Risposta giusta", wide: true}, {k: "ko", label: "Risposta sbagliata", wide: true}],
+    blank: () => ({cat: "", q: "", ok: "", ko: ""}),
     sum: d => d.q, sub: d => `✓ ${d.ok || ""} · ✗ ${d.ko || ""}`,
-    read: text => ({items: parseSbaglia(text).map(it => ({q: it.q, ok: it.ok, ko: it.ko}))}),
-    write: (h, items) => items.map(d => `${edCell(d.q)} | ${edCell(d.ok)} | ${edCell(d.ko)}`).join("\n"),
+    // Righe senza "== Categoria" sopra: finiscono in "Senza categoria" (così riscrivendo il file non si perdono).
+    read: text => {
+      const items = parseSbaglia(text).map(it => ({cat: it.cat || "Senza categoria", q: it.q, ok: it.ok, ko: it.ko}));
+      return {cats: [...new Set(items.map(d => d.cat))], items};
+    },
+    write: (h, items, cats) => edCatsOf(cats, items).map(c => {
+      const list = edInCat(items, c);
+      return list.length ? `== ${edOne(c)}\n` + list.map(d => `${edCell(d.q)} | ${edCell(d.ok)} | ${edCell(d.ko)}`).join("\n") : "";
+    }).filter(Boolean).join("\n\n"),
     check: text => { parseSbaglia(text); }}
 };
 const ED_ORDER = [14, 15, 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16];
@@ -398,7 +407,12 @@ const edBase = m => dataRoot() + "/" + ED_SPECS[m].dir;
 const edSfusePath = m => edBase(m) + "/_editor/" + (ED_SPECS[m].kind === "secche" ? "tutte.json" : "sfuse.json");
 const edBozzeDir = m => edBase(m) + "/_editor/bozze";
 const edTotalePath = m => edBase(m) + "/" + ED_SPECS[m].file;
-const edHasBozze = m => ED_SPECS[m].kind === "groups" || m === 7;
+// Dinne 20 e Avanti un altro: una bozza sola divisa per categorie, «Categorie complete» e gruppi di categorie.
+const edCatGame = m => !!ED_SPECS[m]?.catGame;
+// Una categoria si può confermare: con need (Dinne 20) servono esattamente need domande, senza (Avanti un altro) basta una.
+const edNeedOk = (spec, n) => spec.need ? n === spec.need : n > 0;
+const edNeedTxt = spec => spec.need ? `esattamente ${spec.need} domande` : "almeno una domanda";
+const edHasBozze = m => ED_SPECS[m].kind === "groups" || edCatGame(m);
 const edUnit = m => ED_SPECS[m].unit || "domanda";
 // "Nuova domanda" ma "Nuovo personaggio", "una domanda" ma "un rebus".
 const edFem = m => /^(domanda|categoria|cella|lettera)/.test(edUnit(m));
@@ -406,7 +420,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.5";
+const FRU_VERSION = "1.6";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -414,20 +428,47 @@ function landingHtml() {
         <button class="pill-btn app-install" type="button" data-app="install">📲 Installa l'app</button>
         <button class="pill-btn app-fs" type="button" data-app="fs"><span class="fs-on">⛶ Schermo intero</span><span class="fs-off">✕ Esci dallo schermo intero</span></button>
         <button class="pill-btn" type="button" data-app="transfer">📦 Trasferisci quiz</button>
-        <button class="pill-btn" type="button" data-look="open">🎨 Aspetto</button>
+        <button class="pill-btn" type="button" data-look="open">🎨 Stile e colori</button>
       </div>
       <header class="menu-head">
         <div class="eyebrow">Sessione giochi</div>
         <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
       </header>
       <div class="landing-choices">
-        <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="play"><span class="landing-icon">🎮</span><h2>Gioca</h2><p>Il menù dei giochi per la sessione.</p></button>
+        <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="play"><span class="landing-icon">🎮</span><h2>Gioca</h2><p>Tutti i giochi, oppure le sessioni con i giochi scelti e i punti.</p></button>
         <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="write"><span class="landing-icon">✏️</span><h2>Scrivi i quiz</h2><p>Domande sfuse, bozze e quiz completi di ogni gioco.</p></button>
-        <button class="tile tile--active landing-tile" type="button" data-ses="open"><span class="landing-icon">🎉</span><h2>Sessioni</h2><p>Scegli i giochi della sessione e giocali quando vuoi, anche a punti.</p></button>
       </div>
-      <footer class="menu-footer">Frugames versione ${FRU_VERSION}</footer>
+      <footer class="menu-footer">Frugames versione ${FRU_VERSION} · <button class="fru-news-btn" type="button" data-fru-news>📜 Novità delle versioni</button></footer>
     </section>`;
 }
+
+/* ---------- Novità delle versioni: VERSIONI.txt in una finestra (si chiude con ✕, Esc o Indietro) ---------- */
+async function fruNewsOpen() {
+  document.querySelector(".app-dialog")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "ed-overlay app-dialog";
+  overlay.innerHTML = `<div class="ed-dialog ed-dialog--wide fru-news" role="dialog" aria-modal="true" aria-labelledby="fru-news-title">
+      <h3 id="fru-news-title">📜 Novità delle versioni</h3>
+      <p class="ed-help">Questa è la versione ${FRU_VERSION}.</p>
+      <pre class="fru-news-text">Carico…</pre>
+      <div class="ed-dialog-actions"><button class="plain-button confirm" type="button" data-fru-news-close>✕ Chiudi</button></div>
+    </div>`;
+  document.body.append(overlay);
+  const box = overlay.querySelector(".fru-news-text");
+  try {
+    const res = await fetch("VERSIONI.txt", {cache: "no-store"});
+    if (!res.ok) throw new Error();
+    // Senza le prime righe di spiegazione: si parte dalla prima versione.
+    const text = (await res.text()).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+    const i = text.search(/^\d+\.\d+ /m);
+    box.textContent = (i > 0 ? text.slice(i) : text).trim();
+  } catch { box.textContent = "Non riesco a leggere le novità (serve aggiornare l'app con internet)."; }
+}
+document.addEventListener("click", event => {
+  if (event.target.closest("[data-fru-news]")) { fruNewsOpen(); return; }
+  const dlg = event.target.closest(".app-dialog");
+  if (dlg && dlg.querySelector(".fru-news") && (event.target.closest("[data-fru-news-close]") || event.target === dlg)) dlg.remove();
+});
 
 /* ---------- Caricamento ---------- */
 async function edLoadGame(m) {
@@ -479,12 +520,12 @@ async function edRegAdd(...names) {
     edG.reg.push(n);
     changed = true;
   }
-  if (changed) { edG.reg.sort(edCmp); await edSaveReg(); }
+  if (changed) { edG.reg.sort(edCatCmp); await edSaveReg(); }
 }
 // La prima volta l'elenco si fa con le categorie già usate: sfuse, bozze e Jeopardy creati.
 async function edLoadReg() {
   const saved = await edReadJson(edRegPath(), null);
-  if (Array.isArray(saved?.cats)) { edG.reg = saved.cats.filter(c => edOne(c)).sort(edCmp); return; }
+  if (Array.isArray(saved?.cats)) { edG.reg = saved.cats.filter(c => edOne(c)).sort(edCatCmp); return; }
   const names = [];
   edG.sfuse.items.forEach(s => names.push(s.data.cat));
   edG.bozze.forEach(b => names.push(...(b.cats || [])));
@@ -519,7 +560,7 @@ function edCatPickHtml(attr, value, o = {}) {
   const add = c => { c = edOne(c); if (c && !edIsBonanza(c) && !all.some(x => edKey(x) === edKey(c))) all.push(c); };
   (o.extra || []).forEach(add);
   if (!edIsBonanza(v)) add(v);
-  all.sort(edCmp);
+  all.sort(edCatCmp);
   if (o.bonanza) all.push("Bonanza");
   const sel = all.find(x => edKey(x) === edKey(v)) ?? "";
   return `<span class="ed-catpick"><select class="g3-input" ${attr} data-catsel>
@@ -582,7 +623,7 @@ function edHtml() {
 }
 
 function edInnerHtml() {
-  const inDoc = ed.view === "doc", tabDoc = inDoc && (ed.tab === "tutte" || (ed.m === 7 && ed.tab === "bozze"));
+  const inDoc = ed.view === "doc", tabDoc = inDoc && (ed.tab === "tutte" || (edCatGame(ed.m) && ed.tab === "bozze"));
   const top = `<div class="game-top">
       <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ed="area" data-a="">← Menù</button>
         ${edReturn ? `<button class="plain-button confirm" type="button" data-ed="backses">← Sessione</button>` : ""}
@@ -613,7 +654,7 @@ function edRender() {
 }
 
 function edHomeHtml() {
-  const desc = m => m === 14 ? "Domande secche, categorie e quiz" : m === 7 ? "Sfuse, bozze, categorie complete e gruppi"
+  const desc = m => m === 14 ? "Domande secche, categorie e quiz" : edCatGame(m) ? "Sfuse, bozze, categorie complete e gruppi"
     : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e gruppi" : "Sfuse, bozze e quiz completi";
   return `${aggButtonHtml()}<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
     <div class="tiles ed-tiles">${ED_ORDER.map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
@@ -624,9 +665,9 @@ function edHomeHtml() {
 let edSearch = null;   // {m, q, results: [{where, sum, sub, act, ds}]}
 const edSearchBar = () => `<div class="ed-search">
     <input class="g3-input" type="search" id="ed-search" value="${edEsc(edSearch?.m === ed.m ? edSearch.q : "")}" placeholder="🔎 Cerca in tutte le domande del gioco: sfuse, bozze e quiz" autocomplete="off">
-    <button class="plain-button" type="button" data-ed="search">Cerca</button>
-    ${edSearch?.m === ed.m ? `<button class="plain-button" type="button" data-ed="search-clear">✕ Chiudi la ricerca</button>` : ""}
+    <span class="ed-search-btns">${edSearchBtns()}</span>
   </div>`;
+const edSearchBtns = () => edSearch?.m === ed.m ? `<button class="plain-button" type="button" data-ed="search-clear">✕ Chiudi la ricerca</button>` : "";
 // Tutte le domande del gioco, con dove si trovano e come aprirle.
 async function edAllItems() {
   const spec = edSpec(), m = ed.m, out = [];
@@ -636,7 +677,7 @@ async function edAllItems() {
     try { (await edReadBozza(b.path)).items.forEach(it => out.push(where("Bozza «" + b.name + "»", "open-bozza", {i: String(i)})(it.data))); } catch {}
   }
   if (spec.kind === "single") {
-    try { (await edReadDoc(m, edTotalePath(m))).items.forEach(it => out.push(where(m === 7 ? "Categorie complete" : "Tutte le domande", "tab", {t: "tutte"})(it.data))); } catch {}
+    try { (await edReadDoc(m, edTotalePath(m))).items.forEach(it => out.push(where(edCatGame(m) ? "Categorie complete" : "Tutte le domande", "tab", {t: "tutte"})(it.data))); } catch {}
   }
   const files = spec.kind === "groups" ? edG.completi.map((c, i) => [c, "open-file", i]) : spec.kind === "secche" || spec.kind === "single" ? edG.files.map((c, i) => [c, "open-qfile", i]) : [];
   if (m !== 7 && spec.kind !== "secche") for (const [c, act, i] of files) {
@@ -649,11 +690,14 @@ async function edAllItems() {
 }
 // Il testo di una domanda per la ricerca: tutti i suoi campi.
 const edFlatText = d => edKey(JSON.stringify(d).replace(/"[a-zA-Z]+":/g, " "));
+// Mentre scrivi le domande del gioco si leggono una volta sola (edSearchAll); qualsiasi altra azione le fa rileggere.
+let edSearchAll = null, edSearchTimer = 0;
 async function edRunSearch(q) {
   const k = edKey(q);
   if (!k) { edSearch = null; return; }
   const words = k.split(" ");
-  const all = await edAllItems();
+  if (edSearchAll?.m !== ed.m) edSearchAll = {m: ed.m, items: await edAllItems()};
+  const all = edSearchAll.items;
   edSearch = {m: ed.m, q, results: all.filter(x => { const t = edFlatText(x.d); return words.every(w => t.includes(w)); }).slice(0, 300)};
 }
 function edSearchHtml() {
@@ -680,7 +724,7 @@ async function edFindDup(d, skip) {
 function edTabList(m) {
   const k = ED_SPECS[m].kind;
   if (k === "secche") return [["secche", "Domande secche"], ["categorie", "Categorie"], ["quiz", "Quiz"]];
-  if (m === 7) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Categorie complete"], ["quiz", "Gruppi"]];
+  if (edCatGame(m)) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Categorie complete"], ["quiz", "Gruppi"]];
   if (k === "single") return [["sfuse", "Domande sfuse"], ["tutte", "Tutte le domande"], ["quiz", "Gruppi"]];
   if (ED_SPECS[m].catReg) return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"], ["cats", "Categorie"]];
   return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"]];
@@ -690,7 +734,7 @@ function edTabCount(t) {
   if (t === "sfuse") return g.sfuse.items.length;
   if (t === "secche") return g.sfuse.items.filter(s => !edOne(s.data.cat)).length;
   if (t === "categorie") return g.sfuse.items.filter(s => edOne(s.data.cat)).length;
-  if (t === "bozze") return g.m === 7 ? (g.bozze[0]?.cats.length || 0) : g.bozze.length;
+  if (t === "bozze") return edCatGame(g.m) ? (g.bozze[0]?.cats.length || 0) : g.bozze.length;
   if (t === "cats") return g.reg.length;
   if (t === "tutte") return g.total;
   if (t === "quiz") return g.files.length;
@@ -733,7 +777,7 @@ function edPoolGroups(list, noCat = "Senza categoria") {
     map.get(k).items.push(x);
   }
   const pts = edSpec().points;
-  return [...map.values()].sort((a, b) => (a.key === "") - (b.key === "") || edCmp(a.name, b.name))
+  return [...map.values()].sort((a, b) => (a.key === "") - (b.key === "") || edCatCmp(a.name, b.name))
     .map(g => ({...g, items: pts ? edSortPts(g.items) : g.items}));
 }
 
@@ -811,14 +855,17 @@ async function edImportFile(file) {
 }
 
 function edGameHtml() {
-  const head = edTabsHtml() + edSearchBar() + edFilesBar(), t = ed.tab;
-  if (edSearch?.m === ed.m) return head + edSearchHtml();
-  if (t === "sfuse") return head + edSfuseHtml();
-  if (t === "bozze") return head + edBozzeHtml();
-  if (t === "quiz") return head + edFilesHtml();
-  if (t === "cats") return head + edRegHtml();
-  if (t === "secche" || t === "categorie") return head + edSeccheHtml(t === "categorie");
-  return head + edCompletiHtml();
+  return edTabsHtml() + edSearchBar() + edFilesBar() + `<div class="ed-game-body">${edGameBody()}</div>`;
+}
+function edGameBody() {
+  const t = ed.tab;
+  if (edSearch?.m === ed.m) return edSearchHtml();
+  if (t === "sfuse") return edSfuseHtml();
+  if (t === "bozze") return edBozzeHtml();
+  if (t === "quiz") return edFilesHtml();
+  if (t === "cats") return edRegHtml();
+  if (t === "secche" || t === "categorie") return edSeccheHtml(t === "categorie");
+  return edCompletiHtml();
 }
 
 function edSfuseHtml() {
@@ -888,7 +935,7 @@ function edCompletiHtml() {
 function edRegHtml() {
   const n = new Map();
   for (const s of edG.sfuse.items) { const k = edKey(s.data.cat); n.set(k, (n.get(k) || 0) + 1); }
-  return `<p class="ed-help">Le categorie del Jeopardy, in ordine alfabetico: sono quelle che scegli quando scrivi una domanda o aggiungi una categoria a una bozza. Ogni nome è unico (maiuscole e minuscole non contano). Rinominando o eliminando una categoria cambiano le sfuse e le bozze; i Jeopardy completi restano come sono. Il Bonanza non è qui: lo trovi sempre nelle bozze.</p>
+  return `<p class="ed-help">Le categorie del Jeopardy, in ordine alfabetico («Cultura generale» sempre per prima): sono quelle che scegli quando scrivi una domanda o aggiungi una categoria a una bozza. Ogni nome è unico (maiuscole e minuscole non contano). Rinominando o eliminando una categoria cambiano le sfuse e le bozze; i Jeopardy completi restano come sono. Il Bonanza non è qui: lo trovi sempre nelle bozze.</p>
     <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="reg-new">+ Nuova categoria</button></div>
     <div class="ed-cards">${edReg().map((c, i) => `<div class="ed-card">
         <span class="ed-num">🏷️</span>
@@ -900,7 +947,7 @@ function edRegHtml() {
 
 // Gruppi (giochi con un file solo e Categorie) e quiz (Domande secche).
 function edFilesHtml() {
-  const m = ed.m, partite = m === 7;
+  const m = ed.m, partite = edCatGame(m);
   const help = m === 14 ? "I quiz da giocare. In ognuno scegli categorie intere o singole domande. Togliere una domanda da un quiz non la toglie dalle altre schede; una domanda nuova scritta in un quiz finisce anche lì."
     : partite ? "I gruppi: per ognuno scegli quali categorie complete giocare. Quando avvii Categorie scegli se giocarle tutte o un gruppo."
     : "I gruppi: scelte di domande da giocare da sole. Quando avvii il gioco scegli se giocare tutte le domande o un gruppo.";
@@ -927,7 +974,7 @@ function edItemCard(spec, d, i, actions, extra = "", after = "") {
 
 const edRenameBtn = doc => doc.type === "bozza" ? ` <button class="plain-button ed-small" type="button" data-ed="bozza-rename">✎ Rinomina</button>` : "";
 const edDirtyHtml = doc => doc.type !== "bozza" && doc.dirty ? ` <small class="ed-dirty">modifiche non salvate</small>` : "";
-const edSaveBtn = doc => doc.type === "bozza" ? (ed.m === 7 ? "" : `<button class="plain-button confirm" type="button" data-ed="bozza-confirm">✔ Conferma bozza</button>`)
+const edSaveBtn = doc => doc.type === "bozza" ? (edCatGame(ed.m) ? "" : `<button class="plain-button confirm" type="button" data-ed="bozza-confirm">✔ Conferma bozza</button>`)
   : doc.totale && !doc.dirty ? "" : `<button class="plain-button confirm" type="button" data-ed="doc-save" ${doc.dirty ? "" : "disabled"}>💾 Salva</button>`;
 const edBoardToggle = () => `<span class="ed-seg"><button type="button" class="${edView.board ? "" : "is-on"}" data-ed="view" data-k="board" data-v="false">☰ Elenco</button><button type="button" class="${edView.board ? "is-on" : ""}" data-ed="view" data-k="board" data-v="true">▦ Tabellone</button></span>`;
 
@@ -972,10 +1019,10 @@ function edPoolDocHtml() {
   edEnsureCats(doc);
   const board = spec.board && edView.board;
   const headerFields = (spec.header || []).map(f => edFieldHtml(f, doc.header[f.k], "", `data-h="${f.k}"`)).join("");
-  const title = doc.totale || (isBozza && ed.m === 7) ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
-  const help = isBozza && ed.m === 7 ? `Tutte le categorie da finire, in una bozza sola che si salva da sola. Una categoria può avere quante domande vuoi: quando una ha esattamente ${spec.need} domande la porti in «Categorie complete» con il suo «✔ Conferma». Le domande nuove scritte qui vanno anche nelle sfuse.`
+  const title = doc.totale || (isBozza && edCatGame(ed.m)) ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
+  const help = isBozza && edCatGame(ed.m) ? `Tutte le categorie da finire, in una bozza sola che si salva da sola. Una categoria può avere quante domande vuoi: quando una ha ${edNeedTxt(spec)} la porti in «Categorie complete» con il suo «✔ Conferma». Le domande nuove scritte qui vanno anche nelle sfuse.`
     : isBozza ? `La bozza si salva da sola. Ogni categoria può avere quante domande vuoi, ma per confermare la bozza ne servono esattamente ${spec.need} per categoria. Le domande nuove scritte qui vanno anche nelle sfuse.`
-    : doc.totale ? `Le categorie complete (${spec.need} domande) che si giocano.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}` : "Ricordati di salvare.";
+    : doc.totale ? `Le categorie complete${spec.need ? ` (${spec.need} domande)` : ""} che si giocano.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}` : "Ricordati di salvare.";
   return `${title}
     <p class="ed-help">${help}${doc.converted ? " Questo file viene da JeopardyLabs: salvandolo diventa un .txt e si perdono immagini e formattazione." : ""}</p>
     ${headerFields ? `<div class="ed-header">${headerFields}</div>` : ""}
@@ -1003,10 +1050,10 @@ function edPoolSectionsHtml(doc) {
     return `<section class="ed-catbox">
         <div class="ed-cathead">
           <button type="button" class="ed-catname" data-ed="fold" data-k="${edEsc(fk)}">${closed ? "▸" : "▾"} ${edEsc(c)}</button>
-          <span class="ed-count ${n === spec.need ? "is-ok" : n > spec.need ? "is-over" : ""}">${n} / ${spec.need}</span>
+          <span class="ed-count ${spec.need ? (n === spec.need ? "is-ok" : n > spec.need ? "is-over" : "") : ""}">${spec.need ? `${n} / ${spec.need}` : n}</span>
           ${spec.bonanza && edIsBonanza(c) ? `<small>domande prese dalle altre categorie</small>` : ""}
           <span class="ed-spacer"></span>
-          ${doc.type === "bozza" && ed.m === 7 ? `<button class="plain-button ed-small confirm" type="button" data-ed="cat-confirm" data-cat="${ci}" ${n === spec.need ? "" : `disabled title="Servono esattamente ${spec.need} domande"`}>✔ Conferma</button>` : ""}
+          ${doc.type === "bozza" && edCatGame(ed.m) ? `<button class="plain-button ed-small confirm" type="button" data-ed="cat-confirm" data-cat="${ci}" ${edNeedOk(spec, n) ? "" : `disabled title="Serve ${edNeedTxt(spec)}"`}>✔ Conferma</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="item-new" data-cat="${ci}">+ Domanda</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-rename" data-cat="${ci}">✎ Rinomina</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-move" data-cat="${ci}" data-d="-1" ${ci ? "" : "disabled"} aria-label="Sposta prima">${side ? "←" : "↑"}</button>
@@ -1062,7 +1109,7 @@ function edPartitaHtml() {
   const doc = ed.doc, src = doc.source, srcDatas = src.items.map(it => it.data), own = doc.items.map(it => it.data);
   const all = src.cats.map(c => ({name: c, n: edInCat(srcDatas, c).length, inTot: true}));
   for (const c of doc.cats) if (!all.some(x => edKey(x.name) === edKey(c))) all.push({name: c, n: edInCat(own, c).length, inTot: false});
-  all.sort((a, b) => edCmp(a.name, b.name));
+  all.sort((a, b) => edCatCmp(a.name, b.name));
   const chosen = new Set(doc.cats.filter(c => edInCat(own, c).length).map(edKey));
   return `<h2 class="ed-title">🎯 ${edEsc(doc.name)}${edDirtyHtml(doc)}</h2>
     <p class="ed-help">Spunta le categorie da giocare in questo gruppo: ${chosen.size} ${chosen.size === 1 ? "scelta" : "scelte"}. Ricordati di salvare.</p>
@@ -1135,7 +1182,7 @@ function edAllCats() {
   if (ed.view === "doc" && ed.doc?.cats) ed.doc.cats.forEach(add);
   edG?.sfuse.items.forEach(s => add(s.data.cat));
   edG?.bozze.forEach(b => (b.cats || []).forEach(add));
-  return names.sort(edCmp);
+  return names.sort(edCatCmp);
 }
 const edDatalist = (id, values) => `<datalist id="${id}">${values.map(v => `<option value="${edEsc(v)}"></option>`).join("")}</datalist>`;
 
@@ -1149,7 +1196,7 @@ function edFormHtml() {
   return `<div class="ed-overlay"><div class="ed-dialog ed-form" role="dialog" aria-label="Modulo">
       <h3>${edEsc(edForm.idx === null ? edNew(ed.m) : "Modifica " + edUnit(ed.m))}${sfusa ? (edFem(ed.m) ? " (sfusa)" : " (sfuso)") : ""}</h3>
       <div class="ed-form-body">${spec.fields.filter(f => edShown(f, d, ctx)).map(f => f.type === "list" ? edListHtml(f, d[f.k] || [], d, ctx) : edFieldHtml(f, d[f.k], f.k)).join("")}</div>
-      ${SERVED ? aggFlagHtml(ed.m, edForm.aggOld || d, edForm.aggOn) : ""}
+      ${SERVED ? aggFlagHtml(ed.m, edForm.aggOld || d, edForm.aggOn, edForm.aggWd, edForm.aggTest, edForm.aggO) : ""}
       ${lists}
       ${edErr ? `<div class="ed-note is-error" role="alert">${edEsc(edErr)}</div>` : ""}
       <div class="ed-dialog-actions">${edForm.idx !== null && ed.m === 1 ? `<button class="plain-button" type="button" data-ed="prova-form">▶ Prova</button><span class="ed-spacer"></span>` : ""}<button class="plain-button" type="button" data-ed="form-cancel">Annulla</button><button class="plain-button confirm" type="button" data-ed="form-save">Salva</button></div>
@@ -1186,7 +1233,7 @@ function edModalHtml() {
     ok = md.ok || "Crea";
   } else if (md.kind === "tobozza") {
     const target = md.target ?? (edG.bozze.length ? "0" : "new");
-    body = ed.m === 7 ? `<p>${md.ids.length} ${md.ids.length === 1 ? "domanda" : "domande"} da copiare nella bozza.</p>`
+    body = edCatGame(ed.m) ? `<p>${md.ids.length} ${md.ids.length === 1 ? "domanda" : "domande"} da copiare nella bozza.</p>`
       : `<p>${md.ids.length} ${md.ids.length === 1 ? edUnit(ed.m) : "elementi"} da copiare. In quale bozza?</p>
       <div class="ed-choices">${edG.bozze.map((b, i) => `<label class="ed-check"><input type="radio" name="ed-bozza" value="${i}" ${target === String(i) ? "checked" : ""}> ${edEsc(b.name)}</label>`).join("")}
         <label class="ed-check"><input type="radio" name="ed-bozza" value="new" ${target === "new" ? "checked" : ""}> Nuova bozza: <input class="g3-input ed-inline" type="text" id="ed-name" value="${edEsc(md.value || "")}" placeholder="nome della bozza"></label></div>`;
@@ -1195,15 +1242,15 @@ function edModalHtml() {
         ${edDatalist("ed-allcats", edAllCats())}`;
     ok = "Copia";
   } else if (md.kind === "confirm") {
-    if (ed.m === 7) {
+    if (edCatGame(ed.m)) {
       const datas = ed.doc.items.map(it => it.data), list = ed.doc.cats.map(c => [c, edInCat(datas, c).length]);
-      const ready = list.filter(([, n]) => n === spec.need), rest = list.filter(([, n]) => n !== spec.need);
+      const ready = list.filter(([, n]) => edNeedOk(spec, n)), rest = list.filter(([, n]) => !edNeedOk(spec, n));
       body = ready.length ? `<p>Vanno in <strong>Categorie complete</strong>: ${ready.map(([c]) => edEsc(c)).join(", ")}.</p>
-          ${rest.length ? `<p class="ed-help">Restano nella bozza (non hanno esattamente ${spec.need} domande): ${rest.map(([c, n]) => `${edEsc(c)} (${n})`).join(", ")}.</p>` : ""}`
-        : `<p>Nessuna categoria ha esattamente ${spec.need} domande: non c'è niente da confermare.</p>`;
+          ${rest.length ? `<p class="ed-help">Restano nella bozza (non hanno ${edNeedTxt(spec)}): ${rest.map(([c, n]) => `${edEsc(c)} (${n})`).join(", ")}.</p>` : ""}`
+        : `<p>Nessuna categoria ha ${edNeedTxt(spec)}: non c'è niente da confermare.</p>`;
     } else {
-      body = `<label class="ed-field ed-wide"><span class="ed-lab">Nome del file del quiz</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(ed.doc.header?.title || ed.doc.name)}" autocomplete="off"></label>
-         <label class="ed-field ed-wide"><span class="ed-lab">Categoria</span><select class="g3-input" id="ed-group">${edG.groups.map(g => `<option value="${edEsc(g.dir)}">${edEsc(g.name)}</option>`).join("")}<option value="">Altri (nessuna categoria)</option></select></label>`;
+      body = `<label class="ed-field ed-wide"><span class="ed-lab">Nome del file del quiz</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(ed.doc.orig ? fileShow(ed.doc.orig.split("/").pop().replace(/\.(txt|html?)$/i, "")) : ed.doc.header?.title || ed.doc.name)}" autocomplete="off"></label>
+         <label class="ed-field ed-wide"><span class="ed-lab">Categoria</span><select class="g3-input" id="ed-group">${edG.groups.map(g => `<option value="${edEsc(g.dir)}" ${ed.doc.orig && ed.doc.orig.startsWith(edBase(ed.m) + "/" + g.dir + "/") ? "selected" : ""}>${edEsc(g.name)}</option>`).join("")}<option value="" ${ed.doc.orig && !ed.doc.orig.slice(edBase(ed.m).length + 1).includes("/") ? "selected" : ""}>Altri (nessuna categoria)</option></select></label>`;
     }
     if (ed.m !== 7) body += `<p class="ed-help">Dopo la conferma la bozza viene eliminata.</p>`;
     ok = "✔ Conferma";
@@ -1234,11 +1281,11 @@ const edBozzaLabel = name => `Bozza «${name}»`;
 
 async function edReadBozza(path) {
   const b = JSON.parse(await fetchText(path));
-  const doc = {type: "bozza", path, name: b.name, header: b.header || {}, items: (b.items || []).map(it => ({id: edSafeId(it.id), from: it.from || null, fromTotale: !!it.fromTotale, data: it.data || {}}))};
+  const doc = {type: "bozza", path, name: b.name, header: b.header || {}, ...(typeof b.orig === "string" ? {orig: b.orig} : {}), items: (b.items || []).map(it => ({id: edSafeId(it.id), from: it.from || null, fromTotale: !!it.fromTotale, data: it.data || {}}))};
   if (edSpec().pool) doc.cats = edCatsOf(b.cats, doc.items.map(it => it.data));
   return doc;
 }
-const edSaveBozza = doc => edWrite(doc.path, JSON.stringify({name: doc.name, header: doc.header, ...(doc.cats ? {cats: doc.cats} : {}), items: doc.items}, null, 1));
+const edSaveBozza = doc => edWrite(doc.path, JSON.stringify({name: doc.name, header: doc.header, ...(doc.orig ? {orig: doc.orig} : {}), ...(doc.cats ? {cats: doc.cats} : {}), items: doc.items}, null, 1));
 
 // Rinomina una bozza: nuovo file, e le sfuse che la citano puntano al nuovo nome.
 async function edRenameBozza(path, newName) {
@@ -1339,7 +1386,7 @@ async function edConfirmBozza(name, group) {
   if (!datas.length) throw new Error("La bozza è vuota.");
   let label, warnings = [];
   if (spec.pool) edEnsureCats(doc);
-  if (ed.m === 7) return edConfirmCategorie(doc, datas);
+  if (edCatGame(ed.m)) return edConfirmCategorie(doc, datas);
   if (spec.pool) {
     const bad = doc.cats.map(c => [c, edInCat(datas, c).length]).filter(([, n]) => n && n !== spec.need);
     if (bad.length) throw new Error(`Per confermare, ogni categoria deve avere esattamente ${spec.need} domande: ${bad.map(([c, n]) => `«${c}» ne ha ${n}`).join(", ")}.`);
@@ -1369,17 +1416,17 @@ async function edConfirmBozza(name, group) {
 // Categorie: le categorie con esattamente 20 domande vanno in categorie.txt; le altre restano nella bozza.
 // only = nome di una categoria: si conferma solo quella.
 async function edConfirmCategorie(doc, datas, only) {
-  const spec = edSpec(), ready = doc.cats.filter(c => (!only || edKey(c) === edKey(only)) && edInCat(datas, c).length === spec.need);
-  if (!ready.length) throw new Error(only ? `«${only}» deve avere esattamente ${spec.need} domande.` : `Nessuna categoria ha esattamente ${spec.need} domande.`);
+  const spec = edSpec(), ready = doc.cats.filter(c => (!only || edKey(c) === edKey(only)) && edNeedOk(spec, edInCat(datas, c).length));
+  if (!ready.length) throw new Error(only ? `«${only}» deve avere ${edNeedTxt(spec)}.` : `Nessuna categoria ha ${edNeedTxt(spec)}.`);
   const isReady = d => ready.some(c => edKey(c) === edKey(d.cat));
-  const tot = await edReadDoc(7, edTotalePath(7));
+  const tot = await edReadDoc(ed.m, edTotalePath(ed.m));
   const same = ready.filter(c => tot.cats.some(x => edKey(x) === edKey(c)));
   if (same.length && !confirm(`Tra le categorie complete c'è già ${same.map(c => "«" + c + "»").join(", ")}. Sostituire?`)) return false;
   const keep = tot.items.map(it => it.data).filter(d => !same.some(c => edKey(c) === edKey(d.cat)));
   const add = datas.filter(isReady), all = [...keep, ...add];
   const text = edDocText(spec, tot.comments, {}, all, edCatsOf(tot.cats, all));
   const warnings = edCheck(spec, text, spec.file);
-  await edWrite(edTotalePath(7), text);
+  await edWrite(edTotalePath(ed.m), text);
   const moved = doc.items.filter(it => isReady(it.data)), old = edBozzaLabel(doc.name);
   doc.items = doc.items.filter(it => !moved.includes(it));
   doc.cats = doc.cats.filter(c => !ready.includes(c));
@@ -1411,7 +1458,16 @@ function edCheck(spec, text, name) {
 async function edSaveDoc() {
   const spec = edSpec(), doc = ed.doc, m = ed.m, datas = doc.items.map(it => it.data);
   const text = edDocText(spec, doc.comments, doc.header, datas, doc.cats);
-  let warnings = edCheck(spec, text, doc.path.split("/").pop().replace(/\.html?$/i, ".txt"));
+  let warnings;
+  try { warnings = edCheck(spec, text, doc.path.split("/").pop().replace(/\.html?$/i, ".txt")); }
+  catch (e) {
+    // Quiz completo non più giocabile (es. tolta una lettera): si può rimettere tra le bozze.
+    if (doc.type !== "file" || doc.totale || edCatGame(m) || !edTabList(m).some(t => t[0] === "bozze")) throw e;
+    const uses = await edSessionsUsing(doc.path);
+    const warn = uses.length ? `\n\nAttenzione: è nelle sessioni ${uses.map(n => "«" + n + "»").join(", ")}. Finché non confermi di nuovo la bozza (con lo stesso nome e la stessa categoria, già proposti), lì questo gioco non parte.` : "";
+    if (!confirm(e.message + "\n\nVuoi rimetterlo tra le bozze? Il quiz esce dai completi e lo ritrovi in «Bozze», da finire e poi confermare di nuovo." + warn)) throw e;
+    return edDocToBozza(doc, datas);
+  }
   // Gruppi: le domande che non sono in «Tutte le domande» vengono aggiunte anche lì.
   let totText = null, extra = "";
   if (spec.kind === "single" && !spec.pool && !doc.totale) {
@@ -1431,11 +1487,46 @@ async function edSaveDoc() {
   if (totText) await edWrite(edTotalePath(m), totText);
   if (path !== doc.path) { await edDelete(doc.path); doc.path = path; doc.converted = false; }
   doc.dirty = false;
+  await aggApplyPending(doc);
   if (spec.kind !== "groups" && !doc.totale && !edG.files.some(f => f.path === path)) edG.files.push({label: doc.name, path});
   if (doc.totale) edG.total = spec.pool ? edCatsOf(doc.cats, datas).length : datas.length;
   if (spec.kind === "secche") await edUsedSecche();
   edWarn = warnings;
   edMsg = "Salvato." + extra;
+}
+
+// Le modifiche alle risposte dinamiche fatte in un quiz completo, applicate quando il quiz si salva.
+async function aggApplyPending(doc) {
+  const list = doc.aggPending || [];
+  delete doc.aggPending;
+  for (const args of list) try { await aggSet(...args); } catch (e) { edWarn = (edWarn || []).concat("⏳ Non sono riuscito a salvare il segno «risposta dinamica»: " + (e?.message || e)); }
+}
+// Le sessioni che giocano questo file (nomi).
+async function edSessionsUsing(path) {
+  if (typeof sesLoadList !== "function") return [];
+  try { await sesLoadList(); } catch { return []; }
+  const rel = path.slice(dataRoot().length + 1);
+  return ses.list.filter(x => (x.games || []).some(g => g.src === rel)).map(x => x.name);
+}
+// Un quiz completo torna bozza: nuova bozza con lo stesso nome (o "nome 2"…), il file completo si cancella.
+async function edDocToBozza(doc, datas) {
+  const spec = edSpec(), m = ed.m;
+  let name = doc.name, n = 2;
+  while (edG.bozze.some(b => b.name.toLowerCase() === name.toLowerCase())) name = doc.name + " " + n++;
+  const path = edBozzeDir(m) + "/" + edFileName(name) + ".json";
+  const b = {type: "bozza", path, name, header: {...doc.header}, orig: doc.path, items: datas.map(d => ({id: edId(), from: null, data: edClone(d)}))};
+  if (spec.pool) b.cats = edCatsOf(doc.cats, datas);
+  await edSaveBozza(b);
+  await edDelete(doc.path);
+  await aggApplyPending(doc);
+  // Le sfuse che puntavano al quiz ora puntano alla bozza.
+  const old = `Quiz «${doc.name}»`;
+  for (const s of edG.sfuse.items) if (s.used.includes(old)) { s.used = s.used.filter(u => u !== old); edAddUsed(s, edBozzaLabel(name)); }
+  await edSaveSfuse();
+  doc.dirty = false;
+  await edGo({view: "game", m, tab: "bozze", reload: true});
+  await edOpenDoc(await edReadBozza(path), "bozze");
+  edMsg = `«${doc.name}» non era più completo: ora è tra le bozze come «${name}». Quando è pronto, «✔ Conferma bozza».`;
 }
 
 /* ---------- Risposte dinamiche: risposte che cambiano nel tempo ("⏳") ----------
@@ -1450,36 +1541,193 @@ const AGG_ANS = {3: ["question", "answer"], 4: ["q", "a"], 7: ["q", "a"], 13: ["
 const AGG_MONTHS = 6;
 let agg = null;   // {items, wd: {id: {value, same} | {error}}}
 const aggToday = () => new Date().toLocaleDateString("sv");
+// "AAAA-MM-GGTHH:MM" (ora locale): data e ora del controllo.
+const aggNow = () => { const d = new Date(); return d.toLocaleDateString("sv") + "T" + d.toTimeString().slice(0, 5); };
+const aggWhen = s => s ? new Date(s).toLocaleDateString("it-IT") + (s.includes("T") ? " alle " + s.slice(11, 16) : "") : "";
 const aggQ = (m, d) => edOne(AGG_ANS[m] ? d[AGG_ANS[m][0]] : ED_SPECS[m].sum(d));
 const aggA = (m, d) => AGG_ANS[m] ? edOne(d[AGG_ANS[m][1]]) : "";
 const aggFind = (m, d) => agg?.items.find(x => x.m === m && edKey(x.q) === edKey(aggQ(m, d)));
 // Stessa risposta anche con le parole in un altro ordine o con "del", "di"… in più (Sud Sudan = Sudan del Sud).
 const aggWords = v => edKey(v).split(" ").filter(w => w && !/^(il|lo|la|i|gli|le|l|di|del|della|dei|degli|delle|de|d|e|ed|the|of)$/.test(w)).sort().join(" ");
-const aggSame = (a, b) => aggWords(a) === aggWords(b);
+// Un nome: uguale se tutte le parole del più corto stanno nel più lungo ("Raul" = "Raúl González Blanco").
+const aggSameOne = (a, b) => {
+  const [x, y] = [aggWords(a), aggWords(b)].map(v => v.split(" ").filter(Boolean));
+  if (!x.length || !y.length) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.every(w => long.includes(w));
+};
+// Più nomi separati da virgole: stesso numero di nomi e ognuno trova il suo, in qualsiasi ordine
+// (un nome in più o in meno = risposta cambiata).
+const aggSame = (a, b) => {
+  const [x, y] = [a, b].map(v => String(v || "").split(",").map(t => t.trim()).filter(Boolean));
+  if (x.length < 2 && y.length < 2) return aggSameOne(a, b);
+  if (x.length !== y.length) return false;
+  const left = [...y];
+  return x.every(n => { const i = left.findIndex(m => aggSameOne(n, m)); return i >= 0 && left.splice(i, 1).length; });
+};
+// La ricerca Wikidata: un link di query.wikidata.org (la ricerca è scritta dopo "#") oppure il testo SPARQL.
+const aggSparql = wd => { const t = String(wd || "").trim(), i = t.indexOf("#"); return /^https?:\/\/query\.wikidata\.org\//i.test(t) && i > 0 ? decodeURIComponent(t.slice(i + 1)) : t; };
+// Risposta = colonna ?ans della prima riga; se manca, la prima colonna che non è un codice Wikidata (preferendo le "...Label").
+// Opzioni del link (x.o): righe "" = la prima | "pari" = la prima e quelle con lo stesso numero | "tutte" | "ultima";
+// bandiera = il nome è il paese della bandiera nella cella del nome; "{anno}" nel link = l'anno di oggi;
+// grassetto = solo nomi in grassetto; valore = risposta "Nome (numero)"; colonna = titolo della colonna del numero
+// (vuota = la prima colonna con numeri dopo il nome); cerca = solo righe che contengono quel testo.
+const aggOpt = o => {
+  const r = {};
+  if (["pari", "tutte", "ultima"].includes(o?.righe)) r.righe = o.righe;
+  if (o?.bandiera) r.bandiera = true;
+  if (o?.grassetto) r.grassetto = true;
+  if (o?.valore) r.valore = true;
+  for (const k of ["nome", "colonna", "cerca"]) if (edOne(o?.[k])) r[k] = edOne(o[k]).slice(0, 80);
+  return r;
+};
+const aggOptSame = (a, b) => JSON.stringify(aggOpt(a)) === JSON.stringify(aggOpt(b));
+// Il primo numero: "1.487" / "1 487" = 1487, "3,5" resta 3,5, ma "1968, 1984" = 1968 (due numeri, non uno).
+const aggNum = t => (String(t).replace(/(\d)[\s.\u00a0](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:,\d+)?/) || [""])[0];
+const aggClean = t => String(t || "").replace(/\u00a0/g, " ").replace(/[†‡✝]/g, "").replace(/\s+/g, " ").trim();
+const AGG_HIDE = '[style*="display:none"], [style*="display: none"], sup, .sortkey, .mw-editsection';
+// Dalle righe trovate alla risposta, secondo le opzioni.
+function aggPick(rows, o) {
+  const want = o.cerca ? edKey(o.cerca) : "";
+  if (want) rows = rows.filter(r => r.text.includes(want));
+  if (o.grassetto) rows = rows.filter(r => r.bold);
+  if (!rows.length) return "";
+  const pick = o.righe === "tutte" ? rows : o.righe === "pari" ? rows.filter(r => r.value === rows[0].value) : o.righe === "ultima" ? rows.slice(-1) : rows.slice(0, 1);
+  return [...new Set(pick.map(r => o.valore && r.value ? r.name + " (" + r.value + ")" : r.name))].join(", ");
+}
+// Link di Wikipedia (meglio con "#sezione"): la prima tabella della sezione (con "cerca": quella che contiene il testo)
+// oppure, se non ci sono tabelle, gli elenchi puntati. Da ogni riga: il nome (prima cella con lettere) e il numero.
+async function aggWikipedia(link, o = {}) {
+  const u = new URL(link), lang = u.hostname.split(".")[0], page = decodeURIComponent(u.pathname.replace(/^\/wiki\//, ""));
+  const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text&page=${encodeURIComponent(page)}`);
+  if (!res.ok) throw new Error();
+  const j = await res.json();
+  if (j.error) throw new Error("bad");
+  const doc = new DOMParser().parseFromString(j.parse?.text || "", "text/html");
+  const anchor = decodeURIComponent(u.hash.slice(1));
+  const head = anchor ? [...doc.querySelectorAll("[id]")].find(e => e.id === anchor) : null;
+  if (anchor && !head) throw new Error("bad");
+  const H = "h1,h2,h3,h4,h5,h6", F = Node.DOCUMENT_POSITION_FOLLOWING, P = Node.DOCUMENT_POSITION_PRECEDING;
+  const hEl = head ? head.closest(H) || head : null, lvl = h => Number(h.tagName[1]);
+  const next = hEl?.matches(H) ? [...doc.querySelectorAll(H)].find(h => (hEl.compareDocumentPosition(h) & F) && lvl(h) <= lvl(hEl)) : null;
+  const inSec = el => !hEl || ((hEl.compareDocumentPosition(el) & F) && (!next || (next.compareDocumentPosition(el) & P)));
+  const want = o.cerca ? edKey(o.cerca) : "";
+  // Prima le tabelle con almeno due colonne di titolo (le legende tipo "Key / † = …" no), poi quelle senza titoli.
+  // Titolo di colonna: testo, o il nome dell'immagine (le medaglie "Oro / Totale" sono figure).
+  const headKey = c => edKey(c.textContent + " " + [...c.querySelectorAll("img[alt]")].map(i => i.alt).join(" "));
+  const headsOf = t => { const r = [...t.rows].find(r => !r.querySelector("td")); return r ? [...r.cells].map(headKey) : []; };
+  const all = [...doc.querySelectorAll("table")].filter(t => !t.parentElement.closest("table") && t.querySelector("td") && inSec(t));
+  const tables = [...all.filter(t => headsOf(t).length >= 2), ...all.filter(t => headsOf(t).length === 0)];
+  const hasCols = t => [o.nome, o.colonna].filter(Boolean).every(c => headsOf(t).some(h => h.includes(edKey(c))));
+  const table = tables.find(t => (!want || edKey(t.textContent).includes(want)) && hasCols(t)) || tables.find(t => !want || edKey(t.textContent).includes(want));
+  const rows = [];
+  if (table) {
+    table.querySelectorAll(AGG_HIDE).forEach(e => e.remove());
+    const trs = [...table.rows], headRow = trs.find(r => !r.querySelector("td"));
+    const heads = headRow ? aggGrid([headRow])[0].map(headKey) : [];
+    const grid = aggGrid(trs);
+    for (const [ri, r] of trs.entries()) {
+      if (!r.querySelector("td")) continue;
+      const cells = grid[ri], texts = cells.map(c => aggClean(c?.textContent));
+      const nc = o.nome ? heads.findIndex(h => h.includes(edKey(o.nome))) : -1;
+      const ni = nc >= 0 && /\p{L}/u.test(texts[nc] || "") ? nc : texts.findIndex(t => /\p{L}{2}/u.test(t));
+      if (ni < 0) continue;
+      let vi = o.colonna ? heads.findIndex(h => h.includes(edKey(o.colonna))) : -1;
+      if (vi < 0) vi = texts.findIndex((t, i) => i > ni && /^[\d.,\s]+(\(.*\))?$/.test(t));
+      // Bandiera: "Emirati Arabi Uniti (bandiera)" / "Flag of Italy" → il paese.
+      const flag = o.bandiera ? [...(cells[ni]?.querySelectorAll("img[alt]") || [])].map(i => aggClean(i.alt.replace(/\(bandiera\)|^bandiera (d[ei]ll?[ae']?|d[ei])\s*|^flag of (the )?/gi, ""))).find(Boolean) : "";
+      if (o.bandiera && !flag) continue;
+      rows.push({name: flag || texts[ni], bold: !!cells[ni]?.querySelector("b, strong"), value: vi >= 0 ? aggNum(texts[vi]) : "", text: edKey(texts.join(" "))});
+    }
+  } else {
+    const allH = [...doc.querySelectorAll(H)];
+    const allT = [...doc.querySelectorAll(H + ", dt")];
+    for (const li of doc.querySelectorAll("li")) {
+      if (!inSec(li) || li.closest(".toc, #toc, .navbox, .reflist, .references, .mw-references-wrap")) continue;
+      li.querySelectorAll(AGG_HIDE).forEach(e => e.remove());
+      // Sottotitolo sopra la riga: se inizia con un numero ("13 edizioni") è quello il numero della riga.
+      const sub = allH.filter(h => h.compareDocumentPosition(li) & F).pop(), subNum = sub && /^\d+\s+\p{L}/u.test(aggClean(sub.textContent)) ? aggNum(sub.textContent) : "";
+      // Riga che inizia con un link ("Pippo Baudo nel 1968, 1984…"): il nome è il testo del link.
+      const link = li.querySelector("a"), lt = aggClean(link?.textContent);
+      // "Titolo (numero): risposta" → la risposta è dopo i due punti; "9 Juventus (2012-20)" o "Juventus: 9 volte" → il nome.
+      // Titolo sopra la riga (sottotitolo o riga in grassetto "Campione del mondo più anziano"): conta per «Solo la riga che contiene».
+      const tit = aggClean(allT.filter(h => h.compareDocumentPosition(li) & F).pop()?.textContent);
+      const text = aggClean(li.textContent), lr = text.match(/^([^:]{2,90}):\s*([^\d\s].*)$/);
+      // "Titolo: 13, Sir Alex Ferguson (Manchester United) – 1993…": il nome è il primo link dopo i due punti, il numero quello prima.
+      const ci = text.indexOf(":"), after = ci > 1 && ci <= 90 ? text.slice(ci + 1) : "";
+      const la = after && [...li.querySelectorAll("a")].map(a => aggClean(a.textContent)).find(t => t.length > 2 && text.indexOf(t) > ci && !text.slice(0, ci).includes(t));
+      if (la && /\p{L}{2}/u.test(la) && !lr) { rows.push({name: la, bold: !!li.querySelector("b, strong"), value: aggNum(after.slice(0, after.indexOf(la))) || subNum, text: edKey(tit + " " + text)}); continue; }
+      const name = lr ? lr[2].split(/\s*\(/)[0].trim() : lt.length > 2 && text.replace(/^[\d\s.,:)º°ª-]+/, "").startsWith(lt) ? lt : text.replace(/^[\d\s.,:)º°ª-]+/, "").split(/\s*[(:–—]\s*|\s+-\s+/)[0].trim();
+      const value = lr ? aggNum(lr[1].match(/\(([^)]*\d[^)]*)\)/)?.[1] || lr[2]) : subNum || aggNum(text);
+      if (/\p{L}{2}/u.test(name)) rows.push({name, bold: !!li.querySelector("b, strong"), value, text: edKey(tit + " " + text)});
+    }
+  }
+  return aggPick(rows, o);
+}
+// Celle di ogni riga come si vedono, contando le celle unite (rowspan/colspan): "15" a pari merito vale per tutte le sue righe.
+function aggGrid(trs) {
+  const hold = [];
+  return trs.map(r => {
+    const row = [], cells = [...r.cells];
+    let ci = 0, k = 0;
+    while (k < cells.length || ci < hold.length) {
+      if (hold[ci]?.n > 0) { row[ci] = hold[ci].c; hold[ci].n--; ci++; continue; }
+      if (k >= cells.length) { ci++; continue; }
+      const c = cells[k++];
+      for (let j = 0; j < (c.colSpan || 1); j++, ci++) { row[ci] = c; hold[ci] = {c, n: (c.rowSpan || 1) - 1}; }
+    }
+    return row;
+  });
+}
+// Wikidata: per ogni riga del risultato la colonna ?ans, se no la prima che non è un codice (preferendo le "...Label").
+async function aggFetch(wd, o = {}) {
+  o = aggOpt(o);
+  wd = String(wd).replace(/\{anno\}/gi, new Date().getFullYear());
+  if (/^https?:\/\/[a-z-]+(\.m)?\.wikipedia\.org\/wiki\//i.test(String(wd).trim())) return aggWikipedia(String(wd).trim().replace(".m.wikipedia", ".wikipedia"), o);
+  const res = await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(aggSparql(wd)), {headers: {Accept: "application/sparql-results+json"}});
+  if (res.status === 400) throw new Error("bad");
+  if (!res.ok) throw new Error();
+  const rows = ((await res.json()).results?.bindings || []).map(row => {
+    const vals = Object.entries(row).filter(([, v]) => !/^https?:\/\/www\.wikidata\.org\/entity\//.test(v.value));
+    const name = edOne((row.ans || vals.find(([k]) => /label$/i.test(k))?.[1] || vals[0]?.[1])?.value);
+    const num = vals.map(([, v]) => v.value).find(v => /^-?\d+(\.\d+)?$/.test(v)) || "";
+    return {name, bold: true, value: num, text: edKey(name)};
+  }).filter(r => r.name);
+  return aggPick(rows, {...o, grassetto: false, valore: false});
+}
 const aggDue = x => !x.controllata || Date.now() - Date.parse(x.controllata) > AGG_MONTHS * 30.5 * 864e5;
 const aggDueCount = () => (agg?.items || []).filter(aggDue).length;
 async function aggLoad() {
   const j = await edReadJson(AGG_PATH(), {items: []});
-  agg = {items: (j.items || []).filter(x => ED_SPECS[x.m]).map(x => ({id: edSafeId(x.id), m: x.m, q: edOne(x.q), a: edOne(x.a), controllata: String(x.controllata || ""), wd: String(x.wd || ""), proposta: edOne(x.proposta)})), wd: agg?.wd || {}};
+  const auto = {};
+  for (const [m, v] of Object.entries(j.auto || {})) if (AGG_ANS[m] && (v === "sempre" || (v === "lettera" && m === "13"))) auto[m] = v;
+  agg = {auto, items: (j.items || []).filter(x => ED_SPECS[x.m]).map(x => ({id: edSafeId(x.id), m: x.m, q: edOne(x.q), a: edOne(x.a), controllata: String(x.controllata || ""), wd: String(x.wd || ""), o: aggOpt(x.o), proposta: edOne(x.proposta), cambiata: String(x.cambiata || ""), ...(x.da ? {da: true} : {})})), wd: agg?.wd || {}};
   return agg;
 }
-const aggSave = () => edWrite(AGG_PATH(), JSON.stringify({items: agg.items}, null, 1));
+const aggSave = () => edWrite(AGG_PATH(), JSON.stringify({auto: agg.auto || {}, items: agg.items}, null, 1));
 
 // Dal modulo: segna / toglie la domanda (old = com'era prima delle modifiche).
-async function aggSet(m, d, on, old) {
+async function aggSet(m, d, on, old, wd, o) {
   if (on === undefined) return;
   if (!agg) await aggLoad();
   const cur = aggFind(m, old || d) || aggFind(m, d);
   if (!on) { if (!cur) return; agg.items = agg.items.filter(x => x !== cur); }
   else if (cur) {
-    if (cur.q === aggQ(m, d) && cur.a === aggA(m, d)) return;
-    cur.q = aggQ(m, d); cur.a = aggA(m, d); cur.controllata = aggToday(); cur.proposta = "";
-  } else agg.items.push({id: edId(), m, q: aggQ(m, d), a: aggA(m, d), controllata: aggToday(), wd: "", proposta: ""});
+    if (wd !== undefined && (wd !== cur.wd || !aggOptSame(o, cur.o))) { cur.wd = wd; cur.o = aggOpt(o); cur.proposta = ""; }
+    else if (cur.q === aggQ(m, d) && cur.a === aggA(m, d)) return;
+    cur.q = aggQ(m, d); cur.a = aggA(m, d); cur.controllata = aggNow(); cur.proposta = "";
+  } else agg.items.push({id: edId(), m, q: aggQ(m, d), a: aggA(m, d), controllata: aggNow(), wd: wd || "", o: aggOpt(o), proposta: "", cambiata: ""});
   await aggSave();
 }
 
+// Passaparola: la nuova risposta rispetta ancora la lettera? ("Inizia con" resta "Inizia con", "Contiene" resta "Contiene").
+const aggLetterOk = (d, newA) => {
+  const L = edKey(d.L).slice(0, 1), old = edKey(d.ans), n = edKey(newA);
+  return !!L && (old.startsWith(L) ? n.startsWith(L) : !n.startsWith(L) && n.includes(L));
+};
 // Cambia la risposta in tutti i file del gioco (tutte le domande, gruppi, quiz completi) e nelle sfuse.
-async function aggReplace(x, newA) {
+// ok(data) = condizione su ogni domanda trovata: se una non va, non cambia niente e restituisce -1.
+async function aggReplace(x, newA, ok) {
   const m = x.m, spec = ED_SPECS[m], [qk, ak] = AGG_ANS[m], keep = edG;
   let paths = [];
   try {
@@ -1487,22 +1735,48 @@ async function aggReplace(x, newA) {
     paths = spec.kind === "single" ? [edTotalePath(m), ...edG.files.map(f => f.path)] : edG.completi.map(c => c.path);
   } finally { edG = keep; }
   const hit = d => edKey(d[qk]) === edKey(x.q) && edKey(d[ak]) === edKey(x.a);
-  let n = 0;
+  const docs = [];
   for (const path of paths) {
     const doc = await edReadDoc(m, path), found = doc.items.filter(it => hit(it.data));
-    if (!found.length) continue;
+    if (found.length) docs.push({path, doc, found});
+  }
+  const sf = await edReadJson(edSfusePath(m), {items: []}), sfHits = (sf.items || []).filter(s => s.data && hit(s.data));
+  if (ok && [...docs.flatMap(d => d.found.map(it => it.data)), ...sfHits.map(s => s.data)].some(d => !ok(d, newA))) return -1;
+  // Prima controllo tutti i file, poi scrivo: niente cambi a metà.
+  const out = docs.map(({path, doc, found}) => {
     found.forEach(it => { it.data[ak] = newA; });
     const text = edDocText(spec, doc.comments, doc.header, doc.items.map(it => it.data), doc.cats);
     edCheck(spec, text, path.split("/").pop());
-    await edWrite(path, text);
-    n++;
-  }
-  const sf = await edReadJson(edSfusePath(m), {items: []});
-  if ((sf.items || []).some(s => s.data && hit(s.data))) {
-    sf.items.forEach(s => { if (s.data && hit(s.data)) s.data[ak] = newA; });
-    await edWrite(edSfusePath(m), JSON.stringify(sf, null, 1));
-  }
-  return n;
+    return [path, text];
+  });
+  for (const [path, text] of out) await edWrite(path, text);
+  if (sfHits.length) { sfHits.forEach(s => { s.data[ak] = newA; }); await edWrite(edSfusePath(m), JSON.stringify(sf, null, 1)); }
+  return out.length + (sfHits.length ? 1 : 0);
+}
+
+// Le domande cancellate (non più in nessun file del gioco: completi, tutte le domande, gruppi, bozze, sfuse)
+// escono dall'elenco. Se un file non si legge, quel gioco non si tocca (meglio una in più che una persa).
+async function aggPrune() {
+  if (!agg?.items.length) return 0;
+  const keep = edG, keepEd = ed, gone = new Set();
+  try {
+    for (const m of new Set(agg.items.map(x => x.m))) {
+      try {
+        const spec = ED_SPECS[m];
+        ed = {...keepEd, m};   // edReadBozza/edReadDoc leggono il gioco da ed.m
+        await edLoadGame(m);
+        const paths = spec.kind === "single" ? [edTotalePath(m), ...edG.files.map(f => f.path)] : edG.completi.map(c => c.path);
+        const datas = [];
+        for (const p of paths) datas.push(...(await edReadDoc(m, p)).items.map(it => it.data));
+        for (const b of edG.bozze) { if (b.broken) throw new Error(); datas.push(...(await edReadBozza(b.path)).items.map(it => it.data)); }
+        datas.push(...edG.sfuse.items.map(it => it.data));
+        const have = new Set(datas.map(d => edKey(aggQ(m, d))));
+        agg.items.filter(x => x.m === m && !have.has(edKey(x.q))).forEach(x => gone.add(x));
+      } catch {}
+    }
+  } finally { edG = keep; ed = keepEd; }
+  if (gone.size) { agg.items = agg.items.filter(x => !gone.has(x)); aggShown = null; await aggSave(); }
+  return gone.size;
 }
 
 // Wikidata: per le domande con una ricerca, la risposta di oggi (serve internet). Se è diversa resta scritta
@@ -1511,6 +1785,30 @@ const AGG_AUTO_DAYS = 7, AGG_LAST = "frugames-dinamiche-ultimo";
 let aggWdBusy = false;
 const aggLastCheck = () => { try { return localStorage.getItem(AGG_LAST) || ""; } catch { return ""; } };
 const aggAutoDue = () => !aggLastCheck() || Date.now() - Date.parse(aggLastCheck()) > AGG_AUTO_DAYS * 864e5;
+// Controlla una domanda: true = cambiata (controllata ora, nuova risposta trovata o cambiata da sola), null = sito non raggiungibile.
+// Se per il gioco è scelto il cambio automatico (agg.auto), la risposta nuova si scrive da sola nei file.
+async function aggCheckOne(x) {
+  delete agg.wd[x.id];
+  try {
+    const v = await aggFetch(x.wd, x.o);
+    if (!v) { agg.wd[x.id] = {error: "Non ho trovato la risposta nella pagina: controlla il link e le opzioni"}; return false; }
+    if (aggSame(v, x.a)) { x.controllata = aggNow(); x.proposta = ""; agg.wd[x.id] = {value: v, same: true}; return true; }
+    // Cambio da solo: impostato per tutto il gioco, oppure per questa domanda (x.da).
+    const mode = agg.auto?.[x.m] || (x.da ? "sempre" : "");
+    if (mode && AGG_ANS[x.m]) {
+      try {
+        const n = await aggReplace(x, v, mode === "lettera" ? aggLetterOk : null);
+        if (n > 0) { x.cambiata = aggNow() + "|" + x.a; x.a = v; x.controllata = aggNow(); x.proposta = ""; return true; }
+        if (n === -1) agg.wd[x.id] = {error: "La nuova risposta non rispetta la stessa lettera: decidi tu"};
+      } catch (e) { agg.wd[x.id] = {error: "Non ho potuto cambiarla da sola: " + (e?.message || e)}; }
+    }
+    if (x.proposta === v) return false;
+    x.proposta = v; return true;
+  } catch (e) {
+    agg.wd[x.id] = {error: e?.message === "bad" ? "Il link non funziona (pagina o sezione non trovata): controllalo" : "Il sito non risponde (manca internet?)"};
+    return e?.message === "bad" ? false : null;
+  }
+}
 async function aggCheckWd() {
   if (aggWdBusy || !agg) return;
   aggWdBusy = true;
@@ -1518,15 +1816,9 @@ async function aggCheckWd() {
   if (ed.view === "agg") edRender();
   let changed = false, ok = 0;
   for (const x of agg.items.filter(x => x.wd)) {
-    try {
-      const res = await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(x.wd), {headers: {Accept: "application/sparql-results+json"}});
-      if (!res.ok) throw new Error();
-      const v = edOne((await res.json()).results?.bindings?.[0]?.ans?.value);
-      ok++;
-      if (!v) { agg.wd[x.id] = {error: "Wikidata non ha trovato niente"}; continue; }
-      if (aggSame(v, x.a)) { if (x.controllata !== aggToday() || x.proposta) { x.controllata = aggToday(); x.proposta = ""; changed = true; } }
-      else if (x.proposta !== v) { x.proposta = v; changed = true; }
-    } catch { agg.wd[x.id] = {error: "Wikidata non risponde (manca internet?)"}; }
+    const r = await aggCheckOne(x);
+    if (r !== null) ok++;
+    changed ||= !!r;
   }
   if (ok) try { localStorage.setItem(AGG_LAST, new Date().toISOString()); } catch {}
   if (changed) try { await aggSave(); } catch {}
@@ -1539,23 +1831,100 @@ async function aggAuto() {
   try { if (!agg) await aggLoad(); await aggCheckWd(); } catch {}
 }
 
+// Filtri e ordine dell'elenco. L'elenco si "congela" (quali domande e in che ordine) quando entri nella pagina o cambi
+// filtro/ordine: così "Controlla", "Ancora giusta"… non spostano né fanno sparire la domanda che stai guardando.
+let aggView = {filtro: "", gioco: "", ordine: ""}, aggShown = null;
+const AGG_FILTRI = [["", "Tutte"], ["due", "Da ricontrollare"], ["nuova", "Con una nuova risposta trovata"], ["cambiata", "Cambiate da sole"],
+  ["link", "Si controllano da sole (🌐)"], ["da", "Si aggiornano da sole (🤖)"], ["mano", "Da controllare a mano (✋)"], ["errore", "Con il link che non funziona"]];
+const AGG_ORDINI = [["", "Default (ordine in cui sono state segnate)"], ["gioco", "Per gioco"], ["az", "Domanda A→Z"], ["za", "Domanda Z→A"],
+  ["vecchi", "Controllate da più tempo prima"], ["recenti", "Controllate da poco prima"]];
+const aggFiltroOk = (x, f) => !f || (f === "due" ? aggDue(x) : f === "nuova" ? !!x.proposta : f === "cambiata" ? !!x.cambiata
+  : f === "da" ? !!x.wd && !!(x.da || agg.auto[x.m]) : f === "link" ? !!x.wd : f === "mano" ? !x.wd : f === "errore" ? !!agg.wd[x.id]?.error : true);
+function aggList() {
+  const key = JSON.stringify(aggView);
+  if (!aggShown || aggShown.key !== key) {
+    const list = agg.items.filter(x => aggFiltroOk(x, aggView.filtro) && (!aggView.gioco || x.m === Number(aggView.gioco)));
+    const byQ = (a, b) => a.q.localeCompare(b.q, "it", {sensitivity: "base"}), o = aggView.ordine;
+    if (o === "gioco") list.sort((a, b) => gameTitle(a.m).localeCompare(gameTitle(b.m), "it") || byQ(a, b));
+    else if (o === "az") list.sort(byQ);
+    else if (o === "za") list.sort((a, b) => byQ(b, a));
+    else if (o === "vecchi") list.sort((a, b) => a.controllata.localeCompare(b.controllata));
+    else if (o === "recenti") list.sort((a, b) => b.controllata.localeCompare(a.controllata));
+    aggShown = {key, ids: list.map(x => x.id)};
+  }
+  const byId = new Map(agg.items.map(x => [x.id, x]));
+  return aggShown.ids.map(id => byId.get(id)).filter(Boolean);
+}
+const aggViewHtml = () => {
+  const games = [...new Set(agg.items.map(x => x.m))].sort((a, b) => gameTitle(a).localeCompare(gameTitle(b), "it"));
+  const opt = (v, label, cur) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${edEsc(label)}</option>`;
+  return `<div class="agg-view">
+    <label>Mostra <select class="g3-input ed-inline" data-agg-view="filtro">${AGG_FILTRI.map(([v, l]) => opt(v, `${l} (${agg.items.filter(x => aggFiltroOk(x, v)).length})`, aggView.filtro)).join("")}</select></label>
+    <label>Gioco <select class="g3-input ed-inline" data-agg-view="gioco">${opt("", "Tutti i giochi", aggView.gioco)}${games.map(m => opt(m, `${gameTitle(m)} (${agg.items.filter(x => x.m === m).length})`, aggView.gioco)).join("")}</select></label>
+    <label>Ordina <select class="g3-input ed-inline" data-agg-view="ordine">${AGG_ORDINI.map(([v, l]) => opt(v, l, aggView.ordine)).join("")}</select></label>
+  </div>`;
+};
+document.addEventListener("change", event => {
+  const t = event.target;
+  if (!t.matches?.("[data-agg-view]")) return;
+  aggView[t.dataset.aggView] = t.value; aggShown = null;
+  edRender();
+});
+
+let aggFindText = "";
+const aggFindOk = x => !aggFindText.trim() || edKey(aggFindText).split(" ").every(w => edKey(x.q + " " + x.a + " " + gameTitle(x.m)).includes(w));
+// Ricerca nelle domande del gioco: si aggiorna mentre scrivi (dopo una piccola pausa), senza Invio.
+document.addEventListener("input", event => {
+  const t = event.target;
+  if (t.id !== "ed-search") return;
+  clearTimeout(edSearchTimer);
+  edSearchTimer = setTimeout(async () => {
+    const q = t.value;
+    if (edBusy) return;
+    try { await edRunSearch(q); } catch (e) { edErr = e?.message || String(e); edRender(); return; }
+    // Si cambiano solo i risultati: il campo resta quello (sul tablet la tastiera non si chiude).
+    const body = activeView?.querySelector(".ed-game-body"), btns = activeView?.querySelector(".ed-search-btns");
+    if (!body || t.value !== q) return;
+    body.innerHTML = edGameBody();
+    if (btns) btns.innerHTML = edSearchBtns();
+  }, 250);
+});
+document.addEventListener("input", event => {
+  const t = event.target;
+  if (!t.matches?.("[data-agg-find]")) return;
+  aggFindText = t.value;
+  const words = edKey(t.value).split(" ").filter(Boolean);
+  let n = 0;
+  activeView?.querySelectorAll(".agg-card").forEach(c => { const ok = words.every(w => c.dataset.find.includes(w)); c.hidden = !ok; n += ok; });
+  const none = activeView?.querySelector(".agg-none"); if (none) none.hidden = n > 0;
+});
+
 function aggHtml() {
   if (!agg) return `<div class="ed-empty">Carico…</div>`;
-  const date = s => s ? new Date(s).toLocaleDateString("it-IT") : "";
-  const list = agg.items.slice().sort((a, b) => !!b.proposta - !!a.proposta || aggDue(b) - aggDue(a) || a.controllata.localeCompare(b.controllata) || a.m - b.m);
+  const list = aggList();
   const nWd = agg.items.filter(x => x.wd).length, last = aggLastCheck();
   const card = x => {
     const err = agg.wd[x.id]?.error, due = aggDue(x), one = !!AGG_ANS[x.m], p = x.proposta;
-    return `<div class="ed-card agg-card ${p ? "is-new" : due ? "is-due" : ""}">
-      <div class="ed-card-text"><small>${gameIcon(x.m)} ${edEsc(gameTitle(x.m))}${x.wd ? " · 🌐 si controlla da sola" : " · ✋ da controllare a mano"}</small>
+    return `<div class="ed-card agg-card ${p ? "is-new" : due ? "is-due" : ""}" data-find="${edEsc(edKey(x.q + " " + x.a + " " + gameTitle(x.m)))}" ${aggFindOk(x) ? "" : "hidden"}>
+      <div class="ed-card-text"><small>${gameIcon(x.m)} ${edEsc(gameTitle(x.m))}${x.wd ? " · 🌐 si controlla da sola" + (x.da || agg.auto[x.m] ? " e si aggiorna da sola" : "") : " · ✋ da controllare a mano"}</small>
         <strong>${edEsc(x.q)}</strong>
         ${one ? `<span>Risposta: <b>${edEsc(x.a || "(vuota)")}</b></span>` : ""}
-        <small>${due ? `<span class="agg-due">⏳ Da ricontrollare</span> · ` : ""}${x.controllata ? "Controllata il " + date(x.controllata) : "Mai controllata"}</small>
-        ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo su Wikidata…</small>` : ""}
+        <small>${due ? `<span class="agg-due">⏳ Da ricontrollare</span> · ` : ""}${x.controllata ? "Controllata il " + aggWhen(x.controllata) : "Mai controllata"}</small>
+        ${x.cambiata ? `<div class="agg-auto-done">🔄 Cambiata da sola il ${edEsc(aggWhen(x.cambiata.split("|")[0]))} (prima era: <b>${edEsc(x.cambiata.split("|").slice(1).join("|"))}</b>). «✔ Ancora giusta» per toglierlo.</div>` : ""}
+        ${aggNote?.id === x.id ? `<small class="agg-note ${aggNote.bad ? "is-bad" : ""}">${edEsc(aggNote.text)}</small>` : ""}
+        ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : agg.wd[x.id]?.same ? `<small class="agg-wd is-same">🌐 Controllata adesso: la pagina dice «${edEsc(agg.wd[x.id].value)}» ✓ uguale alla risposta</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo in corso…</small>` : ""}
         ${p ? `<div class="agg-found">🌐 Nuova risposta trovata: <b>${edEsc(p)}</b><br><small>Confermala così o correggila e premi «✔ Conferma il cambio».</small></div>` : ""}
         ${one ? `<span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-new="${x.id}" value="${edEsc(p || "")}" placeholder="Scrivi la nuova risposta" autocomplete="off"><button class="plain-button ${p ? "confirm" : ""}" type="button" data-ed="agg-set" data-id="${x.id}">${p ? "✔ Conferma il cambio" : "Cambia"}</button></span>` : ""}
+        <details class="agg-link"><summary>🌐 ${x.wd ? "Cambia il link del controllo automatico" : "Aggiungi un link per il controllo automatico"}</summary>
+          <span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-link="${x.id}" value="${edEsc(x.wd)}" placeholder="Link di Wikipedia (con #sezione) o di query.wikidata.org" autocomplete="off">
+          <button class="plain-button" type="button" data-ed="agg-link" data-id="${x.id}">💾 Salva e controlla</button></span>
+          ${aggOptHtml(x.o)}
+          <small class="agg-help">Lascia vuoto e salva per togliere il controllo automatico.</small></details>
       </div>
       <div class="ed-card-actions">
+        ${x.wd && AGG_ANS[x.m] && !agg.auto[x.m] ? `<button class="plain-button ${x.da ? "is-on" : ""}" type="button" data-ed="agg-da" data-id="${x.id}" title="Se il controllo trova una risposta nuova, la scrive da sola nei file del gioco">🤖 Si aggiorna da sola: ${x.da ? "sì" : "no"}</button>` : ""}
+        ${x.wd ? "" : `<a class="plain-button" href="https://www.google.com/search?q=${encodeURIComponent(x.q)}" target="_blank" rel="noopener noreferrer">🔎 Cerca su Google</a>`}
+        ${x.wd ? `<button class="plain-button" type="button" data-ed="agg-one" data-id="${x.id}" ${aggWdBusy ? "disabled" : ""}>🌐 Controlla</button>` : ""}
         <button class="plain-button" type="button" data-ed="agg-ok" data-id="${x.id}">${p ? "✕ Tengo la mia" : "✔ Ancora giusta"}</button>
         <button class="plain-button" type="button" data-ed="agg-open" data-id="${x.id}">Apri</button>
         <button class="plain-button" type="button" data-ed="agg-del" data-id="${x.id}" title="Toglie la domanda da questo elenco (la domanda resta nel gioco)">✕</button>
@@ -1563,39 +1932,111 @@ function aggHtml() {
   };
   return `<h2 class="ed-title">⏳ Risposte dinamiche</h2>
     <p class="ed-help">Le domande segnate nel modulo come «⏳ Risposta dinamica». Dopo ${AGG_MONTHS} mesi tornano «da ricontrollare».
-      Quelle con 🌐 (${nWd} su ${agg.items.length}) si controllano da sole su Wikidata ogni ${AGG_AUTO_DAYS} giorni, all'avvio, se c'è internet:
+      Quelle con 🌐 (${nWd} su ${agg.items.length}) si controllano da sole su Wikipedia/Wikidata ogni ${AGG_AUTO_DAYS} giorni, all'avvio, se c'è internet:
       se la risposta è cambiata la trovi scritta qui sotto e decidi tu. Le altre (✋) vanno controllate a mano.
       «Cambia» / «Conferma» scrive la risposta nuova in tutti i file del gioco.</p>
     <div class="agg-bar"><button class="plain-button confirm" type="button" data-ed="agg-wd" ${aggWdBusy || !nWd ? "disabled" : ""}>🔄 Controlla tutte ora</button>
       <small>${aggWdBusy ? "Controllo in corso…" : last ? "Ultimo controllo automatico: " + new Date(last).toLocaleString("it-IT", {dateStyle: "short", timeStyle: "short"}) : "Mai controllate"}</small></div>
-    ${list.length ? `<div class="ed-cards">${list.map(card).join("")}</div>` : `<div class="ed-empty">Nessuna domanda segnata. Nel modulo di una domanda spunta «⏳ Risposta dinamica».</div>`}`;
+    ${aggAutoHtml()}
+    ${agg.items.length ? aggViewHtml() : ""}
+    ${list.length ? `<input class="g3-input agg-search" type="search" data-agg-find value="${edEsc(aggFindText)}" placeholder="🔍 Cerca nelle domande e nelle risposte" autocomplete="off">
+      <div class="ed-cards">${list.map(card).join("")}</div><div class="ed-empty agg-none" ${list.some(aggFindOk) ? "hidden" : ""}>Nessuna domanda trovata.</div>` : agg.items.length ? `<div class="ed-empty">Nessuna domanda con questo filtro.</div>` : `<div class="ed-empty">Nessuna domanda segnata. Nel modulo di una domanda spunta «⏳ Risposta dinamica».</div>`}`;
 }
 const aggButtonHtml = () => {
   if (!SERVED) return "";
   if (!agg) { aggLoad().then(() => { if (ed.view === "home") edRender(); }).catch(() => {}); return ""; }
-  const n = aggDueCount(), p = agg.items.filter(x => x.proposta).length;
-  return `<div class="agg-home"><button class="plain-button ${n || p ? "confirm" : ""}" type="button" data-ed="agg-list">⏳ Risposte dinamiche${p ? ` · <b>${p}</b> ${p === 1 ? "nuova risposta trovata" : "nuove risposte trovate"}` : ""}${n ? ` · <b>${n}</b> da ricontrollare` : ""}${!n && !p ? ` (${agg.items.length})` : ""}</button></div>`;
+  const n = aggDueCount(), p = agg.items.filter(x => x.proposta).length, c = agg.items.filter(x => x.cambiata).length;
+  return `<div class="agg-home"><button class="plain-button ${n || p || c ? "confirm" : ""}" type="button" data-ed="agg-list">⏳ Risposte dinamiche${p ? ` · <b>${p}</b> ${p === 1 ? "nuova risposta trovata" : "nuove risposte trovate"}` : ""}${c ? ` · <b>${c}</b> ${c === 1 ? "cambiata da sola" : "cambiate da sole"}` : ""}${n ? ` · <b>${n}</b> da ricontrollare` : ""}${!n && !p ? ` (${agg.items.length})` : ""}</button>
+    <button class="plain-button" type="button" data-look="open">🎨 Stile e colori dell'app</button></div>`;
 };
-const aggFlagHtml = (m, d, on) => `<label class="ed-check agg-flag"><input type="checkbox" data-agg-flag ${(on ?? !!aggFind(m, d)) ? "checked" : ""}> ⏳ Risposta dinamica (cambia nel tempo): ricordami di ricontrollarla</label>`;
+const aggFlagHtml = (m, d, on, wd, test, o) => {
+  const cur = aggFind(m, d);
+  wd = wd ?? cur?.wd ?? ""; o = o ?? cur?.o ?? {};
+  return `<label class="ed-check agg-flag"><input type="checkbox" data-agg-flag ${(on ?? !!cur) ? "checked" : ""}> ⏳ Risposta dinamica (cambia nel tempo): ricordami di ricontrollarla</label>
+    <div class="agg-wdrow"><span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-wdlink value="${edEsc(wd)}" placeholder="🌐 Link di Wikipedia o di query.wikidata.org (facoltativo: per il controllo automatico)" autocomplete="off">
+      <button class="plain-button" type="button" data-ed="agg-try">🌐 Controlla</button></span>
+      ${aggOptHtml(o)}
+      ${test ? `<small class="agg-wd ${test.error ? "" : test.same ? "is-same" : "is-diff"}">${test.error ? edEsc(test.error) : `Oggi la risposta è: <b>${edEsc(test.value)}</b>${test.same ? " ✓ uguale alla risposta" : " — diversa dalla risposta scritta"}`}</small>` : ""}
+      <small class="agg-help">Wikipedia: nell'indice della pagina clicca il titolo della sezione con la tabella (il link nella barra degli indirizzi finisce con «#nome_sezione») e copia il link: la risposta è il nome nella prima riga della tabella (o del primo elenco puntato, se non c'è una tabella; con ⚙ Opzioni scegli altre righe, il grassetto o il numero). Oppure una ricerca di query.wikidata.org (prima riga: colonna <code>?ans</code> o la prima con un nome).</small></div>`;
+};
+
+// Il risultato di un pulsante del riquadro si scrive nel riquadro stesso (in cima alla pagina non si vede).
+let aggNote = null;
+function aggToCard(id) {
+  const text = edErr || edWarn.join(" ") || edMsg;
+  if (!text) return;
+  aggNote = {id, text, bad: !!(edErr || edWarn.length)}; edErr = ""; edWarn = []; edMsg = "";
+  edRender();
+}
+function aggOneMsg(x, pre) {
+  const err = agg.wd[x.id]?.error;
+  if (err) { edMsg = ""; edWarn = [pre + err]; }
+  else if (x.cambiata.startsWith(aggToday())) edMsg = pre + `la risposta è cambiata da sola in «${x.a}».`;
+  else edMsg = pre + (x.proposta ? `la pagina dice «${x.proposta}», diversa dalla risposta. Decidi qui sotto.` : "la risposta è giusta (controllata adesso).");
+}
+// Cambio automatico per gioco (si salva appena lo scegli).
+document.addEventListener("change", event => {
+  const t = event.target;
+  if (!t.matches?.("[data-agg-auto]") || !agg) return;
+  if (t.value) agg.auto[t.dataset.aggAuto] = t.value; else delete agg.auto[t.dataset.aggAuto];
+  aggSave().then(() => { edMsg = "Scelta salvata."; edRender(); }).catch(e => { edErr = e?.message || String(e); edRender(); });
+});
+const aggOptHtml = (o = {}) => `<details class="agg-optbox" ${Object.keys(aggOpt(o)).length ? "open" : ""}><summary>⚙ Opzioni (righe, colonne, grassetto, numero, testo da cercare)</summary><div class="agg-opts">
+    <label>Righe <select class="g3-input ed-inline" data-agg-o="righe"><option value="">solo la prima</option><option value="pari" ${o.righe === "pari" ? "selected" : ""}>la prima e quelle a pari merito (stesso numero)</option><option value="tutte" ${o.righe === "tutte" ? "selected" : ""}>tutte</option><option value="ultima" ${o.righe === "ultima" ? "selected" : ""}>solo l'ultima</option></select></label>
+    <label class="ed-check"><input type="checkbox" data-agg-o="bandiera" ${o.bandiera ? "checked" : ""}> il nome è il paese della bandiera (nella colonna del nome)</label>
+    <label class="ed-check"><input type="checkbox" data-agg-o="grassetto" ${o.grassetto ? "checked" : ""}> solo i nomi in grassetto</label>
+    <label class="ed-check"><input type="checkbox" data-agg-o="valore" ${o.valore ? "checked" : ""}> risposta con il numero: «Nome (numero)»</label>
+    <label>Colonna del nome <input class="g3-input ed-inline" type="text" data-agg-o="nome" value="${edEsc(o.nome || "")}" placeholder="titolo della colonna, es. Owner (vuoto = la prima con un nome)" autocomplete="off"></label>
+    <label>Colonna del numero <input class="g3-input ed-inline" type="text" data-agg-o="colonna" value="${edEsc(o.colonna || "")}" placeholder="es. Totale (vuoto = la prima con numeri)" autocomplete="off"></label>
+    <label>Solo la riga che contiene <input class="g3-input ed-inline" type="text" data-agg-o="cerca" value="${edEsc(o.cerca || "")}" placeholder="es. scudetti (vuoto = qualsiasi)" autocomplete="off"></label>
+  </div></details>`;
+const aggOptRead = box => { const o = {}; box?.querySelectorAll("[data-agg-o]").forEach(e => { o[e.dataset.aggO] = e.type === "checkbox" ? e.checked : e.value; }); return aggOpt(o); };
+const aggAutoHtml = () => {
+  const games = Object.keys(AGG_ANS).map(Number).filter(m => agg.items.some(x => x.m === m));
+  if (!games.length) return "";
+  return `<details class="agg-auto"><summary>⚙ Cambio automatico delle risposte, per gioco</summary>
+    <p class="agg-help">Quando il controllo trova una risposta diversa: «Chiedi a me» la scrive nel riquadro e decidi tu; «Cambiala da sola» la scrive subito nei file del gioco
+      (nel riquadro resta scritto cosa è cambiato).</p>
+    ${games.map(m => `<label class="agg-autorow">${gameIcon(m)} ${edEsc(gameTitle(m))} <select class="g3-input ed-inline" data-agg-auto="${m}">
+      <option value="">Chiedi a me</option><option value="sempre" ${agg.auto[m] === "sempre" ? "selected" : ""}>Cambiala da sola</option>
+      ${m === 13 ? `<option value="lettera" ${agg.auto[m] === "lettera" ? "selected" : ""}>Da sola se resta la stessa lettera, se no chiedi</option>` : ""}</select></label>`).join("")}
+  </details>`;
+};
 
 // "Apri" porta alla domanda nel suo gioco: «← Risposte dinamiche» (e il tasto Indietro) riporta all'elenco.
 let aggBack = false;
 async function aggAction(act, ds) {
   const x = agg?.items.find(i => i.id === ds.id);
-  if (act === "agg-list") { aggBack = false; await edGo({view: "agg"}); return; }
+  // Dalla schermata dell'editor l'elenco si riordina; tornando da «Apri» resta com'era.
+  if (act === "agg-list") { if (!aggBack) aggShown = null; aggBack = false; await edGo({view: "agg"}); return; }
   if (act === "agg-wd") { await aggCheckWd(); return; }
   if (!x) return;
-  if (act === "agg-ok") { x.controllata = aggToday(); x.proposta = ""; await aggSave(); edMsg = "Segnata come controllata oggi."; }
+  if (act === "agg-ok") { x.controllata = aggNow(); x.proposta = ""; x.cambiata = ""; await aggSave(); edMsg = "Segnata come controllata adesso."; }
+  else if (act === "agg-one") { edMsg = "Controllo in corso…"; edRender(); await aggCheckOne(x); await aggSave(); aggOneMsg(x, ""); }
+  else if (act === "agg-link") {
+    const inp = activeView.querySelector(`[data-agg-link="${CSS.escape(x.id)}"]`);
+    x.wd = edOne(inp?.value); x.o = aggOptRead(inp?.closest(".agg-link"));
+    x.proposta = ""; delete agg.wd[x.id];
+    if (x.wd) { edMsg = "Controllo in corso…"; edRender(); await aggCheckOne(x); }
+    await aggSave();
+    if (!x.wd) edMsg = "Link tolto: questa domanda ora si controlla a mano.";
+    else aggOneMsg(x, "Link salvato: ");
+  }
+  else if (act === "agg-da") {
+    if (x.da) delete x.da; else x.da = true;
+    await aggSave();
+    edMsg = x.da ? "Da ora, se il controllo trova una risposta nuova, la cambia da sola (e te lo scrive qui)." : "Da ora la risposta nuova te la propone e decidi tu.";
+  }
   else if (act === "agg-del") { if (!confirm("Togliere questa domanda dall'elenco? La domanda resta nel gioco.")) return; agg.items = agg.items.filter(i => i !== x); await aggSave(); }
   else if (act === "agg-open") { aggBack = true; await edGo({view: "game", m: x.m, tab: edTabList(x.m)[0][0], reload: true}); await edRunSearch(x.q); }
   else if (act === "agg-set") {
     const newA = edOne(activeView.querySelector(`[data-agg-new="${CSS.escape(x.id)}"]`)?.value);
     if (!newA) { edErr = "Scrivi la nuova risposta."; edRender(); return; }
-    if (aggSame(newA, x.a)) { x.controllata = aggToday(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata oggi."; }
+    if (aggSame(newA, x.a)) { x.controllata = aggNow(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata adesso."; }
     else {
       const n = await aggReplace(x, newA);
       if (!n) edWarn = [`Non ho trovato «${x.q}» con la risposta «${x.a}» nei file del gioco: forse è già stata cambiata. Usa «Apri».`];
-      else { edMsg = `Risposta cambiata in «${newA}» (${n === 1 ? "1 file" : n + " file"}).`; x.a = newA; x.controllata = aggToday(); x.proposta = ""; await aggSave(); }
+      else { edMsg = `Risposta cambiata in «${newA}» (${n === 1 ? "1 file" : n + " file"}).`; x.a = newA; x.controllata = aggNow(); x.proposta = ""; x.cambiata = ""; await aggSave(); }
     }
   }
   edRender();
@@ -1628,7 +2069,7 @@ async function edGo(next) {
   edErr = ""; edMsg = ""; edWarn = []; edForm = null; edModal = null;
   ed = next;
   edRender();
-  if (ed.view === "agg" && SERVED) { try { await aggLoad(); } catch (e) { edErr = e?.message || String(e); } edRender(); if (aggAutoDue()) aggCheckWd(); return; }
+  if (ed.view === "agg" && SERVED) { try { await aggLoad(); const n = await aggPrune(); if (n) edMsg = n === 1 ? "Tolta dall'elenco una domanda che non c'è più nei file del gioco." : `Tolte dall'elenco ${n} domande che non ci sono più nei file del gioco.`; } catch (e) { edErr = e?.message || String(e); } edRender(); if (aggAutoDue()) aggCheckWd(); return; }
   if (ed.view === "home" || !SERVED) return;
   try {
     if (!edG || edG.m !== ed.m || ed.reload) await edLoadGame(ed.m);
@@ -1651,9 +2092,9 @@ async function edOpenForSession(m, src, back) {
     edRender();
     return;
   }
-  if (!src) { await edOpenDoc(await edReadDoc(m, edTotalePath(m), m === 7 ? "Categorie complete" : "Tutte le domande"), "tutte"); return; }
+  if (!src) { await edOpenDoc(await edReadDoc(m, edTotalePath(m), edCatGame(m) ? "Categorie complete" : "Tutte le domande"), "tutte"); return; }
   const doc = await edReadDoc(m, dataRoot() + "/" + src, label);
-  if (m === 7) { doc.partita = true; doc.source = await edReadDoc(7, edTotalePath(7)); }
+  if (edCatGame(m)) { doc.partita = true; doc.source = await edReadDoc(m, edTotalePath(m)); }
   await edGo({view: "doc", m, tab: spec.kind === "groups" ? "completi" : "quiz", doc});
 }
 
@@ -1681,6 +2122,8 @@ async function edFormSave() {
   edCollect();
   const flag = activeView?.querySelector(".ed-form [data-agg-flag]");
   if (flag && edForm) edForm.aggOn = flag.checked;
+  const wdl = activeView?.querySelector(".ed-form [data-agg-wdlink]");
+  if (wdl && edForm) { edForm.aggWd = wdl.value.trim(); edForm.aggO = aggOptRead(wdl.closest(".agg-wdrow")); }
   const f = edForm, spec = edSpec(), m = ed.m;
   const fail = msg => { edErr = msg; edRender(); };
   if (!edOne(spec.sum(f.data)) || (m === 12 && !edOne(f.data.answers))) return fail("Scrivi almeno il testo principale prima di salvare.");
@@ -1733,7 +2176,7 @@ async function edFormSave() {
       // In una bozza la modifica vale anche per la sfusa da cui viene (la categoria e i punti restano quelli della sfusa).
       if (doc.type === "bozza" && it.from) {
         const s = edG.sfuse.items.find(x => x.id === it.from);
-        if (s) { if (spec.pool) { s.data.q = f.data.q; s.data.a = f.data.a; } else s.data = toSfuse(f.data); await edSaveSfuse(); }
+        if (s) { if (spec.pool) { for (const k in f.data) if (k !== "cat") s.data[k] = f.data[k]; } else s.data = toSfuse(f.data); await edSaveSfuse(); }
       } else if (spec.kind === "secche") {
         const s = edG.sfuse.items.find(x => edKey(x.data.q) === edKey(before.q));
         if (s) { s.data = edClone(f.data); await edSaveSfuse(); }
@@ -1743,18 +2186,33 @@ async function edFormSave() {
     if (spec.pool && edOne(f.data.cat)) edView.open.add("d:" + edKey(f.data.cat));
     if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc);
   }
-  try { await aggSet(m, f.data, f.aggOn, f.aggOld); } catch (e) { edWarn = ["⏳ Non sono riuscito a salvare il segno «risposta dinamica»: " + (e?.message || e)]; }
+  // In un quiz completo la domanda cambia davvero solo con «💾 Salva»: anche la risposta dinamica aspetta quel momento.
+  const aggArgs = [m, f.data, f.aggOn, f.aggOld, f.aggOn ? f.aggWd : undefined, f.aggO];
+  if (f.where === "doc" && ed.doc?.type === "file" && !ed.doc.totale && ed.doc.dirty) (ed.doc.aggPending ||= []).push(aggArgs);
+  else try { await aggSet(...aggArgs); } catch (e) { edWarn = ["⏳ Non sono riuscito a salvare il segno «risposta dinamica»: " + (e?.message || e)]; }
   edForm = null;
   edErr = "";
 }
 
 async function edAction(act, ds, el) {
   if (edBusy) return;
+  if (act !== "search") edSearchAll = null;
   const spec = ED_SPECS[ed.m];
   edBusy = true;
   try {
     switch (act) {
-      case "agg-list": case "agg-wd": case "agg-ok": case "agg-del": case "agg-open": case "agg-set": edErr = ""; edMsg = ""; edWarn = []; await aggAction(act, ds); break;
+      case "agg-try": {
+        edCollect();
+        const fl = activeView.querySelector(".ed-form [data-agg-flag]"), wl = activeView.querySelector(".ed-form [data-agg-wdlink]");
+        edForm.aggOn = fl?.checked; edForm.aggWd = wl?.value.trim() || ""; edForm.aggO = aggOptRead(wl?.closest(".agg-wdrow"));
+        if (!edForm.aggWd) { edForm.aggTest = {error: "Incolla prima il link della ricerca."}; edRender(); break; }
+        edForm.aggTest = {error: "Controllo in corso…"}; edRender();
+        try { const v = await aggFetch(edForm.aggWd, edForm.aggO); edForm.aggTest = v ? {value: v, same: aggSame(v, aggA(ed.m, edForm.data))} : {error: "Non ho trovato la risposta: controlla il link."}; }
+        catch (e) { edForm.aggTest = {error: e?.message === "bad" ? "Il link non funziona (pagina, sezione o ricerca sbagliata): controllalo." : "Il sito non risponde (manca internet?)"}; }
+        if (edForm) edRender();
+        break;
+      }
+      case "agg-one": case "agg-link": case "agg-list": case "agg-wd": case "agg-ok": case "agg-del": case "agg-open": case "agg-set": case "agg-da": edErr = ""; edMsg = ""; edWarn = []; aggNote = null; await aggAction(act, ds); if (["agg-one", "agg-link", "agg-ok", "agg-set", "agg-da"].includes(act)) aggToCard(ds.id); break;
       case "tpl-down": edErr = ""; await edDownloadTemplate(ed.m); edRender(); break;
       case "backses": { if (!edLeaveDoc() || !edReturn) break; const back = edReturn; edReturn = null; edForm = null; edModal = null; await back(); break; }
       case "area":
@@ -1771,8 +2229,8 @@ async function edAction(act, ds, el) {
       case "backgame": if (edLeaveDoc()) await edGo({view: "game", m: ed.m, tab: ed.tab || "bozze", reload: true}); break;
       case "tab":
         if (!edLeaveDoc()) break;
-        if (ds.t === "bozze" && ed.m === 7) await edOpenDoc(await edReadBozza(edG.bozze[await edCatBozzaIdx()].path), "bozze");
-        else if (ds.t === "tutte") { await edOpenDoc(await edReadDoc(ed.m, edTotalePath(ed.m), ed.m === 7 ? "Categorie complete" : "Tutte le domande"), "tutte"); }
+        if (ds.t === "bozze" && edCatGame(ed.m)) await edOpenDoc(await edReadBozza(edG.bozze[await edCatBozzaIdx()].path), "bozze");
+        else if (ds.t === "tutte") { await edOpenDoc(await edReadDoc(ed.m, edTotalePath(ed.m), edCatGame(ed.m) ? "Categorie complete" : "Tutte le domande"), "tutte"); }
         else if (ed.view === "doc") await edGo({view: "game", m: ed.m, tab: ds.t, reload: true});
         else { ed.tab = ds.t; edMsg = ""; edErr = ""; edWarn = []; edRender(); }
         break;
@@ -1887,7 +2345,7 @@ async function edAction(act, ds, el) {
       }
       case "open-qfile": {
         const c = edG.files[Number(ds.i)];
-        if (ed.m === 7) { const doc = await edReadDoc(7, c.path, c.label); doc.partita = true; doc.source = await edReadDoc(7, edTotalePath(7)); await edGo({view: "doc", m: 7, tab: "quiz", doc}); }
+        if (edCatGame(ed.m)) { const m = ed.m, doc = await edReadDoc(m, c.path, c.label); doc.partita = true; doc.source = await edReadDoc(m, edTotalePath(m)); await edGo({view: "doc", m, tab: "quiz", doc}); }
         else await edGo({view: "doc", m: ed.m, tab: "quiz", doc: await edReadDoc(ed.m, c.path, c.label)});
         break;
       }
@@ -2075,10 +2533,10 @@ async function edModalOk() {
     const path = dir + "/" + file + ".txt";
     if (edG.files.some(c => c.path === path) || (spec.kind === "secche" && /^template$/i.test(file))) throw new Error("C'è già «" + n + "».");
     const doc = {type: "file", path, name: n, header: spec.header ? {title: n} : {}, comments: "", totale: false, items: [], dirty: true};
-    if (spec.pool) { doc.cats = []; doc.partita = true; doc.source = await edReadDoc(7, edTotalePath(7)); }
+    if (spec.pool) { doc.cats = []; doc.partita = true; doc.source = await edReadDoc(ed.m, edTotalePath(ed.m)); }
     edModal = null;
     await edGo({view: "doc", m: ed.m, tab: "quiz", doc});
-    edMsg = ed.m === 7 ? "Spunta le categorie, poi salva." : spec.kind === "secche" ? "Aggiungi categorie intere o singole domande, poi salva." : "Aggiungi le domande da «Tutte le domande» o dalle sfuse, poi salva.";
+    edMsg = edCatGame(ed.m) ? "Spunta le categorie, poi salva." : spec.kind === "secche" ? "Aggiungi categorie intere o singole domande, poi salva." : "Aggiungi le domande da «Tutte le domande» o dalle sfuse, poi salva.";
     edRender();
   } else if (md.kind === "name" && (md.purpose === "reg-new" || md.purpose === "reg-rename")) {
     const c = edOne(name).replace(/[\[\]|]/g, "");
@@ -2088,7 +2546,7 @@ async function edModalOk() {
     if (clash >= 0 && (md.purpose === "reg-new" || clash !== md.ri)) throw new Error("C'è già la categoria «" + edG.reg[clash] + "».");
     if (md.purpose === "reg-new") { edG.reg.push(c); edMsg = `Categoria «${c}» aggiunta.`; }
     else { const old = edG.reg[md.ri]; edG.reg[md.ri] = c; await edRegRename(old, c); edMsg = `«${old}» ora si chiama «${c}».`; }
-    edG.reg.sort(edCmp);
+    edG.reg.sort(edCatCmp);
     await edSaveReg();
     edModal = null;
     edRender();
@@ -2108,7 +2566,7 @@ async function edModalOk() {
     edModal = null;
     await edDocChanged();
   } else if (md.kind === "tobozza") {
-    const target = ed.m === 7 ? String(await edCatBozzaIdx()) : activeView.querySelector('input[name="ed-bozza"]:checked')?.value;
+    const target = edCatGame(ed.m) ? String(await edCatBozzaIdx()) : activeView.querySelector('input[name="ed-bozza"]:checked')?.value;
     if (target === undefined) throw new Error("Scegli una bozza.");
     const cat = edModalCat();
     await edCopyToBozza(md.ids, target, name, edOne(cat) ? await edRegUse(cat) : "");
@@ -2119,7 +2577,7 @@ async function edModalOk() {
     if (await edConfirmBozza(name, group)) {
       const msg = edMsg, warn = edWarn;
       edModal = null;
-      if (ed.m === 7) await edOpenDoc(await edReadBozza(ed.doc.path), "bozze");
+      if (edCatGame(ed.m)) await edOpenDoc(await edReadBozza(ed.doc.path), "bozze");
       else await edGo({view: "game", m: ed.m, tab: "completi", reload: true});
       edMsg = msg; edWarn = warn;
       edRender();
@@ -2282,14 +2740,21 @@ function lookRgb(h, s, l) {
   return [r, g, b].map(v => Math.round((v + m) * 255));
 }
 /* Tutto il viola dell'app (sfondo, tessere, blocchi, finestre, bordi) passa alla tinta scelta:
-   stessa luminosità di prima (le scritte restano leggibili), tinta e saturazione del colore scelto.
+   stessa luminanza di prima (il contrasto con le scritte non cambia), tinta e saturazione del colore scelto.
    Rossi, verdi, oro e azzurri restano come sono. */
 const LOOK_BASE = lookHs(LOOK_COLOR);
+// Luminanza relativa (come nel calcolo del contrasto WCAG): quanto un colore sembra chiaro all'occhio.
+const lookLum = rgb => rgb.map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
 function lookShift(r, g, b, t) {
-  const [h, s, l] = lookHsl(r, g, b);
+  const [h, s] = lookHsl(r, g, b);
   if (s < .08 || h < 250 || h > 305) return null;
   const nh = (t[0] + (h - LOOK_BASE[0]) + 360) % 360, ns = Math.min(1, s * (t[1] / LOOK_BASE[1]));
-  return lookRgb(nh, ns, l);
+  // Stessa luminanza di prima (non solo la stessa "luminosità" HSL): un giallo o un verde altrimenti
+  // diventerebbero molto più chiari del viola e le scritte bianche sopra non si leggerebbero.
+  const want = lookLum([r, g, b]);
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (lookLum(lookRgb(nh, ns, mid)) < want) lo = mid; else hi = mid; }
+  return lookRgb(nh, ns, (lo + hi) / 2);
 }
 const LOOK_HAS = /#[0-9a-f]{3,8}\b|rgba?\(/i;
 function lookRecolorText(v, t) {
@@ -2319,15 +2784,17 @@ function lookRecolorDecl(st, t) {
 function lookRecolorRules(list, t) { for (const r of list) { if (r.style) lookRecolorDecl(r.style, t); if (r.cssRules) lookRecolorRules(r.cssRules, t); } }
 let lookTint = null;
 function lookRecolor(c) {
+  lookTintLight(c);
   const t = c === LOOK_COLOR ? null : lookHs(c);
   if (!t && !lookTint) return;
   lookTint = t;
   for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch { continue; } lookRecolorRules(rules, t); }
-  document.querySelectorAll("[style]:not(.look-sw)").forEach(el => lookRecolorDecl(el.style, t));
+  // Non <html>: lì stanno le variabili di lookTintLight, che si rifanno da sole.
+  document.querySelectorAll("body [style]:not(.look-sw)").forEach(el => lookRecolorDecl(el.style, t));
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t ? lookRecolorText("#160e20", t) : "#160e20");
 }
 function lookApply(l = fruLook) {
-  document.documentElement.dataset.stile = l?.stile === "material" ? "material" : "classico";
+  lookSetStile(l?.stile, l?.scuro);
   lookRecolor(lookColor(l));
   const logo = lookLogo(l), root = document.documentElement.style;
   root.setProperty("--logo-mask", `url("${logo}")`);
@@ -2356,19 +2823,21 @@ addEventListener("DOMContentLoaded", () => { if (typeof SERVED !== "undefined" &
 
 function lookOpen() {
   document.querySelector(".look-dialog")?.remove();
-  lookDraft = {colore: lookColor(fruLook), stile: fruLook.stile === "material" ? "material" : "classico", logo: fruLook.logo || "", v: fruLook.v || 0, file: null};
+  lookDraft = {colore: lookColor(fruLook), stile: lookStileOk(fruLook.stile), scuro: !!fruLook.scuro, logo: fruLook.logo || "", v: fruLook.v || 0, file: null};
   const o = document.createElement("div");
   o.className = "ed-overlay look-dialog";
   o.innerHTML = `<div class="ed-dialog" role="dialog" aria-modal="true" aria-labelledby="look-title">
-      <h3 id="look-title">🎨 Aspetto</h3>
+      <h3 id="look-title">🎨 Stile e colori</h3>
       <p class="ed-help">Il colore (sfondo, tessere, blocchi, finestre: tutto ciò che ora è viola) e il logo valgono su tutti i dispositivi: arrivano su tablet e telefono con «☁️ Sincronizza con GitHub».</p>
       <div class="ed-field"><span class="ed-lab">Stile</span>
-        <span class="ed-seg look-stile" role="group" aria-label="Stile">${[["classico", "✨ Classico"], ["material", "▢ Material"]].map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
-        <p class="ed-help">Classico: sfumature e bagliori. Material: riquadri piatti, angoli tondi e pulsanti a pillola, come nelle app Android.</p></div>
+        <span class="ed-seg look-stile" role="group" aria-label="Stile">${LOOK_STILI.map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
+        <span class="ed-seg look-modo" role="group" aria-label="Chiaro o scuro" ${LOOK_CHIARI.includes(lookDraft.stile) ? "" : "hidden"}>${[[false, "☀️ Chiaro"], [true, "🌙 Scuro"]].map(([v, t]) => `<button type="button" data-look="scuro" data-v="${v ? 1 : ""}" class="${lookDraft.scuro === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
+        <p class="ed-help">Classico: sfumature e bagliori. Material: riquadri piatti, angoli tondi e pulsanti a pillola, come nelle app Android.
+          Quaderno e Nuvola: chiari o scuri; il colore qui sotto cambia il loro blu («Viola (originale)» = il loro blu).</p></div>
       <div class="ed-field look-color"><span class="ed-lab">Colore dell'app</span>
         <div class="look-swatches">${LOOK_SWATCHES.map(([c, n]) => `<button type="button" class="look-sw" data-look="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
           <label class="look-custom" title="Un altro colore">Altro… <input type="color" data-look-color value="${lookDraft.colore}"></label></div>
-        <p class="ed-help">Conta la tinta del colore: chiaro o scuro, l'app resta scura con le scritte bianche.</p><p class="look-same ed-help"></p></div>
+        <p class="ed-help">Conta la tinta del colore: chiaro o scuro, ogni parte dell'app tiene la sua luminosità e le scritte restano leggibili.</p><p class="look-same ed-help"></p></div>
       <div class="look-logo"><img data-look-preview src="${edEsc(lookLogo(fruLook))}" alt="Logo">
         <label class="plain-button ed-upload">🖼️ Cambia logo…<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-look-file hidden></label></div>
       <p class="ed-help">Meglio un'immagine PNG con lo sfondo trasparente, più o meno quadrata.</p>
@@ -2408,7 +2877,13 @@ document.addEventListener("click", async event => {
   else if (b.dataset.look === "stile") {
     lookDraft.stile = b.dataset.s;
     dlg.querySelectorAll("[data-look=stile]").forEach(x => x.classList.toggle("is-on", x === b));
-    document.documentElement.dataset.stile = lookDraft.stile;
+    lookSetStile(lookDraft.stile, lookDraft.scuro); lookTintLight(lookDraft.colore);
+    const modo = dlg.querySelector(".look-modo"); if (modo) modo.hidden = !LOOK_CHIARI.includes(lookDraft.stile);
+  }
+  else if (b.dataset.look === "scuro") {
+    lookDraft.scuro = !!b.dataset.v;
+    dlg.querySelectorAll("[data-look=scuro]").forEach(x => x.classList.toggle("is-on", x === b));
+    lookSetStile(lookDraft.stile, lookDraft.scuro); lookTintLight(lookDraft.colore);
   }
   else if (b.dataset.look === "sw") {
     lookDraft.colore = b.dataset.c;
@@ -2416,8 +2891,10 @@ document.addEventListener("click", async event => {
     lookRecolor(b.dataset.c); lookSameNote(b.dataset.c);
   }
   else if (b.dataset.look === "reset") {
-    lookDraft = {colore: LOOK_COLOR, stile: "classico", logo: "", v: 0, file: null};
+    lookDraft = {colore: LOOK_COLOR, stile: "classico", scuro: false, logo: "", v: 0, file: null};
     dlg.querySelectorAll("[data-look=stile]").forEach(x => x.classList.toggle("is-on", x.dataset.s === "classico"));
+    dlg.querySelectorAll("[data-look=scuro]").forEach(x => x.classList.toggle("is-on", !x.dataset.v));
+    const modo = dlg.querySelector(".look-modo"); if (modo) modo.hidden = true;
     dlg.querySelector("[data-look-color]").value = LOOK_COLOR;
     lookSameNote(LOOK_COLOR);
     dlg.querySelector("[data-look-preview]").src = "frugamesLogo.png";
@@ -2425,7 +2902,7 @@ document.addEventListener("click", async event => {
   } else if (b.dataset.look === "save") {
     b.disabled = true;
     try {
-      const next = {colore: lookDraft.colore, stile: lookDraft.stile, logo: lookDraft.logo, v: lookDraft.v};
+      const next = {colore: lookDraft.colore, stile: lookDraft.stile, scuro: lookDraft.scuro, logo: lookDraft.logo, v: lookDraft.v};
       if (lookDraft.file) {
         const ext = lookDraft.file.name.split(".").pop().toLowerCase().replace("jpeg", "jpg");
         next.logo = "logo." + ext; next.v = Date.now();
@@ -2460,6 +2937,11 @@ document.addEventListener("change", event => {
 document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-search { display: flex; gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
   .ed-search input { flex: 1; min-width: 220px; }
+  .ed-search-btns { display: contents; }
+  .look-modo { margin-left: 8px; }
+  .look-modo[hidden] { display: none; }
+  .fru-news-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .fru-news-text { max-height: min(60vh, 560px); overflow: auto; white-space: pre-wrap; font: inherit; font-size: .95rem; line-height: 1.45; margin: 0; padding: 12px; border-radius: 10px; background: #00000033; }
   .ed-where { background: #f6c61b26; border-color: #f6c61b88; }
   .ed-catpick { display: flex; flex-direction: column; gap: 6px; }
   .ed-catpick select { min-width: 200px; }
@@ -2467,7 +2949,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-stepper .plain-button { min-width: 34px; padding: 0 8px; font-size: 1.1rem; font-weight: 900; }
   .ed-field:has(> .ed-stepper) { flex: none; width: auto; min-width: 150px; }
   .ed-stepper input.g3-input { flex: none; width: 62px; min-width: 62px; padding: 8px 4px; text-align: center; }
-  .landing-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); gap: 22px; justify-content: center; width: 100%; }
+  .landing-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 22px; justify-content: center; width: 100%; }
   .landing-tile { min-height: 210px; align-items: center; text-align: center; }
   .landing-icon { font-size: 3rem; line-height: 1; }
   @media (max-width: 900px) { .landing-choices { grid-template-columns: 1fr; } }
@@ -2542,17 +3024,39 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .agg-card.is-new { border-color: #8ff0b7; }
   .agg-found { margin-top: 4px; padding: 8px 12px; border-radius: 10px; background: #1f9d5526; border: 1px solid #8ff0b7; }
   .agg-found small { color: var(--muted); }
-  .agg-home { display: flex; justify-content: center; margin-bottom: 4px; }
+  .agg-home { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
   .agg-card { align-items: flex-start; }
   .agg-card.is-due { border-color: #f6c61b; }
   .agg-card .ed-card-text { gap: 4px; }
   .agg-due { color: #f6c61b; font-weight: 800; }
   .agg-wd { color: var(--muted); }
   .agg-wd.is-same { color: #8ff0b7; }
+  .plain-button.is-on[data-ed="agg-da"] { border-color: #8ff0b7; color: #8ff0b7; }
+  .agg-note { display: block; font-weight: 700; color: #8ff0b7; }
+  .agg-note.is-bad { color: #ffb4a9; }
   .agg-wd.is-diff { color: #ffd166; }
   .agg-new { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
   .agg-new .ed-inline { flex: 1; min-width: 160px; max-width: 360px; }
   .agg-flag { margin-top: 4px; }
+  .agg-wdrow { display: flex; flex-direction: column; gap: 4px; margin-left: 26px; }
+  .agg-flag:not(:has(input:checked)) + .agg-wdrow { display: none; }
+  .agg-help { color: var(--muted); }
+  .agg-optbox summary, .agg-auto summary { cursor: pointer; color: var(--muted); font-size: .9em; }
+  .agg-opts { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+  .agg-opts label:not(.ed-check), .agg-autorow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .agg-opts .ed-inline, .agg-autorow .ed-inline { flex: 1; min-width: 160px; max-width: 360px; }
+  .agg-auto { display: flex; flex-direction: column; gap: 6px; }
+  .agg-auto[open] { padding: 8px 12px; border-radius: 10px; border: 1px solid #ffffff22; }
+  .agg-autorow { margin-top: 6px; }
+  .agg-autorow .ed-inline { max-width: 480px; }
+  .agg-auto-done { margin-top: 4px; padding: 6px 10px; border-radius: 10px; background: #3d6bff26; border: 1px solid #8fb0ff; }
+  .agg-link summary { cursor: pointer; color: var(--muted); font-size: .9em; margin-top: 4px; }
+  .agg-link[open] summary { margin-bottom: 4px; }
+  .agg-search { width: 100%; max-width: 520px; }
+  .agg-view { display: flex; gap: 8px 16px; flex-wrap: wrap; }
+  .agg-view label { display: flex; align-items: center; gap: 8px; }
+  .agg-view .ed-inline { min-width: 0; max-width: 320px; }
+  .agg-card[hidden], .agg-none[hidden] { display: none; }
   .ed-list { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; min-width: 0; }
   .ed-row .ed-field.ed-wide { flex: 3 1 160px; }
   .ed-row .ed-field:has(textarea) { flex: 6 1 280px; }
@@ -2652,6 +3156,9 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-material">
   html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn) { background: transparent; border: 1px solid var(--mout); color: var(--mp); font-weight: 600; }
   html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn):hover { background: #d0bcff1f; }
   html[data-stile="material"] .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
+  /* "Tutte le domande": resta oro con le scritte scure (la regola automatica di .pick-file la farebbe grigia). */
+  html[data-stile="material"] .pick-file--all { background: #f6c61b; color: #2a1a05; }
+  html[data-stile="material"] .order-pick .is-on { background: var(--mp); color: var(--mon); }
 
   /* Schede e scelte a segmenti */
   html[data-stile="material"] .ed-tab { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--mout); }
@@ -2700,6 +3207,17 @@ function lookMaterialRule(r) {
   if (ls.length) {
     if (/gradient\(/.test(bg)) decl.push("background: var(--m3)");
     else { const l = ls[0]; decl.push("background: " + (l < .2 ? "var(--m2)" : l < .6 ? "var(--msec)" : "var(--mp)")); }
+    // Il colore della scritta di questa regola si ripete: una regola più generica riscritta (.jp-cell, oro con
+    // la scritta scura) non deve coprirlo (.br-cat-random, fondo scuro con la scritta chiara).
+    const col = st.getPropertyValue("color"); if (col && !lookPurples(col).length) decl.push("color: " + col);
+  }
+  // Fondo colorato non viola (oro, rosso, verde…): si riscrive uguale, così la versione piatta di una regola più
+  // generica (.pick-file) non lo copre (.pick-file--all resta oro con le scritte scure).
+  else if (lookColors(bg).some(c => !c.purple && !c.white && c.a >= .5)) {
+    const full = st.getPropertyValue("background");
+    if (full) decl.push("background: " + full);
+    else for (const p of ["background-image", "background-color"]) { const v = st.getPropertyValue(p); if (v) decl.push(p + ": " + v); }
+    if (st.getPropertyValue("color")) decl.push("color: " + st.getPropertyValue("color"));
   }
   const border = ["border", "border-color", "border-top", "border-bottom", "border-left", "border-right", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "outline"].map(p => st.getPropertyValue(p)).join(" ");
   if (lookPurples(border).length) decl.push("border-color: transparent");
@@ -2707,7 +3225,7 @@ function lookMaterialRule(r) {
   if (lookPurples(st.getPropertyValue("text-shadow")).length) decl.push("text-shadow: none");
   if (lookPurples(st.getPropertyValue("filter")).length) decl.push("filter: none");
   if (!decl.length) return "";
-  return lookSplitSel(r.selectorText).map(s => `html[data-stile="material"] ${s.replace(/^(html|body)\b/, "")}`).join(", ") + " { " + decl.join("; ") + " }";
+  return lookSplitSel(r.selectorText).map(s => `html:is([data-stile="material"], .fru-scuro) ${s.replace(/^(html|body)\b/, "")}`).join(", ") + " { " + decl.join("; ") + " }";
 }
 function lookMaterialBuild() {
   const walk = list => [...list].map(r => r.selectorText ? lookMaterialRule(r) : r.media ? (x => x ? `@media ${r.media.mediaText} { ${x} }` : "")(walk(r.cssRules)) : "").filter(Boolean).join("\n");
@@ -2716,4 +3234,203 @@ function lookMaterialBuild() {
   const el = document.createElement("style"); el.id = "fru-material-auto"; el.textContent = css;
   document.getElementById("fru-material").before(el);
 }
-lookMaterialBuild();
+// Dopo il caricamento: così si leggono anche le regole di sessione.js e app.js, che arrivano dopo editor.js.
+addEventListener("DOMContentLoaded", () => { lookMaterialBuild(); lookLightBuild(); });
+
+/* ---------- Stili chiari: Quaderno e Nuvola ----------
+   Frugames nasce scuro con le scritte bianche. Per gli stili chiari, come per Material, da ogni regola
+   del CSS classico si crea la sua versione chiara (sotto html.fru-chiaro): fondi viola → bianco o grigio
+   chiaro, scritte bianche → scure, scritte colorate chiare (verde, rosso, oro) → la stessa tinta scura.
+   I fondi che non sono viola (pulsanti rossi, verdi, oro…) si riscrivono uguali, così una regola più
+   generica resa chiara non li copre. Le regole scritte a mano di ogni stile vengono dopo e vincono. */
+const LOOK_STILI = [["classico", "✨ Classico"], ["material", "▢ Material"], ["mal", "📘 Quaderno"], ["ani", "☁️ Nuvola"]];
+const LOOK_CHIARI = ["mal", "ani"];
+function lookStileOk(s) { return LOOK_STILI.some(([v]) => v === s) ? s : "classico"; }
+// I due stili nuovi hanno anche la modalità scura (scuro = true): classe fru-scuro invece di fru-chiaro.
+function lookSetStile(s, scuro) {
+  s = lookStileOk(s);
+  const due = LOOK_CHIARI.includes(s), root = document.documentElement;
+  root.dataset.stile = s;
+  root.classList.toggle("fru-chiaro", due && !scuro);
+  root.classList.toggle("fru-scuro", due && !!scuro);
+}
+// Tutti i colori di un testo CSS: [r, g, b, alfa] con tinta, saturazione e luminosità.
+function lookColors(text) {
+  const out = [];
+  text.replace(/#([0-9a-f]{3,8})\b|rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*(?:[,/]\s*([\d.]+)(%?))?\s*\)|\b(white|black)\b/gi, (m, hex, r, g, b, a, pc, name) => {
+    let al = 1;
+    if (name) [r, g, b] = name.toLowerCase() === "white" ? [255, 255, 255] : [0, 0, 0];
+    else if (hex) {
+      if (![3, 4, 6, 8].includes(hex.length)) return m;
+      const f = hex.length <= 4 ? [...hex].map(c => c + c).join("") : hex;
+      [r, g, b] = [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16));
+      if (f.length === 8) al = parseInt(f.slice(6, 8), 16) / 255;
+    } else if (a !== undefined) al = pc ? +a / 100 : +a;
+    const [h, sat, l] = lookHsl(+r, +g, +b);
+    out.push({h, s: sat, l, a: al, purple: sat >= .08 && h >= 250 && h <= 305, white: sat < .15 && l > .85});
+    return m;
+  });
+  return out;
+}
+/* Negli stili chiari il colore scelto cambia la tinta dei blu dello stile (pulsanti, titoli, barre, fondi azzurrini):
+   ogni variabile tiene la sua luminosità (così il contrasto con le scritte non cambia) e prende la tinta scelta.
+   Il viola di Frugames (il colore di partenza) lascia i colori del sito. */
+const LOOK_TINTA = ["--bg", "--accent", "--l-soft", "--l-soft2", "--l-tint", "--l-tint2", "--l-acc", "--l-acc2", "--l-link", "--l-hi"];
+function lookTintLight(c) {
+  const root = document.documentElement;
+  for (const v of LOOK_TINTA) root.style.removeProperty(v);
+  if (!root.matches(".fru-chiaro, .fru-scuro") || !c || c === LOOK_COLOR) return;
+  const cs = getComputedStyle(root), [h, sat] = lookHs(c);
+  for (const v of LOOK_TINTA) {
+    const m = cs.getPropertyValue(v).trim().match(/^#([0-9a-f]{6})([0-9a-f]{2})?$/i);
+    if (!m) continue;
+    const rgb = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)), os = lookHsl(...rgb)[1];
+    const ns = sat < .08 ? Math.min(os, .06) : os, want = lookLum(rgb);
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (lookLum(lookRgb(h, ns, mid)) < want) lo = mid; else hi = mid; }
+    root.style.setProperty(v, "#" + lookRgb(h, ns, (lo + hi) / 2).map(x => x.toString(16).padStart(2, "0")).join("") + (m[2] || ""));
+  }
+}
+function lookLightRule(r) {
+  const st = r.style, decl = [];
+  const bgText = ["background", "background-image", "background-color"].map(p => st.getPropertyValue(p)).join(" ");
+  const bg = lookColors(bgText), col = lookColors(st.getPropertyValue("color"))[0];
+  const purpleBg = bg.some(c => c.purple && c.a > .02);
+  const otherBg = !purpleBg && bg.some(c => !c.purple && !c.white && c.a >= .5);
+  let onAcc = false;
+  if (purpleBg) {
+    const p = bg.find(c => c.purple);
+    if (/gradient\(/.test(bgText)) decl.push("background: var(--l-card)");
+    else if (p.a < .5) decl.push("background: var(--l-tint)");
+    else if (p.l < .25) decl.push("background: var(--l-card)");
+    else if (p.l < .6) decl.push("background: var(--l-soft)");
+    else { decl.push("background: var(--l-acc)", "color: var(--l-onacc)"); onAcc = true; }
+  } else if (otherBg) {
+    // Fondo colorato (rosso, verde, oro…): resta com'è, anche se una regola più generica diventa chiara.
+    const full = st.getPropertyValue("background");
+    if (full) decl.push("background: " + full);
+    else { for (const p of ["background-image", "background-color"]) { const v = st.getPropertyValue(p); if (v) decl.push(p + ": " + v); } }
+    // Fondo colorato scuro senza un colore per la scritta: prima la scritta era bianca (dalla pagina), resta bianca.
+    if (!col && bg.filter(c => !c.white && c.a >= .5).every(c => c.l < .5)) decl.push("color: #fff");
+  } else if (bg.length && bg.every(c => c.white)) decl.push(bg.some(c => c.a >= .5) ? "background: var(--l-card)" : "background: var(--l-tint)");
+  const bTxt = ["border", "border-color", "border-top", "border-bottom", "border-left", "border-right", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "outline"].map(p => st.getPropertyValue(p)).join(" ");
+  const bc = lookColors(bTxt);
+  if (bc.some(c => c.purple || (c.white && c.a < .6))) decl.push("border-color: var(--l-line)");
+  else if (bc.some(c => c.white)) decl.push("border-color: var(--l-acc)");
+  if (lookColors(st.getPropertyValue("box-shadow")).some(c => c.purple || c.white)) decl.push("box-shadow: none");
+  if (st.getPropertyValue("text-shadow") && !otherBg) decl.push("text-shadow: none");
+  if (lookColors(st.getPropertyValue("filter")).some(c => c.purple || c.white)) decl.push("filter: none");
+  if (col && !onAcc) {
+    if (otherBg) decl.push("color: " + st.getPropertyValue("color"));
+    // Scritta bianca su un pulsante il cui fondo colorato sta nelle varianti (.jp-pt → .jp-pt.minus rosso): resta bianca.
+    else if (col.white && lookSelOf(r).some(x => lookColoredSels.some(c => c !== x && c.startsWith(x) && /^[.:[]/.test(c.slice(x.length))))) {}
+    else if (col.white) decl.push(col.a < .8 ? "color: var(--muted)" : "color: var(--text)");
+    else if (col.purple) decl.push(col.l > .8 ? "color: var(--muted)" : "color: var(--l-link)");
+    // Scritta colorata che sul bianco si legge poco (oro, verde chiaro, rosa…): la stessa tinta, scura.
+    else if (1.05 / (lookLum(lookRgb(col.h, Math.min(1, col.s), col.l)) + .05) < 4) decl.push(`color: hsl(${Math.round(col.h)} ${Math.round(Math.min(1, col.s) * 100)}% 30%)`);
+  }
+  if (!decl.length) return "";
+  return lookSplitSel(r.selectorText).map(x => `html.fru-chiaro ${x.replace(/^(html|body)\b/, "")}`).join(", ") + " { " + decl.join("; ") + " }";
+}
+const lookSelOf = r => lookSplitSel(r.selectorText);
+let lookColoredSels = [];
+function lookLightBuild() {
+  // Prima passata: i selettori con un fondo colorato che non è viola (rosso, verde, oro…).
+  const coloredOf = list => [...list].flatMap(r => r.selectorText
+    ? (b => b.some(c => !c.purple && !c.white && c.a >= .5) && !b.some(c => c.purple) ? lookSelOf(r) : [])(lookColors(["background", "background-image", "background-color"].map(p => r.style.getPropertyValue(p)).join(" ")))
+    : r.cssRules ? coloredOf(r.cssRules) : []);
+  lookColoredSels = [];
+  for (const sh of document.styleSheets) { if (/^fru-(material|chiaro)/.test(sh.ownerNode?.id || "")) continue; try { lookColoredSels.push(...coloredOf(sh.cssRules)); } catch {} }
+  const walk = list => [...list].map(r => r.selectorText ? lookLightRule(r) : r.media ? (x => x ? `@media ${r.media.mediaText} { ${x} }` : "")(walk(r.cssRules)) : "").filter(Boolean).join("\n");
+  let css = "";
+  for (const sh of document.styleSheets) { if (/^fru-(material|chiaro)/.test(sh.ownerNode?.id || "")) continue; let rules; try { rules = sh.cssRules; } catch { continue; } css += walk(rules) + "\n"; }
+  const el = document.createElement("style"); el.id = "fru-chiaro-auto"; el.textContent = css;
+  document.getElementById("fru-chiaro").before(el);
+}
+// Le regole a mano dei due stili (dopo quelle automatiche, così vincono).
+document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
+  /* Tutti i colori stanno in variabili: la modalità scura (html.fru-scuro) cambia solo le variabili
+     e il colore scelto in Stile e colori ne cambia la tinta (lookTintLight). */
+  /* 📘 Quaderno (codice "mal"): bianco e blu, Verdana, angoli quasi squadrati,
+     bordi grigi sottili, finestre con la barra blu in alto. */
+  html[data-stile="mal"] {
+    --bg: #e1e7f5; --text: #323232; --muted: #555; --line: #bebebe; --accent: #1c439b; --shadow: none;
+    --l-card: #fff; --l-panel: #fff; --l-soft: #e1e7f5; --l-soft2: #d0d9ee; --l-tint: #2e51a212; --l-tint2: #f4f6fc;
+    --l-acc: #2e51a2; --l-acc2: #4065ba; --l-onacc: #fff; --l-line: #bebebe; --l-link: #1c439b; --l-hi: #2e51a2;
+    --l-sh: none; --l-sh2: none;
+    font-family: Verdana, Arial, sans-serif;
+  }
+  html[data-stile="mal"].fru-scuro {
+    --bg: #121212; --text: #e6e6e6; --muted: #a8a8a8; --line: #3a3a3a; --accent: #9db4ec;
+    --l-card: #1e1e1e; --l-panel: #1a1a1a; --l-soft: #262b38; --l-soft2: #313849; --l-tint: #2e51a22e; --l-tint2: #232838;
+    --l-line: #3a3a3a; --l-link: #9db4ec;
+  }
+  html[data-stile="mal"] body { background: var(--bg); }
+  html[data-stile="mal"] .tile { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; box-shadow: none; }
+  html[data-stile="mal"] .tile h2 { color: var(--l-link); }
+  html[data-stile="mal"] .tile--active:hover { transform: none; background: var(--l-tint2); border-color: var(--l-acc); }
+  html[data-stile="mal"] .tile--active .tile-bottom { color: var(--l-link); }
+  html[data-stile="mal"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 0; }
+  html[data-stile="mal"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 1px solid var(--l-line); border-top: 5px solid var(--l-acc); border-radius: 2px; box-shadow: none; }
+  html[data-stile="mal"] :is(.nav-button, .plain-button, .ed-tab, .g3-round) { background: var(--l-soft); color: var(--l-link); border: 1px solid var(--l-line); border-radius: 2px; box-shadow: none; text-shadow: none; }
+  html[data-stile="mal"] :is(.nav-button, .plain-button, .g3-round):hover { background: var(--l-soft2); color: var(--l-link); }
+  html[data-stile="mal"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); border-color: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="mal"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
+  html[data-stile="mal"] :is(.home-back, .mode-toggle, .pill-btn) { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; color: var(--l-link); box-shadow: none; }
+  html[data-stile="mal"] :is(.home-back, .mode-toggle, .pill-btn):hover { background: var(--l-soft); }
+  html[data-stile="mal"] .ed-seg { border: 1px solid var(--l-line); border-radius: 2px; }
+  html[data-stile="mal"] .ed-seg button { background: var(--l-card); color: var(--l-link); }
+  html[data-stile="mal"] .ed-seg button.is-on { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="mal"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
+    background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; color: var(--text); }
+  html[data-stile="mal"] :is(.jp-cell, .jp-cat, .jp-team) { border-radius: 2px; }
+
+  /* ☁️ Nuvola (codice "ani"): grigio-azzurro, schede che galleggiano con un'ombra
+     leggera, azzurro, angoli un po' tondi. */
+  html[data-stile="ani"] {
+    --bg: #edf1f5; --text: #3d4f61; --muted: #647380; --line: #e0e8ef; --accent: #1b84c4; --shadow: 0 14px 30px #49505714, 0 4px 4px #676e7608;
+    --l-card: #fff; --l-panel: #fafbfc; --l-soft: #f1f4f8; --l-soft2: #e4ebf2; --l-tint: #3db4f214; --l-tint2: #f1f8fe;
+    --l-acc: #3577ff; --l-acc2: #2563e6; --l-onacc: #fff; --l-line: #e0e8ef; --l-link: #1b84c4; --l-hi: #3db4f2;
+    --l-sh: 0 2px 6px #4950571f; --l-sh2: 0 14px 30px #49505726;
+    font-family: Overpass, Roboto, "Segoe UI", system-ui, sans-serif;
+  }
+  html[data-stile="ani"].fru-scuro {
+    --bg: #0b1622; --text: #d3dde6; --muted: #9fadbd; --line: #1f2a3a; --accent: #3db4f2; --shadow: 0 14px 30px #00000040;
+    --l-card: #151f2e; --l-panel: #131c29; --l-soft: #1b2738; --l-soft2: #22314a; --l-tint: #3db4f21f; --l-tint2: #1a2a3e;
+    --l-line: #1f2a3a; --l-link: #3db4f2; --l-sh: 0 2px 6px #00000040; --l-sh2: 0 14px 30px #00000066;
+  }
+  html[data-stile="ani"] body { background: var(--bg); }
+  html[data-stile="ani"] :is(h1, h2, h3, .tile-bottom) { font-weight: 800; }
+  html[data-stile="ani"] .tile { background: var(--l-card); border: 0; border-radius: 6px; box-shadow: var(--shadow); }
+  html[data-stile="ani"] .tile h2 { color: var(--text); }
+  html[data-stile="ani"] .tile--active:hover { transform: translateY(-3px); background: var(--l-card); border: 0; box-shadow: var(--l-sh2); }
+  html[data-stile="ani"] .tile--active .tile-bottom { color: var(--l-link); }
+  html[data-stile="ani"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 999px; }
+  html[data-stile="ani"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 0; border-radius: 8px; box-shadow: var(--shadow); }
+  html[data-stile="ani"] :is(.nav-button, .plain-button, .ed-tab, .g3-round) { background: var(--l-card); color: var(--text); border: 0; border-radius: 6px; box-shadow: var(--l-sh); text-shadow: none; }
+  html[data-stile="ani"] :is(.nav-button, .plain-button, .g3-round):hover { background: var(--l-tint2); color: var(--l-link); }
+  html[data-stile="ani"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="ani"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
+  html[data-stile="ani"] :is(.home-back, .mode-toggle, .pill-btn) { background: var(--l-card); border: 0; border-radius: 6px; color: var(--text); box-shadow: var(--l-sh); }
+  html[data-stile="ani"] :is(.home-back, .mode-toggle, .pill-btn):hover { color: var(--l-link); }
+  html[data-stile="ani"] .ed-seg { border: 0; border-radius: 6px; box-shadow: var(--l-sh); }
+  html[data-stile="ani"] .ed-seg button { background: var(--l-card); color: var(--text); }
+  html[data-stile="ani"] .ed-seg button + button { border-left: 1px solid var(--l-line); }
+  html[data-stile="ani"] .ed-seg button.is-on { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="ani"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
+    background: var(--l-card); border: 1px solid var(--l-line); border-radius: 6px; color: var(--text); }
+  html[data-stile="ani"] :is(.jp-cell, .jp-cat, .jp-team) { border-radius: 6px; }
+
+  /* In comune (chiaro e scuro): campi e scelte leggibili, segno del campo attivo nel colore dello stile. */
+  html.fru-chiaro { color-scheme: light; }
+  html:is(.fru-chiaro, .fru-scuro) select option { background: var(--l-card); color: var(--text); }
+  html:is(.fru-chiaro, .fru-scuro) :is(.g3-input, .ed-input, .ed-field input, .ed-field select, .ed-field textarea, select):focus { outline: 2px solid var(--l-acc); outline-offset: -1px; }
+  /* Carriere: il fondo degli indizi viene da una variabile (un colore per giro), la regola automatica non lo vede. */
+  html.fru-chiaro :is(.fact-date, .fact-text) { color: #fff; }
+  html:is(.fru-chiaro, .fru-scuro) .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
+  html:is(.fru-chiaro, .fru-scuro) .order-pick .is-on { background: var(--l-acc); color: var(--l-onacc); }
+  /* Modalità scura: le regole automatiche dello stile Material (fondi viola → superfici piatte) usano
+     queste variabili; qui prendono i colori dello stile. */
+  html.fru-scuro { --m1: var(--l-panel); --m2: var(--l-card); --m3: var(--l-card); --m4: var(--l-soft2); --msec: var(--l-soft); --monsec: var(--text);
+    --mp: var(--l-link); --mon: var(--bg); --mout: var(--l-line); --moutv: var(--l-line); }
+</style>`);

@@ -79,6 +79,9 @@
     /* ===== Menù: logo e tessere dei giochi ===== */
     .menu { display: flex; flex-direction: column; gap: clamp(22px, 3.2vh, 48px); }
     .menu-head { text-align: center; }
+    /* Menù Gioca: si sceglie fra tutti i giochi e le sessioni. */
+    .play-switch { align-self: center; margin: calc(-1 * clamp(10px, 2vh, 30px)) 0; }
+    .play-switch button { font-size: 1rem; padding: 8px 18px; }
     .menu-head h1 { margin: 8px 0 5px; font-size: clamp(2.8rem, 7vw, 5.5rem); letter-spacing: -.055em; line-height: 1; color: #fff; }
     .menu-head p { margin: 14px 0 0; color: var(--muted); font-size: 1.05rem; }
     .menu-head .eyebrow { display: none; }
@@ -143,7 +146,10 @@
     /* Tanti giochi (menù completo): tessere più compatte, icona nell'angolo e logo più piccolo. */
     .tiles--many .tile { position: relative; padding: 18px 20px; gap: 8px; min-height: 0; }
     .tiles--many .tile-icon { position: absolute; top: 14px; right: 16px; font-size: 1.9rem; }
-    .tiles--many .tile h2 { padding-right: 2.9rem; font-size: clamp(1.2rem, 1.5vw, 1.6rem); }
+    /* min-height: la descrizione comincia sotto l'icona anche quando il nome sta su una riga. */
+    /* cqi = larghezza della tessera: il nome si rimpicciolisce quanto basta perché la parola più lunga («Antidepressivo») non finisca sotto l'icona. */
+    .tiles--many .tile { container-type: inline-size; }
+    .tiles--many .tile h2 { padding-right: 2.9rem; font-size: min(clamp(1.2rem, 1.5vw, 1.6rem), 9.8cqi); min-height: 1.9rem; }
     .tiles--many .tile p { font-size: .84rem; }
     .tiles--many .tile-bottom::after { margin-top: 6px; }
     .menu:has(.tiles--many) .logo-button { width: clamp(140px, min(22vw, 18vh), 260px); }
@@ -159,7 +165,11 @@
     /* Su schermi larghi 3 righe: 5 colonne fino a 15 giochi, 6 da 16 in su (--many-cols). */
     @media (min-width: 1100px) { .tiles.tiles--many { grid-template-columns: repeat(var(--many-cols, 5), minmax(0, 1fr)); } }
     /* Con 6 colonne su schermi bassi (PC 1280×720) le descrizioni si fermano a 2 righe. */
-    @media (min-width: 1100px) and (max-height: 800px) { .tiles--six .tile p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }
+    @media (min-width: 1100px) and (max-height: 800px) {
+      /* Icona e nome più piccoli: così «Antidepressivo» e «Passaparola» stanno interi accanto all'icona. */
+      .tiles--six .tile-icon { font-size: 1.4rem; top: 11px; right: 11px; }
+      .tiles--six .tile h2 { padding-right: 1.6rem; font-size: 1.02rem; }
+      .tiles--six .tile p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }
     @media (orientation: landscape) and (min-width: 900px) and (max-width: 1099px) { .tiles.tiles--many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     /* Telefono in orizzontale (circa 873×393): 5 colonne con solo icona e nome, logo piccolo, così il menù sta in una schermata. */
     @media (orientation: landscape) and (max-height: 500px) {
@@ -371,7 +381,7 @@
     .scossa-score.is-won { color: #8ff0b7; }
     .scossa-actions { display: flex; gap: 10px; }
     .scossa-actions .plain-button { padding: 9px 16px; font-weight: 700; }
-    .scossa-actions .confirm { background: #f47a12; border-color: #ffc08a; color: #fff; }
+    .scossa-actions .confirm { background: #d4620a; border-color: #ffc08a; color: #fff; }
     .scossa-actions .confirm:hover { background: #ff8c2b; }
     @media (max-width: 780px) {
       .scossa-grid { grid-template-columns: 1fr; gap: 8px; }
@@ -389,7 +399,7 @@
     .at-time { display: flex; flex-direction: column; align-items: center; gap: 12px; }
     .at-time h3 { margin: 0; font-size: clamp(1.2rem, 2.6vw, 1.8rem); }
     .at-presets { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    .at-presets .plain-button.is-on { background: #f47a12; border-color: #ffc08a; color: #fff; }
+    .at-presets .plain-button.is-on { background: #d4620a; border-color: #ffc08a; color: #fff; }
     .at-pause-label { align-self: center; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #f6c61b; }
     .jp-q-text.at-done { color: #8ff0b7; }
     /* Domande a tempo: domanda grande, riquadro della risposta piccolo. */
@@ -466,7 +476,7 @@
     /* 7 secondi */
     .ss-clock { min-width: 2.2em; text-align: center; font-size: clamp(2.4rem, 6vw, 4.2rem); }
     .ss-prompt { font-size: clamp(2rem, 5vw, 3.6rem) !important; }
-    /* Sbaglia tutto */
+    /* Avanti un altro */
     .sb-panel { align-items: center !important; justify-content: center; gap: clamp(10px, 2.2vh, 22px) !important; }
     .sb-setup { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; max-width: 900px; }
     .sb-setup h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 3rem); }
@@ -716,7 +726,7 @@
     .jp-q-label { letter-spacing: .2em; text-transform: uppercase; font-weight: 850; color: #8ff0b7; font-size: .85rem; margin-bottom: 4px; }
     .jp-q-bar { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .jp-q-bar .plain-button { padding: 9px 16px; font-weight: 700; }
-    .jp-q-bar .confirm { background: #f47a12; border-color: #ffc08a; color: #fff; }
+    .jp-q-bar .confirm { background: #d4620a; border-color: #ffc08a; color: #fff; }
     .jp-q-bar .confirm:hover { background: #ff8c2b; }
     .jp-teams { flex: none; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
     .jp-team { display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-width: 190px; background: linear-gradient(150deg, #61358b, #3b2450); border: 2px solid #a680c4; border-radius: 14px; box-shadow: 0 4px 0 #0004; }
@@ -740,7 +750,8 @@
     .br-cats { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: minmax(90px, 1fr); gap: 12px; padding: 4px; }
     .br-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: clamp(1.05rem, 2vw, 1.6rem); text-align: center; padding: 8px; }
     .br-cat small { font-size: .55em; font-weight: 700; opacity: .7; }
-    .br-cat-random { border-style: dashed; background: linear-gradient(150deg, #f6c61b33, #2a1a3a); }
+    /* Fondo scuro (non oro come le altre caselle): la scritta è chiara. */
+    .br-cat-random { border-style: dashed; background: linear-gradient(150deg, #f6c61b33, #2a1a3a); color: #ffe27a; }
     .br-ready { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
     .br-ready-cat { font-size: clamp(2.2rem, 6vw, 4.5rem); font-weight: 900; line-height: 1.05; padding: 14px 34px; border-radius: 18px; background: #f6c61b; color: #2a1a05; box-shadow: 0 6px 0 #0005; }
     .br-ready-text { margin: 0; font-size: clamp(1.1rem, 2.2vw, 1.6rem); font-weight: 700; }
@@ -1552,7 +1563,7 @@
       {m: 4, name: "Jeopardy", desc: "Il tabellone con categorie e punti. Scegli quale Jeopardy giocare e sfidatevi a squadre."},
       {m: 5, name: "Cose descritte male", desc: "Tre indizi, dal più difficile al più facile. Prima indovini, più punti prendi."},
       {m: 6, name: "Anime descritti male", desc: "Una descrizione fatta malissimo, indovina l'anime."},
-      {m: 7, name: "Categorie", desc: "A turno ognuno sceglie una categoria e ha 2 minuti per rispondere a più domande possibile."},
+      {m: 7, name: "Dinne 20", desc: "A turno ognuno sceglie una categoria e ha 2 minuti per rispondere a più domande possibile."},
       {m: 8, name: "7 secondi", desc: "Si sceglie un argomento e ognuno ha 7 secondi per la sua domanda."},
       {m: 9, name: "Antidepressivo o Tolkien", desc: "Un nome strano: è un farmaco o un personaggio di Tolkien?"},
       {m: 10, name: "Rebus", desc: "Un'immagine, una parola nascosta: poi appare la soluzione."},
@@ -1561,7 +1572,7 @@
       {m: 13, name: "Passaparola", desc: "La ruota dell'alfabeto contro il tempo: per ogni lettera giusto, sbagliato o passaparola."},
       {m: 14, name: "Domande secche", desc: "Quiz a squadre: una domanda, quattro risposte, una sola giusta."},
       {m: 15, name: "Domande a tempo", desc: "A turno ogni squadra risponde a più domande possibile prima che scada il tempo."},
-      {m: 16, name: "Sbaglia tutto", desc: "Gioco finale: due risposte, bisogna dare sempre quella sbagliata. Una giusta e si riparte da zero."}
+      {m: 16, name: "Avanti un altro", desc: "Gioco finale: due risposte, bisogna dare sempre quella sbagliata. Una giusta e si riparte da zero."}
     ];
     let menuGames = DEFAULT_GAMES;
 
@@ -1688,7 +1699,7 @@
       else if (m === 8) shuffleList(ssData);
       else if (m === 9) shuffleList(tkData);
       else if (m === 10) shuffleList(rbData);
-      else if (m === 16) shuffleList(sbData);
+      else if (m === 16) return;  // Avanti un altro: come Categorie
       else if (brData[m]) shuffleList(brData[m]);
     }
     const orderPickHtml = m => `<div class="order-pick">
@@ -1698,15 +1709,15 @@
       </div>`;
 
     function menuPickHtml() {
-      const m = menuPick.m, file = (path, icon, name, sub, all) => `<button class="pick-file ${all ? "pick-file--all" : ""}" type="button" data-action="gamesrc" data-m="${m}" data-src="${escapeHtml(path)}">
+      const m = menuPick.m, cg = m === 7 || m === 16, file = (path, icon, name, sub, all) => `<button class="pick-file ${all ? "pick-file--all" : ""}" type="button" data-action="gamesrc" data-m="${m}" data-src="${escapeHtml(path)}">
           <span class="pick-icon">${icon}</span><span class="pick-name">${escapeHtml(name)}<small>${sub}</small></span><span class="pick-go">▶ Gioca</span></button>`;
       return `<div class="pick-src"><div class="pick-card">
           <div class="pick-head"><span class="pick-eyebrow">Si gioca a</span><h2>${gameIcon(m)} ${escapeHtml(gameTitle(m))}</h2></div>
-          ${m === 7 ? "" : orderPickHtml(m)}
-          <div class="fru-order-row"><h3 class="pick-sub">${m === 7 ? "Quali categorie?" : "Quali domande?"}</h3>${menuPick.files.length > 1 ? fruOrderHtml() : ""}</div>
+          ${cg ? "" : orderPickHtml(m)}
+          <div class="fru-order-row"><h3 class="pick-sub">${cg ? "Quali categorie?" : "Quali domande?"}</h3>${menuPick.files.length > 1 ? fruOrderHtml() : ""}</div>
           <div class="pick-grid">
-            ${file("", m === 7 ? "🗂️" : "📚", m === 7 ? "Tutte le categorie" : "Tutte le domande", "il file completo", true)}
-            ${fruSort(menuPick.files, f => f.name).map(f => file(f.path, m === 7 ? "🎯" : "📝", f.name, "gruppo")).join("")}
+            ${file("", cg ? "🗂️" : "📚", cg ? "Tutte le categorie" : "Tutte le domande", "il file completo", true)}
+            ${fruSort(menuPick.files, f => f.name).map(f => file(f.path, cg ? "🎯" : "📝", f.name, "gruppo")).join("")}
           </div>
           <button class="plain-button" type="button" data-action="pickcancel">← Torna ai giochi</button>
         </div></div>`;
@@ -2830,7 +2841,7 @@
       if (MOTION) main.querySelector(".tk-result")?.animate([{opacity: 0, transform: "translateY(12px)"}, {opacity: 1, transform: "none"}], {duration: 380, easing: "cubic-bezier(.2,.8,.2,1)"});
     }
 
-    /* ===== GIOCO 16: SBAGLIA TUTTO =====
+    /* ===== GIOCO 16: AVANTI UN ALTRO =====
        Gioco finale: ogni domanda ha due risposte e il giocatore deve dare sempre quella SBAGLIATA.
        Il presentatore tocca (o ← →) la risposta detta: giusta = la serie riparte da zero, sbagliata = si va avanti.
        Prima di partire si scelgono il tempo, quante domande servono per vincere e dopo quante (di fila)
@@ -2840,13 +2851,25 @@
     let sb = null;            // partita: {phase: setup|play|pause|won|lost, frozen, ...}
     const sbSetup = {secs: 120, target: 21, freeze: 10};
     let sbTimer = null;
+    // Categorie, come in Dinne 20: si sceglie dal tabellone (le già giocate sono spente), si gioca solo con quelle domande.
+    let sbCat = null;         // nome della categoria scelta (null = da scegliere)
+    let sbUsed = new Set();   // categorie già giocate in questa partita
+    const sbCatOf = it => it.cat || "Senza categoria";
+    const sbCats = () => [...new Set(sbData.map(sbCatOf))];
+    const sbDeckIdx = () => sbData.map((_, i) => i).filter(i => sbCat === null || sbCatOf(sbData[i]) === sbCat);
+    function sbPickCat(name) { sbCat = name; sb.err = ""; sbSetup.order = quizOrder(16); renderFull(1, false); }
 
+    // "== Categoria" (facoltativa) vale per le righe sotto, fino alla prossima.
     function parseSbaglia(text) {
-      const items = brLines(text).map(({line, n}) => {
+      const items = [];
+      let cat = "";
+      for (const {line, n} of brLines(text)) {
+        const c = line.match(/^==+\s*(.+?)\s*=*$/);
+        if (c) { cat = c[1]; continue; }
         const [q, ok, ko] = line.split("|").map(s => s.trim());
         if (!q || !ok || !ko) throw new Error("Riga " + n + ': usa  domanda | risposta giusta | risposta sbagliata  ("' + line + '").');
-        return {q, ok, ko};
-      });
+        items.push({cat, q, ok, ko});
+      }
       if (!items.length) throw new Error("Nessuna domanda trovata.");
       return items;
     }
@@ -2855,7 +2878,7 @@
     const sbClock = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
     const sbCanFreeze = () => sb?.phase === "play" && !sb.frozen && sb.streak >= sb.freeze;
     function sbStop() { clearInterval(sbTimer); sbTimer = null; }
-    function sbPrepare() { sbStop(); sb = {phase: "setup", err: ""}; }
+    function sbPrepare() { sbStop(); sb = {phase: "setup", err: ""}; sbCat = null; }
 
     function sbStart() {
       const secs = Math.round(sbSetup.secs), target = Math.round(sbSetup.target), freeze = Math.round(sbSetup.freeze);
@@ -2863,7 +2886,10 @@
         : !(target >= 2 && target <= 500) ? "Le domande per vincere devono essere tra 2 e 500."
         : !(freeze >= 1 && freeze < target) ? "Il FREEZE deve sbloccarsi prima dell'ultima domanda (da 1 a " + (target - 1) + ")." : "";
       if (err) { sb.err = err; renderFull(0, false); return; }
-      sb = {phase: "play", target, freeze, frozen: false, left: secs * 1000, since: Date.now(), streak: 0, best: 0, deck: sbData.map((_, i) => i), pos: -1, flash: ""};
+      if (sbCat === null) return;
+      sbUsed.add(sbCat);
+      sb = {phase: "play", target, freeze, frozen: false, left: secs * 1000, since: Date.now(), streak: 0, best: 0, deck: sbDeckIdx(), pos: -1, flash: "", order: sbSetup.order};
+      if (sb.order === "random") shuffleList(sb.deck);
       sbNext();
       sbRun();
       renderFull(1, false);
@@ -2871,7 +2897,7 @@
     // Domanda successiva del mazzo; finito il mazzo si ricomincia (rimescolato se l'ordine è casuale).
     function sbNext() {
       sb.pos++;
-      if (sb.pos >= sb.deck.length) { sb.pos = 0; if (quizOrder(16) === "random") shuffleList(sb.deck); }
+      if (sb.pos >= sb.deck.length) { sb.pos = 0; if (sb.order === "random") shuffleList(sb.deck); }
       sb.okLeft = Math.random() < .5;
     }
     function sbRun() {
@@ -2930,8 +2956,23 @@
         </div>`;
     }
 
+    function sbBoardHtml() {
+      const cats = sbCats();
+      if (cats.every(c => sbUsed.has(c))) sbUsed.clear();   // giocate tutte: si riparte con il tabellone pieno
+      return `
+        <section class="view game sb">
+          ${sbTop()}
+          <div class="game-panel scossa-panel br-panel">
+            <div class="br-turn">Scegli una categoria</div>
+            <div class="br-cats">${cats.map((c, i) => `<button class="jp-cell br-cat ${sbUsed.has(c) ? "is-used" : ""}" type="button" data-action="sbcat" data-c="${i}" ${sbUsed.has(c) ? "disabled" : ""}>${escapeHtml(c)}<small>${((n) => n + (n === 1 ? " domanda" : " domande"))(sbData.filter(it => sbCatOf(it) === c).length)}</small></button>`).join("")}
+              <button class="jp-cell br-cat br-cat-random" type="button" data-action="sbcatrandom">🎲 Casuale<small>una categoria a sorte</small></button></div>
+          </div>
+        </section>`;
+    }
+
     function sbSetupHtml() {
-      const few = sbSetup.target > sbData.length;
+      if (sbCat === null) return sbBoardHtml();
+      const n = sbDeckIdx().length, few = sbSetup.target > n;
       const opts = (k, act, list, label) => `${list.map(v => `<button class="nav-button ${v === sbSetup[k] ? "nav-button--next" : ""}" type="button" data-action="${act}" data-v="${v}">${label(v)}</button>`).join("")}`;
       return `
         <section class="view game sb">
@@ -2939,6 +2980,10 @@
           <div class="game-panel scossa-panel sb-panel">
             <div class="sb-setup">
               <h2>${gameIcon(16)} ${escapeHtml(gameTitle(16))}</h2>
+              <div class="sb-opts"><div class="br-ready-cat">${escapeHtml(sbCat)}</div><button class="plain-button" type="button" data-action="sbcatchange">← Cambia categoria</button></div>
+              <div class="order-pick"><span>Domande:</span>
+                <button class="plain-button ${sbSetup.order !== "random" ? "is-on" : ""}" type="button" data-action="sbcatorder" data-v="file">📄 Come nel file</button>
+                <button class="plain-button ${sbSetup.order === "random" ? "is-on" : ""}" type="button" data-action="sbcatorder" data-v="random">🔀 Casuale</button></div>
               <p class="sb-rules">Il giocatore deve dare sempre la risposta <b>sbagliata</b>. Tocca la risposta che dice: se è quella giusta la serie riparte da zero, se è sbagliata si va avanti. Arrivato in fondo alla barra ha vinto. Dopo un certo numero di risposte di fila si sblocca il <b>❄ FREEZE</b>: ferma il tempo e si continua da lì, ma da quel momento un errore fa perdere.</p>
               <div class="sb-opts"><strong>Tempo</strong>
                 ${opts("secs", "sbsecs", [60, 90, 120, 150, 180, 240], v => sbClock(v * 1000))}
@@ -2949,7 +2994,7 @@
               <div class="sb-opts"><strong>❄ FREEZE dopo</strong>
                 ${opts("freeze", "sbfreezeat", [5, 10, 15], v => v)}
                 <span class="lg-custom">Altro: <input class="g3-input" type="number" min="1" max="499" step="1" data-sbset="freeze" value="${sbSetup.freeze}"> domande</span></div>
-              ${few ? `<p class="sb-note">Ci sono solo ${sbData.length} domande: alcune torneranno.</p>` : ""}
+              ${few ? `<p class="sb-note">${n === 1 ? "C'è solo 1 domanda: tornerà" : `Ci sono solo ${n} domande: alcune torneranno`}.</p>` : ""}
               ${sb?.err ? `<p class="error" role="alert">${escapeHtml(sb.err)}</p>` : ""}
               <button class="nav-button nav-button--next sb-go" type="button" data-action="sbstart" data-focus>▶ Via!<span class="key-hint"> (Invio)</span></button>
             </div>
@@ -2974,6 +3019,7 @@
             ${sb.flash ? `<div class="sb-flash">✗ «${escapeHtml(sb.flash)}» era la risposta giusta: si riparte da zero!</div>` : ""}
             <div class="sb-card ${last ? "is-last" : ""} ${paused ? "is-paused" : ""}">
               ${last ? `<div class="sb-lastbadge">🏆 ULTIMA DOMANDA 🏆</div>` : ""}
+              ${it.cat && it.cat !== "Senza categoria" && !paused ? `<div class="scossa-cat">${escapeHtml(it.cat)}</div>` : ""}
               <div class="sb-q">${paused ? "⏸ In pausa" : escapeHtml(it.q)}</div>
               ${paused ? "" : `<div class="sb-answers">${ans("L", sb.okLeft ? it.ok : it.ko)}${ans("R", sb.okLeft ? it.ko : it.ok)}</div>`}
             </div>
@@ -2997,7 +3043,7 @@
           <h2>${title}</h2>
           <p>${text}</p>
           <div class="finish-actions">
-            <button class="nav-button" type="button" data-action="sbagain">Rigioca</button>
+            <button class="nav-button" type="button" data-action="sbagain">Prossima categoria</button>
             <button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "Torna alla sessione" : "Menù giochi"}</button>
           </div>
         </section>`;
@@ -4287,6 +4333,7 @@
           ${SERVED ? `<button class="mode-toggle ${testMode ? "is-test" : ""}" type="button" data-action="startmode" data-test="${testMode ? 0 : 1}" title="${testMode ? "Torna ai quiz veri" : "Passa ai quiz di esempio"}">${testMode ? "🧪 Modalità test · torna ai quiz veri" : "🧪 Modalità test"}</button>` : ""}
           <button class="home-back" type="button" data-ed="area" data-a="">← Menù</button>
           ${SERVED ? `<button class="mode-toggle" style="top: 54px" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>` : ""}
+          ${menuPick ? "" : `<div class="play-switch ed-seg" role="group" aria-label="Come giocare"><button type="button" class="is-on" aria-pressed="true">🎮 Tutti i giochi</button><button type="button" data-ses="open" aria-pressed="false">🎉 Sessioni</button></div>`}
           ${menuPick ? menuPickHtml() : `<div class="tiles ${menuGames.length > 8 ? "tiles--many" : ""} ${menuGames.length > 15 ? "tiles--six" : ""}" style="--tile-cols: ${Math.min(4, Math.max(1, menuGames.length))}; --many-cols: ${menuGames.length > 15 ? 6 : 5}">
             ${menuGames.map(g => {
               const ready = SERVED || ({1: loaded, 2: loaded2, 3: loaded3, 14: !!tv}[g.m] ?? (isBr(g.m) || g.m === 11 || g.m === 15 ? brData[g.m].length > 0 : g.m === 12 ? !!lg : g.m === 13 ? !!pp : ({8: ssData, 9: tkData, 10: rbData, 16: sbData}[g.m] || []).length > 0));
@@ -4628,7 +4675,7 @@
       if (m === 8) { ssPrepare(); brSetup.count = Math.min(brSetup.count, ssMaxPlayers()); }
       if (m === 9) tkChoice = [];
       if (m === 10) rbShown = [];
-      if (m === 16) sbPrepare();
+      if (m === 16) { sbUsed = new Set(); sbPrepare(); }
       if (m === 15) atPrepare();
       const logo = activeView?.querySelector(".home-logo");
       if (!logo || !MOTION) {
@@ -4754,6 +4801,10 @@
         case "sbfreezeat": sbSetup.freeze = Number(button.dataset.v); renderFull(0, false); break;
         case "sbfreeze": sbFreeze(); break;
         case "sbstart": sbStart(); break;
+        case "sbcat": sbPickCat(sbCats()[Number(button.dataset.c)]); break;
+        case "sbcatrandom": { const free = sbCats().filter(c => !sbUsed.has(c)); if (free.length) sbPickCat(free[Math.floor(Math.random() * free.length)]); break; }
+        case "sbcatchange": sbCat = null; renderFull(-1, false); break;
+        case "sbcatorder": sbSetup.order = button.dataset.v; renderFull(0, false); break;
         case "sbpick": sbPick(button.dataset.side); break;
         case "sbpause": sbTogglePause(); break;
         case "sbstop": if (confirm("Terminare la partita?")) sbEnd(false, true); break;
@@ -4959,10 +5010,13 @@
        e l'app torna alla schermata precedente (come il pulsante "←" più vicino); dalla schermata d'inizio
        Indietro esce davvero. La voce si rimette dopo ogni tocco (serve un tocco perché il telefono la rispetti). */
     let fruBackSkip = false;
+    // Le voci della cronologia portano il segno di questa apertura (fruK): quelle di prima di un ricaricamento non contano.
+    const fruK = Date.now(), fruSt = n => ({fru: n, k: fruK}), fruIs = (st, n) => st?.fru === n && st.k === fruK;
     const fruAtRoot = () => step < 0 && !area && !document.querySelector(".look-dialog, .app-dialog");
     function fruHistorySync() {
-      const mine = history.state?.fru === 1;
-      if (!fruAtRoot() && !mine) history.pushState({fru: 1}, "");
+      // {fru: 2} = si sta tornando avanti: fruHistoryFwd la sistema, qui non si aggiunge niente.
+      const mine = fruIs(history.state, 1) || fruIs(history.state, 2);
+      if (!fruAtRoot() && !mine) history.pushState(fruSt(1), "");
       else if (fruAtRoot() && mine) { fruBackSkip = true; history.back(); }
     }
     function fruBack() {
@@ -4979,12 +5033,65 @@
       const btn = brand.at(-1) || other || [...(activeView?.querySelectorAll(".home-back") || [])].find(vis);
       btn?.click();
     }
-    window.addEventListener("popstate", () => {
+    /* ===== TASTO AVANTI =====
+       Ogni tocco su un pulsante si ricorda: da quale schermata partiva (fruSig) e dove ha portato. Con Indietro
+       la schermata lasciata diventa "avanti"; il tasto Avanti ripreme il pulsante che portava lì.
+       Nella cronologia: la voce {fru: 1} è la schermata attuale, {fru: 2} dopo di lei c'è solo se si può andare avanti. */
+    let fruTrail = [], fruFwd = [], fruReplaying = false;
+    const fruSig = () => {
+      const e = typeof ed !== "undefined" ? ed : null, s = typeof ses !== "undefined" ? ses : null;
+      return [area || "", step >= 0 ? "g" + mode : "m" + (menuPick?.m ?? ""),
+        area === "write" && e ? [e.view, e.m, e.tab, e.doc?.path].join(",") : "",
+        area === "session" && s ? s.view : "", document.querySelector(".look-dialog") ? "look" : ""].join("|");
+    };
+    // Il tocco precedente: ora si sa dove ha portato. Un tocco "vero" che cambia schermata cancella gli "avanti".
+    function fruTrailClose() {
+      const last = fruTrail.at(-1);
+      if (!last || last.after !== undefined) return;
+      last.after = fruSig();
+      if (last.after !== last.before && !last.replay) fruFwd = [];
+    }
+    document.addEventListener("click", event => {
+      fruTrailClose();
+      const el = event.target.closest?.("button, a[href], [data-ed], .tile, [role=button]");
+      if (!el) return;
+      fruTrail.push({before: fruSig(), replay: fruReplaying, tag: el.tagName, ds: JSON.stringify(el.dataset), text: el.textContent.trim().slice(0, 80)});
+      if (fruTrail.length > 200) fruTrail.splice(0, 50);
+    }, true);
+    function fruReplay(f) {
+      const here = fruSig(), back = [...f.trail].reverse();
+      const t = back.find(x => x.before === here && x.after === f.left) || back.find(x => x.before === here && x.after && x.after !== here);
+      if (!t) return;
+      const el = [...document.querySelectorAll(t.tag)].find(x => x.offsetParent !== null && JSON.stringify(x.dataset) === t.ds && x.textContent.trim().slice(0, 80) === t.text);
+      if (!el) return;
+      fruReplaying = true;
+      try { el.click(); } finally { fruReplaying = false; }
+    }
+    // Dopo Indietro (replace = false: si è sulla voce di sotto) o dopo Avanti partendo dalla schermata d'inizio
+    // (replace = true): voce attuale (nessuna nella schermata d'inizio) e, se serve, la voce "avanti".
+    function fruHistoryFwd(replace) {
+      if (!fruAtRoot()) history[replace ? "replaceState" : "pushState"](fruSt(1), "");
+      else if (replace) history.replaceState(null, "");
+      if (fruFwd.length) { history.pushState(fruSt(2), ""); fruBackSkip = true; history.back(); }
+    }
+    window.addEventListener("popstate", event => {
       if (fruBackSkip) { fruBackSkip = false; return; }
+      fruTrailClose();
+      // Avanti: si ripreme il pulsante che portava alla schermata lasciata con Indietro.
+      if (fruIs(event.state, 2)) {
+        const wasRoot = fruAtRoot(), f = fruFwd.pop();
+        if (f && !launching) fruReplay(f);
+        // Dalla schermata d'inizio la voce "avanti" diventa quella attuale; altrimenti si torna sulla voce {fru: 1}
+        // (la voce "avanti" resta dopo: se non c'è più niente da rifare, Avanti non fa nulla).
+        setTimeout(() => { if (wasRoot) fruHistoryFwd(true); else { fruBackSkip = true; history.back(); } }, 60);
+        return;
+      }
       if (fruAtRoot()) return;
+      const left = fruSig();
       // Mentre un gioco si apre (animazione) non si cambia schermata: la voce si rimette e basta.
-      if (!launching) fruBack();
-      setTimeout(fruHistorySync, 0);
+      // Il "←" premuto da Indietro non conta come tocco nuovo (non cancella gli "avanti").
+      if (!launching) { fruReplaying = true; try { fruBack(); } finally { fruReplaying = false; } fruFwd.push({left, trail: fruTrail.slice()}); }
+      setTimeout(() => { if (fruSig() === left) { fruFwd.pop(); setTimeout(fruHistorySync, 0); } else fruHistoryFwd(false); }, 60);
     });
     for (const type of ["click", "keyup"]) document.addEventListener(type, () => setTimeout(fruHistorySync, 0));
 
