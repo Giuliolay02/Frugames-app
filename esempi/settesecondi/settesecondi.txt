@@ -1,0 +1,10 @@
+# ESEMPIO per la modalità test
+== ANIMALI
+3 animali della fattoria
+3 animali marini
+3 uccelli
+
+== CIBO
+3 tipi di frutta
+3 verdure
+3 formaggi

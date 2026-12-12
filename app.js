@@ -465,7 +465,19 @@
     if (event.key === "Escape" && !busy && document.querySelector(".app-dialog")) { event.stopImmediatePropagation(); document.querySelector(".app-dialog").remove(); }
   }, true);
 
-  // Primo avvio sul tablet senza quiz: si apre subito la finestra per caricarli.
-  if (TABLET) swReady().then(listAll)
-    .then(list => { if (list && !list.length) openTransfer(true); }).catch(() => {});
+  // Domande di prova: l'app online le ha in "esempi/" (Prepara app online); se il dispositivo non ha test/, le copia lì.
+  async function seedTest(list) {
+    if (list.some(p => p.startsWith("test/"))) return list;
+    const res = await fetch("esempi/elenco.json", {cache: "no-store"}).catch(() => null);
+    if (!res?.ok) return list;
+    for (const rel of await res.json()) {
+      if (!okPath("test/" + rel)) continue;
+      const file = await fetch("esempi/" + urlOf(rel), {cache: "no-store"});
+      if (file.ok) await post("write", "test/" + rel, await file.blob());
+    }
+    return listAll();
+  }
+  // Primo avvio sul tablet senza quiz veri: si apre subito la finestra per caricarli.
+  if (TABLET) swReady().then(listAll).then(seedTest)
+    .then(list => { if (list && !list.some(p => p.startsWith("quiz/"))) openTransfer(true); }).catch(() => {});
 })();

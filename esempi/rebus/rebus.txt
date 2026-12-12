@@ -1,0 +1,3 @@
+# ESEMPIO per la modalità test
+01.png | MAREMOTO
+02.png | SOLE E DADO (esempio)

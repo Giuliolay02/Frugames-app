@@ -1,0 +1,9 @@
+# ESEMPIO per la modalità test
+1) Quanti giorni ci sono in un anno bisestile?
+= 366
+
+2) Quanti metri è alta la Torre Eiffel (antenne comprese)?
+= 330 m
+
+3) In che anno è caduto il muro di Berlino?
+= 1989

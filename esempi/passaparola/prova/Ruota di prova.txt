@@ -1,0 +1,24 @@
+# Ruota di esempio da 21 lettere (senza J, K, W, X, Y).
+TITOLO: Ruota di prova
+
+A | insetto che fa il miele | APE
+B | frutto giallo e curvo | BANANA
+C | animale che abbaia | CANE
+D | si lancia nel gioco dell'oca | DADO
+E | il pachiderma con la proboscide | ELEFANTE
+F | frutto rosso con i semini fuori | FRAGOLA
+G | il contrario di piccolo | GRANDE
+H | saluto breve in inglese | HI
+I | uccello sacro degli antichi egizi | IBIS
+L | agrume giallo e aspro | LIMONE
+M | frutto del melo | MELA
+N | frutto con il guscio duro | NOCE
+O | da questo frutto si fa l'olio | OLIVA
+P | frutto a forma di goccia | PERA
+Q | il numero dopo il tre | QUATTRO
+R | fiore con le spine | ROSA
+S | astro che illumina il giorno | SOLE
+T | animale che fa miao | GATTO
+U | frutto della vite | UVA
+V | si stringe con il cacciavite | VITE
+Z | ortaggio arancione di Halloween | ZUCCA

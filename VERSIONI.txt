@@ -3,6 +3,20 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.7 — 12 dicembre 2026
+- Avanti un altro: non c'è più "Per vincere": si vince sbagliando di fila tutte le domande della
+  categoria. La domanda inizia con le due risposte ("Del Piero o Del Prato. Il capitano della Juve era?").
+- Menù dei giochi: "🎮 Tutti i giochi / 🎉 Sessioni" non tocca più le tessere sotto (schermi bassi).
+- Menù dei giochi: tutte le tessere alte uguali, come quella con la descrizione più lunga; nessuna
+  descrizione tagliata. Su schermi più grandi della TV (2K, 4K) scritte e riquadri crescono con lo schermo.
+- Indietro dalla prima domanda non fa più niente (prima tornava ai giochi): si esce con "← Menù".
+- Uscendo da una partita (o dalla scelta dei giocatori) si torna alla scelta dei gruppi; da lì
+  "← Giochi" in alto riporta al menù dei giochi.
+- Carriere: tolta la scritta "Fatti storici".
+- Cose descritte male: nell'editor le categorie come Dinne 20 (sfuse, bozza, categorie complete, gruppi);
+  in gioco l'indizio attuale non ha più il bagliore tagliato.
+- App online: ci sono anche i quiz di esempio ("Modalità test"), copiati da soli al primo avvio.
+
 1.6 — 12 dicembre 2026
 - Risposte dinamiche: nel modulo di una domanda puoi incollare il link di una ricerca di
   query.wikidata.org e provarlo con "🌐 Controlla": la risposta poi si controlla da sola.

@@ -1,0 +1,24 @@
+# ESEMPIO per la modalità test
+1) GEOGRAFIA
+Quale di queste città NON è una capitale?
+
+Roma | Italia | 1 punto
+Parigi | Francia | 1 punto
+Madrid | Spagna | 2 punti
+Berlino | Germania | 2 punti
+Lisbona | Portogallo | 3 punti
+Vienna | Austria | 3 punti
+Oslo | Norvegia | 5 punti
+Milano | Italia | NO
+
+2) NUMERI
+Quale di questi numeri NON è pari?
+
+2 | | 1 punto
+4 | | 1 punto
+10 | | 2 punti
+12 | | 2 punti
+36 | | 3 punti
+58 | | 3 punti
+100 | | 5 punti
+7 | | NO

@@ -203,20 +203,24 @@ const ED_SPECS = {
     // Nelle sfuse il Bonanza non esiste: la domanda va nella sua categoria.
     toSfuse: d => edIsBonanza(d.cat) ? {...d, cat: edOne(d.src) || "Senza categoria", src: ""} : {...d, src: ""}},
 
-  5: {dir: "descritti", file: "descritti.txt", kind: "single",
+  5: {dir: "descritti", file: "descritti.txt", kind: "single", pool: true, catGame: true,
     fields: [
-      {k: "cat", label: "Categoria (facoltativa)", ph: "Videogiochi"},
+      {k: "cat", label: "Categoria", list: "ed-cats", ph: "Videogiochi"},
       {k: "title", label: "Cosa si deve indovinare", wide: true},
       {k: "clues", label: "Indizi (i punti: si parte dal più alto, il più difficile)", type: "list", min: 1, max: 6, addLabel: "Aggiungi un indizio",
         add: () => ({n: "1", text: ""}),
         fields: [{k: "n", label: "Punti", type: "number"}, {k: "text", label: "Indizio", wide: true}]}],
     blank: () => ({cat: "", title: "", clues: [3, 2, 1].map(n => ({n: String(n), text: ""}))}),
     sum: d => d.title, sub: d => d.cat,
-    read: text => ({items: parseDescritti(text).map(it => ({cat: it.cat, title: it.title, clues: it.clues.map(c => ({n: String(c.n), text: c.text}))}))}),
-    write: (h, items) => {
-      // Raggruppati per categoria; quelli senza categoria in cima (altrimenti erediterebbero quella sopra).
-      const cats = [...new Set(items.map(d => edOne(d.cat)))].sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0));
-      return cats.map(cat => (cat ? `== ${cat}\n\n` : "") + items.filter(d => edOne(d.cat) === cat).map(d =>
+    // Senza "== Categoria" sopra: nell'editor stanno in "Senza categoria" e nel file restano in cima senza intestazione.
+    read: text => {
+      const items = parseDescritti(text).map(it => ({cat: it.cat || "Senza categoria", title: it.title, clues: it.clues.map(c => ({n: String(c.n), text: c.text}))}));
+      return {cats: [...new Set(items.map(d => d.cat))], items};
+    },
+    write: (h, items, cats) => {
+      const none = c => edKey(c) === edKey("Senza categoria");
+      const all = edCatsOf(cats, items).sort((a, b) => none(b) - none(a));
+      return all.filter(c => edInCat(items, c).length).map(cat => (none(cat) ? "" : `== ${cat}\n\n`) + edInCat(items, cat).map(d =>
         [edOne(d.title), ...(d.clues || []).filter(c => edOne(c.text)).map(c => `${Number(c.n) || 1}) ${edOne(c.text)}`)].join("\n")).join("\n\n")).join("\n\n");
     },
     check: text => { parseDescritti(text); }},
@@ -420,7 +424,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.6";
+const FRU_VERSION = "1.7";
 function landingHtml() {
   return `
     <section class="view menu landing">

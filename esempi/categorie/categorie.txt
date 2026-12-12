@@ -1,0 +1,45 @@
+# ESEMPIO per la modalità test
+
+== Tabelline
+Quanto fa 3 per 2? | 6
+Quanto fa 4 per 3? | 12
+Quanto fa 5 per 3? | 15
+Quanto fa 6 per 4? | 24
+Quanto fa 7 per 4? | 28
+Quanto fa 8 per 5? | 40
+Quanto fa 9 per 5? | 45
+Quanto fa 10 per 6? | 60
+Quanto fa 2 per 6? | 12
+Quanto fa 3 per 7? | 21
+Quanto fa 4 per 7? | 28
+Quanto fa 5 per 8? | 40
+Quanto fa 6 per 8? | 48
+Quanto fa 7 per 9? | 63
+Quanto fa 8 per 9? | 72
+Quanto fa 9 per 10? | 90
+Quanto fa 10 per 10? | 100
+Quanto fa 2 per 11? | 22
+Quanto fa 3 per 11? | 33
+Quanto fa 4 per 12? | 48
+
+== Alfabeto
+Che lettera viene dopo la A nell'alfabeto italiano? | B
+Che lettera viene dopo la B nell'alfabeto italiano? | C
+Che lettera viene dopo la C nell'alfabeto italiano? | D
+Che lettera viene dopo la D nell'alfabeto italiano? | E
+Che lettera viene dopo la E nell'alfabeto italiano? | F
+Che lettera viene dopo la F nell'alfabeto italiano? | G
+Che lettera viene dopo la G nell'alfabeto italiano? | H
+Che lettera viene dopo la H nell'alfabeto italiano? | I
+Che lettera viene dopo la I nell'alfabeto italiano? | L
+Che lettera viene dopo la L nell'alfabeto italiano? | M
+Che lettera viene dopo la M nell'alfabeto italiano? | N
+Che lettera viene dopo la N nell'alfabeto italiano? | O
+Che lettera viene dopo la O nell'alfabeto italiano? | P
+Che lettera viene dopo la P nell'alfabeto italiano? | Q
+Che lettera viene dopo la Q nell'alfabeto italiano? | R
+Che lettera viene dopo la R nell'alfabeto italiano? | S
+Che lettera viene dopo la S nell'alfabeto italiano? | T
+Che lettera viene dopo la T nell'alfabeto italiano? | U
+Che lettera viene dopo la U nell'alfabeto italiano? | V
+Che lettera viene dopo la V nell'alfabeto italiano? | Z

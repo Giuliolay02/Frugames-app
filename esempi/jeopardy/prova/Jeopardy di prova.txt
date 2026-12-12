@@ -1,0 +1,36 @@
+TITOLO: Jeopardy di prova
+
+== Colori
+100 | Di che colore è il cielo sereno? | Azzurro
+200 | Rosso + giallo? | Arancione
+300 | Colore del latte? | Bianco
+400 | Blu + giallo? | Verde
+500 | Colore dell'oro? | Giallo
+
+== Animali
+100 | Che verso fa il gatto? | Miao
+200 | Quante zampe ha un ragno? | 8
+300 | Il re della savana? | Il leone
+400 | Il mammifero più grande? | La balenottera azzurra
+500 | Quale uccello non vola ed è in Antartide? | Il pinguino
+
+== Numeri
+100 | 2 + 2? | 4
+200 | 10 x 10? | 100
+300 | Metà di 50? | 25
+400 | Quanti minuti in un'ora? | 60
+500 | Quanti giorni a febbraio negli anni normali? | 28
+
+== Italia
+100 | Capitale d'Italia? | Roma
+200 | Fiume più lungo? | Po
+300 | Città dei canali? | Venezia
+400 | Vulcano vicino a Napoli? | Vesuvio
+500 | Quante regioni? | 20
+
+== Bonanza
+100 |[Colori] Quanti colori ha l'arcobaleno? | 7
+200 |[Numeri] Quanti lati ha un esagono? | 6
+300 |[Numeri] Quanti mesi hanno 31 giorni? | 7
+400 |[Numeri] Quante ore in una settimana? | 168
+500 |[Numeri] Quanti secondi in un'ora? | 3600

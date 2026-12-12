@@ -1,0 +1,4 @@
+# ESEMPIO per la modalità test
+FRODO | T | Frodo Baggins, il portatore dell'Anello.
+PROZAC | A | Nome commerciale della fluoxetina, un antidepressivo SSRI.
+GANDALF | T | Lo stregone grigio (poi bianco) della Compagnia dell'Anello.

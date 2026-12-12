@@ -1,0 +1,20 @@
+# ESEMPIO per la modalità test (le foto non vengono mostrate)
+Leonardo da Vinci
+1) 1452 -> Nasce in un piccolo borgo toscano
+1) 1466 -> Entra a bottega da Andrea del Verrocchio
+2) 1482 -> Si trasferisce a Milano alla corte di Ludovico il Moro
+2) 1495-1498 -> Dipinge un grande affresco in un refettorio milanese
+3) 1503 -> Inizia il ritratto di una donna fiorentina dal sorriso famoso
+3) 1490 -> Disegna l'Uomo vitruviano
+4) 1516 -> Si trasferisce in Francia su invito di Francesco I
+4) 1519 -> Muore ad Amboise
+---
+Marie Curie
+1) 1867 -> Nasce a Varsavia
+1) 1891 -> Si trasferisce a Parigi per studiare alla Sorbona
+2) 1895 -> Sposa un fisico francese
+2) 1898 -> Scopre due nuovi elementi chimici
+3) 1903 -> Primo premio Nobel, per la fisica
+3) 1911 -> Secondo premio Nobel, per la chimica
+4) 1934 -> Muore per gli effetti delle radiazioni
+4) 1995 -> Le sue spoglie vengono traslate al Pantheon di Parigi

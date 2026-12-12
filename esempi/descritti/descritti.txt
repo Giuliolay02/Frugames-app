@@ -1,0 +1,14 @@
+# ESEMPIO per la modalità test
+== Film
+
+Il re leone
+3) Ho passato l'adolescenza a mangiare insetti con due amici
+2) Mio zio non è proprio una brava persona
+1) Mi hanno mostrato a tutta la savana appena nato
+
+== Videogiochi
+
+Tetris
+3) Il mio lavoro è far sparire le righe
+2) Arrivano pezzi sempre più veloci
+1) Sono tutti fatti da quattro quadratini

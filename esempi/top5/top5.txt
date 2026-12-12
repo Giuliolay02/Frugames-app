@@ -1,0 +1,14 @@
+# ESEMPIO per la modalità test
+== I 5 pianeti più grandi del sistema solare
+1 | Giove
+2 | Saturno
+3 | Urano
+4 | Nettuno
+5 | Terra
+
+== I 5 continenti più grandi
+1 | Asia | 44,6 milioni di km²
+2 | Africa | 30,4 milioni di km²
+3 | America del Nord | 24,7 milioni di km²
+4 | America del Sud | 17,8 milioni di km²
+5 | Antartide | 14,2 milioni di km²

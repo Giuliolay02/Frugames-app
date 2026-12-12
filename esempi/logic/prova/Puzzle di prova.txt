@@ -1,0 +1,10 @@
+TITOLO: Puzzle di prova
+VITE: 3
+INIZIO: A1
+
+A1 | Mela | In B1 c'è un frutto giallo. In A2 c'è un frutto arancione.
+B1 | Banana | In B2 c'è un frutto viola che cresce a grappoli.
+C1 | Fragola | La colonna C ha solo frutti rossi.
+A2 | Arancia | In C1 c'è un frutto rosso piccolo con i semi fuori. C2 è una ciliegia.
+B2 | Uva |
+C2 | Ciliegia / Ciliegie |
