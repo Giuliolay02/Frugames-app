@@ -406,7 +406,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.4";
+const FRU_VERSION = "1.5";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -586,12 +586,14 @@ function edInnerHtml() {
   const top = `<div class="game-top">
       <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ed="area" data-a="">← Menù</button>
         ${edReturn ? `<button class="plain-button confirm" type="button" data-ed="backses">← Sessione</button>` : ""}
-        ${ed.view !== "home" ? `<button class="plain-button" type="button" data-ed="${inDoc && !tabDoc ? "backgame" : "home"}">← ${inDoc && !tabDoc ? edEsc(gameTitle(ed.m)) : "Tutti i giochi"}</button>` : ""}</div>
+        ${ed.view !== "home" ? `<button class="plain-button" type="button" data-ed="${inDoc && !tabDoc ? "backgame" : "home"}">← ${inDoc && !tabDoc ? edEsc(gameTitle(ed.m)) : "Tutti i giochi"}</button>` : ""}
+        ${aggBack && ed.view !== "agg" ? `<button class="plain-button confirm" type="button" data-ed="agg-list">← Risposte dinamiche</button>` : ""}</div>
       <div class="progress">✏️ Scrivi i quiz${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
   let body;
   if (!SERVED) body = `<div class="ed-empty">Per scrivere i quiz apri Frugames con <strong>Avvia Frugames.bat</strong>: aperto con doppio clic il browser non può salvare i file.</div>`;
   else if (ed.view === "home") body = edHomeHtml();
+  else if (ed.view === "agg") body = aggHtml();
   else if (!edG || edG.m !== ed.m) body = `<div class="ed-empty">Carico…</div>`;
   else if (ed.view === "game") body = edGameHtml();
   else body = edDocHtml();
@@ -613,7 +615,7 @@ function edRender() {
 function edHomeHtml() {
   const desc = m => m === 14 ? "Domande secche, categorie e quiz" : m === 7 ? "Sfuse, bozze, categorie complete e gruppi"
     : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e gruppi" : "Sfuse, bozze e quiz completi";
-  return `<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
+  return `${aggButtonHtml()}<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
     <div class="tiles ed-tiles">${ED_ORDER.map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
         <span class="tile-icon" aria-hidden="true">${gameIcon(m)}</span><h2>${edEsc(gameTitle(m))}</h2><p>${edEsc(desc(m))}</p><span class="tile-bottom">Apri ↗</span></button>`).join("")}</div>`;
 }
@@ -1147,6 +1149,7 @@ function edFormHtml() {
   return `<div class="ed-overlay"><div class="ed-dialog ed-form" role="dialog" aria-label="Modulo">
       <h3>${edEsc(edForm.idx === null ? edNew(ed.m) : "Modifica " + edUnit(ed.m))}${sfusa ? (edFem(ed.m) ? " (sfusa)" : " (sfuso)") : ""}</h3>
       <div class="ed-form-body">${spec.fields.filter(f => edShown(f, d, ctx)).map(f => f.type === "list" ? edListHtml(f, d[f.k] || [], d, ctx) : edFieldHtml(f, d[f.k], f.k)).join("")}</div>
+      ${SERVED ? aggFlagHtml(ed.m, edForm.aggOld || d, edForm.aggOn) : ""}
       ${lists}
       ${edErr ? `<div class="ed-note is-error" role="alert">${edEsc(edErr)}</div>` : ""}
       <div class="ed-dialog-actions">${edForm.idx !== null && ed.m === 1 ? `<button class="plain-button" type="button" data-ed="prova-form">▶ Prova</button><span class="ed-spacer"></span>` : ""}<button class="plain-button" type="button" data-ed="form-cancel">Annulla</button><button class="plain-button confirm" type="button" data-ed="form-save">Salva</button></div>
@@ -1435,6 +1438,169 @@ async function edSaveDoc() {
   edMsg = "Salvato." + extra;
 }
 
+/* ---------- Risposte dinamiche: risposte che cambiano nel tempo ("⏳") ----------
+   <dati>/_editor/aggiornabili.json = {items: [{id, m, q, a, controllata, wd}]}: le domande segnate nel modulo.
+   q = testo della domanda, a = risposta al momento del controllo, controllata = "AAAA-MM-GG" ("" = mai),
+   wd = ricerca Wikidata (SPARQL che restituisce ?ans) per le domande che si controllano da sole,
+   proposta = risposta nuova trovata da Wikidata, in attesa che tu la confermi.
+   Dopo AGG_MONTHS mesi una domanda torna "da ricontrollare". Le risposte cambiano solo quando confermi. */
+const AGG_PATH = () => dataRoot() + "/_editor/aggiornabili.json";
+// Giochi con una risposta sola: [campo domanda, campo risposta]. Negli altri la risposta si cambia aprendo la domanda.
+const AGG_ANS = {3: ["question", "answer"], 4: ["q", "a"], 7: ["q", "a"], 13: ["def", "ans"], 15: ["q", "a"], 16: ["q", "ok"]};
+const AGG_MONTHS = 6;
+let agg = null;   // {items, wd: {id: {value, same} | {error}}}
+const aggToday = () => new Date().toLocaleDateString("sv");
+const aggQ = (m, d) => edOne(AGG_ANS[m] ? d[AGG_ANS[m][0]] : ED_SPECS[m].sum(d));
+const aggA = (m, d) => AGG_ANS[m] ? edOne(d[AGG_ANS[m][1]]) : "";
+const aggFind = (m, d) => agg?.items.find(x => x.m === m && edKey(x.q) === edKey(aggQ(m, d)));
+// Stessa risposta anche con le parole in un altro ordine o con "del", "di"… in più (Sud Sudan = Sudan del Sud).
+const aggWords = v => edKey(v).split(" ").filter(w => w && !/^(il|lo|la|i|gli|le|l|di|del|della|dei|degli|delle|de|d|e|ed|the|of)$/.test(w)).sort().join(" ");
+const aggSame = (a, b) => aggWords(a) === aggWords(b);
+const aggDue = x => !x.controllata || Date.now() - Date.parse(x.controllata) > AGG_MONTHS * 30.5 * 864e5;
+const aggDueCount = () => (agg?.items || []).filter(aggDue).length;
+async function aggLoad() {
+  const j = await edReadJson(AGG_PATH(), {items: []});
+  agg = {items: (j.items || []).filter(x => ED_SPECS[x.m]).map(x => ({id: edSafeId(x.id), m: x.m, q: edOne(x.q), a: edOne(x.a), controllata: String(x.controllata || ""), wd: String(x.wd || ""), proposta: edOne(x.proposta)})), wd: agg?.wd || {}};
+  return agg;
+}
+const aggSave = () => edWrite(AGG_PATH(), JSON.stringify({items: agg.items}, null, 1));
+
+// Dal modulo: segna / toglie la domanda (old = com'era prima delle modifiche).
+async function aggSet(m, d, on, old) {
+  if (on === undefined) return;
+  if (!agg) await aggLoad();
+  const cur = aggFind(m, old || d) || aggFind(m, d);
+  if (!on) { if (!cur) return; agg.items = agg.items.filter(x => x !== cur); }
+  else if (cur) {
+    if (cur.q === aggQ(m, d) && cur.a === aggA(m, d)) return;
+    cur.q = aggQ(m, d); cur.a = aggA(m, d); cur.controllata = aggToday(); cur.proposta = "";
+  } else agg.items.push({id: edId(), m, q: aggQ(m, d), a: aggA(m, d), controllata: aggToday(), wd: "", proposta: ""});
+  await aggSave();
+}
+
+// Cambia la risposta in tutti i file del gioco (tutte le domande, gruppi, quiz completi) e nelle sfuse.
+async function aggReplace(x, newA) {
+  const m = x.m, spec = ED_SPECS[m], [qk, ak] = AGG_ANS[m], keep = edG;
+  let paths = [];
+  try {
+    await edLoadGame(m);
+    paths = spec.kind === "single" ? [edTotalePath(m), ...edG.files.map(f => f.path)] : edG.completi.map(c => c.path);
+  } finally { edG = keep; }
+  const hit = d => edKey(d[qk]) === edKey(x.q) && edKey(d[ak]) === edKey(x.a);
+  let n = 0;
+  for (const path of paths) {
+    const doc = await edReadDoc(m, path), found = doc.items.filter(it => hit(it.data));
+    if (!found.length) continue;
+    found.forEach(it => { it.data[ak] = newA; });
+    const text = edDocText(spec, doc.comments, doc.header, doc.items.map(it => it.data), doc.cats);
+    edCheck(spec, text, path.split("/").pop());
+    await edWrite(path, text);
+    n++;
+  }
+  const sf = await edReadJson(edSfusePath(m), {items: []});
+  if ((sf.items || []).some(s => s.data && hit(s.data))) {
+    sf.items.forEach(s => { if (s.data && hit(s.data)) s.data[ak] = newA; });
+    await edWrite(edSfusePath(m), JSON.stringify(sf, null, 1));
+  }
+  return n;
+}
+
+// Wikidata: per le domande con una ricerca, la risposta di oggi (serve internet). Se è diversa resta scritta
+// nel riquadro (proposta) finché non confermi o scrivi la tua. Ogni AGG_AUTO_DAYS giorni si controlla da solo.
+const AGG_AUTO_DAYS = 7, AGG_LAST = "frugames-dinamiche-ultimo";
+let aggWdBusy = false;
+const aggLastCheck = () => { try { return localStorage.getItem(AGG_LAST) || ""; } catch { return ""; } };
+const aggAutoDue = () => !aggLastCheck() || Date.now() - Date.parse(aggLastCheck()) > AGG_AUTO_DAYS * 864e5;
+async function aggCheckWd() {
+  if (aggWdBusy || !agg) return;
+  aggWdBusy = true;
+  agg.wd = {};
+  if (ed.view === "agg") edRender();
+  let changed = false, ok = 0;
+  for (const x of agg.items.filter(x => x.wd)) {
+    try {
+      const res = await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(x.wd), {headers: {Accept: "application/sparql-results+json"}});
+      if (!res.ok) throw new Error();
+      const v = edOne((await res.json()).results?.bindings?.[0]?.ans?.value);
+      ok++;
+      if (!v) { agg.wd[x.id] = {error: "Wikidata non ha trovato niente"}; continue; }
+      if (aggSame(v, x.a)) { if (x.controllata !== aggToday() || x.proposta) { x.controllata = aggToday(); x.proposta = ""; changed = true; } }
+      else if (x.proposta !== v) { x.proposta = v; changed = true; }
+    } catch { agg.wd[x.id] = {error: "Wikidata non risponde (manca internet?)"}; }
+  }
+  if (ok) try { localStorage.setItem(AGG_LAST, new Date().toISOString()); } catch {}
+  if (changed) try { await aggSave(); } catch {}
+  aggWdBusy = false;
+  if (ed.view === "agg" || ed.view === "home") edRender();
+}
+// All'avvio (PC, tablet, telefono): se sono passati 7 giorni dall'ultimo controllo, si controlla da solo.
+async function aggAuto() {
+  if (!SERVED || !aggAutoDue()) return;
+  try { if (!agg) await aggLoad(); await aggCheckWd(); } catch {}
+}
+
+function aggHtml() {
+  if (!agg) return `<div class="ed-empty">Carico…</div>`;
+  const date = s => s ? new Date(s).toLocaleDateString("it-IT") : "";
+  const list = agg.items.slice().sort((a, b) => !!b.proposta - !!a.proposta || aggDue(b) - aggDue(a) || a.controllata.localeCompare(b.controllata) || a.m - b.m);
+  const nWd = agg.items.filter(x => x.wd).length, last = aggLastCheck();
+  const card = x => {
+    const err = agg.wd[x.id]?.error, due = aggDue(x), one = !!AGG_ANS[x.m], p = x.proposta;
+    return `<div class="ed-card agg-card ${p ? "is-new" : due ? "is-due" : ""}">
+      <div class="ed-card-text"><small>${gameIcon(x.m)} ${edEsc(gameTitle(x.m))}${x.wd ? " · 🌐 si controlla da sola" : " · ✋ da controllare a mano"}</small>
+        <strong>${edEsc(x.q)}</strong>
+        ${one ? `<span>Risposta: <b>${edEsc(x.a || "(vuota)")}</b></span>` : ""}
+        <small>${due ? `<span class="agg-due">⏳ Da ricontrollare</span> · ` : ""}${x.controllata ? "Controllata il " + date(x.controllata) : "Mai controllata"}</small>
+        ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo su Wikidata…</small>` : ""}
+        ${p ? `<div class="agg-found">🌐 Nuova risposta trovata: <b>${edEsc(p)}</b><br><small>Confermala così o correggila e premi «✔ Conferma il cambio».</small></div>` : ""}
+        ${one ? `<span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-new="${x.id}" value="${edEsc(p || "")}" placeholder="Scrivi la nuova risposta" autocomplete="off"><button class="plain-button ${p ? "confirm" : ""}" type="button" data-ed="agg-set" data-id="${x.id}">${p ? "✔ Conferma il cambio" : "Cambia"}</button></span>` : ""}
+      </div>
+      <div class="ed-card-actions">
+        <button class="plain-button" type="button" data-ed="agg-ok" data-id="${x.id}">${p ? "✕ Tengo la mia" : "✔ Ancora giusta"}</button>
+        <button class="plain-button" type="button" data-ed="agg-open" data-id="${x.id}">Apri</button>
+        <button class="plain-button" type="button" data-ed="agg-del" data-id="${x.id}" title="Toglie la domanda da questo elenco (la domanda resta nel gioco)">✕</button>
+      </div></div>`;
+  };
+  return `<h2 class="ed-title">⏳ Risposte dinamiche</h2>
+    <p class="ed-help">Le domande segnate nel modulo come «⏳ Risposta dinamica». Dopo ${AGG_MONTHS} mesi tornano «da ricontrollare».
+      Quelle con 🌐 (${nWd} su ${agg.items.length}) si controllano da sole su Wikidata ogni ${AGG_AUTO_DAYS} giorni, all'avvio, se c'è internet:
+      se la risposta è cambiata la trovi scritta qui sotto e decidi tu. Le altre (✋) vanno controllate a mano.
+      «Cambia» / «Conferma» scrive la risposta nuova in tutti i file del gioco.</p>
+    <div class="agg-bar"><button class="plain-button confirm" type="button" data-ed="agg-wd" ${aggWdBusy || !nWd ? "disabled" : ""}>🔄 Controlla tutte ora</button>
+      <small>${aggWdBusy ? "Controllo in corso…" : last ? "Ultimo controllo automatico: " + new Date(last).toLocaleString("it-IT", {dateStyle: "short", timeStyle: "short"}) : "Mai controllate"}</small></div>
+    ${list.length ? `<div class="ed-cards">${list.map(card).join("")}</div>` : `<div class="ed-empty">Nessuna domanda segnata. Nel modulo di una domanda spunta «⏳ Risposta dinamica».</div>`}`;
+}
+const aggButtonHtml = () => {
+  if (!SERVED) return "";
+  if (!agg) { aggLoad().then(() => { if (ed.view === "home") edRender(); }).catch(() => {}); return ""; }
+  const n = aggDueCount(), p = agg.items.filter(x => x.proposta).length;
+  return `<div class="agg-home"><button class="plain-button ${n || p ? "confirm" : ""}" type="button" data-ed="agg-list">⏳ Risposte dinamiche${p ? ` · <b>${p}</b> ${p === 1 ? "nuova risposta trovata" : "nuove risposte trovate"}` : ""}${n ? ` · <b>${n}</b> da ricontrollare` : ""}${!n && !p ? ` (${agg.items.length})` : ""}</button></div>`;
+};
+const aggFlagHtml = (m, d, on) => `<label class="ed-check agg-flag"><input type="checkbox" data-agg-flag ${(on ?? !!aggFind(m, d)) ? "checked" : ""}> ⏳ Risposta dinamica (cambia nel tempo): ricordami di ricontrollarla</label>`;
+
+// "Apri" porta alla domanda nel suo gioco: «← Risposte dinamiche» (e il tasto Indietro) riporta all'elenco.
+let aggBack = false;
+async function aggAction(act, ds) {
+  const x = agg?.items.find(i => i.id === ds.id);
+  if (act === "agg-list") { aggBack = false; await edGo({view: "agg"}); return; }
+  if (act === "agg-wd") { await aggCheckWd(); return; }
+  if (!x) return;
+  if (act === "agg-ok") { x.controllata = aggToday(); x.proposta = ""; await aggSave(); edMsg = "Segnata come controllata oggi."; }
+  else if (act === "agg-del") { if (!confirm("Togliere questa domanda dall'elenco? La domanda resta nel gioco.")) return; agg.items = agg.items.filter(i => i !== x); await aggSave(); }
+  else if (act === "agg-open") { aggBack = true; await edGo({view: "game", m: x.m, tab: edTabList(x.m)[0][0], reload: true}); await edRunSearch(x.q); }
+  else if (act === "agg-set") {
+    const newA = edOne(activeView.querySelector(`[data-agg-new="${CSS.escape(x.id)}"]`)?.value);
+    if (!newA) { edErr = "Scrivi la nuova risposta."; edRender(); return; }
+    if (aggSame(newA, x.a)) { x.controllata = aggToday(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata oggi."; }
+    else {
+      const n = await aggReplace(x, newA);
+      if (!n) edWarn = [`Non ho trovato «${x.q}» con la risposta «${x.a}» nei file del gioco: forse è già stata cambiata. Usa «Apri».`];
+      else { edMsg = `Risposta cambiata in «${newA}» (${n === 1 ? "1 file" : n + " file"}).`; x.a = newA; x.controllata = aggToday(); x.proposta = ""; await aggSave(); }
+    }
+  }
+  edRender();
+}
+
 /* ---------- Prova di una bozza (Jeopardy, Logic puzzle) o di un personaggio (Carriere) ---------- */
 function edStartProva(m, text, name) {
   if (m === 4) { jp = parseJeopardy(text, name); jp.file = "__prova__"; try { localStorage.removeItem(JP_SAVE + "__prova__"); } catch {} }
@@ -1462,6 +1628,7 @@ async function edGo(next) {
   edErr = ""; edMsg = ""; edWarn = []; edForm = null; edModal = null;
   ed = next;
   edRender();
+  if (ed.view === "agg" && SERVED) { try { await aggLoad(); } catch (e) { edErr = e?.message || String(e); } edRender(); if (aggAutoDue()) aggCheckWd(); return; }
   if (ed.view === "home" || !SERVED) return;
   try {
     if (!edG || edG.m !== ed.m || ed.reload) await edLoadGame(ed.m);
@@ -1500,7 +1667,8 @@ function edLeaveDoc() {
 }
 
 async function edOpenForm(where, idx, data) {
-  edForm = {where, idx, data: edClone(data)};
+  edForm = {where, idx, data: edClone(data), aggOld: idx === null ? null : edClone(data)};
+  if (!agg && SERVED) try { await aggLoad(); } catch {}
   try { await edLoadImages(edSpec()); } catch {}
   edRender();
   activeView?.querySelector(".ed-form input:not([type=checkbox]), .ed-form textarea")?.focus({preventScroll: true});
@@ -1511,6 +1679,8 @@ const edSfusaIdx = id => edG.sfuse.items.findIndex(s => s.id === id);
 
 async function edFormSave() {
   edCollect();
+  const flag = activeView?.querySelector(".ed-form [data-agg-flag]");
+  if (flag && edForm) edForm.aggOn = flag.checked;
   const f = edForm, spec = edSpec(), m = ed.m;
   const fail = msg => { edErr = msg; edRender(); };
   if (!edOne(spec.sum(f.data)) || (m === 12 && !edOne(f.data.answers))) return fail("Scrivi almeno il testo principale prima di salvare.");
@@ -1573,6 +1743,7 @@ async function edFormSave() {
     if (spec.pool && edOne(f.data.cat)) edView.open.add("d:" + edKey(f.data.cat));
     if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc);
   }
+  try { await aggSet(m, f.data, f.aggOn, f.aggOld); } catch (e) { edWarn = ["⏳ Non sono riuscito a salvare il segno «risposta dinamica»: " + (e?.message || e)]; }
   edForm = null;
   edErr = "";
 }
@@ -1583,18 +1754,19 @@ async function edAction(act, ds, el) {
   edBusy = true;
   try {
     switch (act) {
+      case "agg-list": case "agg-wd": case "agg-ok": case "agg-del": case "agg-open": case "agg-set": edErr = ""; edMsg = ""; edWarn = []; await aggAction(act, ds); break;
       case "tpl-down": edErr = ""; await edDownloadTemplate(ed.m); edRender(); break;
       case "backses": { if (!edLeaveDoc() || !edReturn) break; const back = edReturn; edReturn = null; edForm = null; edModal = null; await back(); break; }
       case "area":
         if (!edLeaveDoc()) break;
-        edReturn = null;
+        edReturn = null; aggBack = false;
         area = ds.a || null; menuPick = null; step = -1; errorMessage = "";
         if (area === "write") { ed = {view: "home"}; edForm = null; edModal = null; edErr = ""; edMsg = ""; edWarn = []; }
         renderFull(area ? 1 : -1, true);
         if (area === "play") loadGames();
         break;
       case "noteclose": edErr = ""; edMsg = ""; edWarn = []; edRender(); break;
-      case "home": if (edLeaveDoc()) await edGo({view: "home"}); break;
+      case "home": if (edLeaveDoc()) { aggBack = false; await edGo({view: "home"}); } break;
       case "game": edSel.clear(); await edGo({view: "game", m: Number(ds.m), tab: edTabList(Number(ds.m))[0][0], reload: true}); break;
       case "backgame": if (edLeaveDoc()) await edGo({view: "game", m: ed.m, tab: ed.tab || "bozze", reload: true}); break;
       case "tab":
@@ -2151,10 +2323,11 @@ function lookRecolor(c) {
   if (!t && !lookTint) return;
   lookTint = t;
   for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch { continue; } lookRecolorRules(rules, t); }
-  document.querySelectorAll("[style]").forEach(el => lookRecolorDecl(el.style, t));
+  document.querySelectorAll("[style]:not(.look-sw)").forEach(el => lookRecolorDecl(el.style, t));
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t ? lookRecolorText("#160e20", t) : "#160e20");
 }
 function lookApply(l = fruLook) {
+  document.documentElement.dataset.stile = l?.stile === "material" ? "material" : "classico";
   lookRecolor(lookColor(l));
   const logo = lookLogo(l), root = document.documentElement.style;
   root.setProperty("--logo-mask", `url("${logo}")`);
@@ -2167,7 +2340,7 @@ new MutationObserver(list => {
   if (!logo && !lookTint) return;
   for (const r of list) for (const n of r.addedNodes) {
     if (n.nodeType !== 1) continue;
-    if (lookTint) { if (n.hasAttribute("style")) lookRecolorDecl(n.style, lookTint); n.querySelectorAll("[style]").forEach(el => lookRecolorDecl(el.style, lookTint)); }
+    if (lookTint) { if (n.hasAttribute("style") && !n.classList.contains("look-sw")) lookRecolorDecl(n.style, lookTint); n.querySelectorAll("[style]:not(.look-sw)").forEach(el => lookRecolorDecl(el.style, lookTint)); }
     if (logo) n.querySelectorAll?.("img[src='frugamesLogo.png']").forEach(img => { img.dataset.fruLogo = "1"; img.src = lookLogo(fruLook); });
   }
 }).observe(document.documentElement, {childList: true, subtree: true});
@@ -2179,17 +2352,23 @@ async function lookLoad() {
   } catch { fruLook = {}; }
   lookApply();
 }
-addEventListener("DOMContentLoaded", () => { if (typeof SERVED !== "undefined" && SERVED) lookLoad(); });
+addEventListener("DOMContentLoaded", () => { if (typeof SERVED !== "undefined" && SERVED) { lookLoad(); setTimeout(aggAuto, 4000); } });
 
 function lookOpen() {
   document.querySelector(".look-dialog")?.remove();
-  lookDraft = {colore: lookColor(fruLook), logo: fruLook.logo || "", v: fruLook.v || 0, file: null};
+  lookDraft = {colore: lookColor(fruLook), stile: fruLook.stile === "material" ? "material" : "classico", logo: fruLook.logo || "", v: fruLook.v || 0, file: null};
   const o = document.createElement("div");
   o.className = "ed-overlay look-dialog";
   o.innerHTML = `<div class="ed-dialog" role="dialog" aria-modal="true" aria-labelledby="look-title">
       <h3 id="look-title">🎨 Aspetto</h3>
       <p class="ed-help">Il colore (sfondo, tessere, blocchi, finestre: tutto ciò che ora è viola) e il logo valgono su tutti i dispositivi: arrivano su tablet e telefono con «☁️ Sincronizza con GitHub».</p>
-      <label class="ed-field look-color"><span class="ed-lab">Colore dell'app</span><input type="color" data-look-color value="${lookDraft.colore}"></label>
+      <div class="ed-field"><span class="ed-lab">Stile</span>
+        <span class="ed-seg look-stile" role="group" aria-label="Stile">${[["classico", "✨ Classico"], ["material", "▢ Material"]].map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
+        <p class="ed-help">Classico: sfumature e bagliori. Material: riquadri piatti, angoli tondi e pulsanti a pillola, come nelle app Android.</p></div>
+      <div class="ed-field look-color"><span class="ed-lab">Colore dell'app</span>
+        <div class="look-swatches">${LOOK_SWATCHES.map(([c, n]) => `<button type="button" class="look-sw" data-look="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
+          <label class="look-custom" title="Un altro colore">Altro… <input type="color" data-look-color value="${lookDraft.colore}"></label></div>
+        <p class="ed-help">Conta la tinta del colore: chiaro o scuro, l'app resta scura con le scritte bianche.</p><p class="look-same ed-help"></p></div>
       <div class="look-logo"><img data-look-preview src="${edEsc(lookLogo(fruLook))}" alt="Logo">
         <label class="plain-button ed-upload">🖼️ Cambia logo…<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-look-file hidden></label></div>
       <p class="ed-help">Meglio un'immagine PNG con lo sfondo trasparente, più o meno quadrata.</p>
@@ -2202,6 +2381,16 @@ function lookOpen() {
       </div>
     </div>`;
   document.body.append(o);
+  lookSameNote(lookDraft.colore);
+}
+// Colori pronti (la tinta è quella che conta).
+const LOOK_SWATCHES = [["#61358b", "Viola (originale)"], ["#2a5fb0", "Blu"], ["#1f8fa8", "Azzurro"], ["#1f8a55", "Verde"], ["#a8323a", "Rosso"], ["#b8611f", "Arancione"], ["#a8327a", "Rosa"], ["#5a5f6b", "Grigio"]];
+// Avvisa se il colore scelto dà comunque il viola di sempre (stessa tinta, es. un lilla chiaro).
+function lookSameNote(c) {
+  const p = document.querySelector(".look-same"); if (!p) return;
+  const [h, s] = lookHs(c), d = Math.abs(((h - LOOK_BASE[0]) + 540) % 360 - 180);
+  p.textContent = c !== LOOK_COLOR && s >= .08 && d < 12 ? "⚠ Questo colore ha la stessa tinta del viola di Frugames: l'app resterà viola." : "";
+  document.querySelectorAll(".look-sw").forEach(b => b.classList.toggle("is-on", b.dataset.c === c));
 }
 function lookClose() { document.querySelector(".look-dialog")?.remove(); lookDraft = null; lookApply(); }
 
@@ -2216,15 +2405,27 @@ document.addEventListener("click", async event => {
   }
   if (!lookDraft) return;
   if (b.dataset.look === "close") lookClose();
+  else if (b.dataset.look === "stile") {
+    lookDraft.stile = b.dataset.s;
+    dlg.querySelectorAll("[data-look=stile]").forEach(x => x.classList.toggle("is-on", x === b));
+    document.documentElement.dataset.stile = lookDraft.stile;
+  }
+  else if (b.dataset.look === "sw") {
+    lookDraft.colore = b.dataset.c;
+    dlg.querySelector("[data-look-color]").value = b.dataset.c;
+    lookRecolor(b.dataset.c); lookSameNote(b.dataset.c);
+  }
   else if (b.dataset.look === "reset") {
-    lookDraft = {colore: LOOK_COLOR, logo: "", v: 0, file: null};
+    lookDraft = {colore: LOOK_COLOR, stile: "classico", logo: "", v: 0, file: null};
+    dlg.querySelectorAll("[data-look=stile]").forEach(x => x.classList.toggle("is-on", x.dataset.s === "classico"));
     dlg.querySelector("[data-look-color]").value = LOOK_COLOR;
+    lookSameNote(LOOK_COLOR);
     dlg.querySelector("[data-look-preview]").src = "frugamesLogo.png";
     lookApply(lookDraft);
   } else if (b.dataset.look === "save") {
     b.disabled = true;
     try {
-      const next = {colore: lookDraft.colore, logo: lookDraft.logo, v: lookDraft.v};
+      const next = {colore: lookDraft.colore, stile: lookDraft.stile, logo: lookDraft.logo, v: lookDraft.v};
       if (lookDraft.file) {
         const ext = lookDraft.file.name.split(".").pop().toLowerCase().replace("jpeg", "jpg");
         next.logo = "logo." + ext; next.v = Date.now();
@@ -2242,7 +2443,7 @@ document.addEventListener("input", event => {
   lookDraft.colore = event.target.value.toLowerCase();
   // Ricolorare tutto costa: al massimo una volta per fotogramma mentre si trascina.
   if (lookFrame) return;
-  lookFrame = requestAnimationFrame(() => { lookFrame = 0; if (lookDraft) lookRecolor(lookColor(lookDraft)); });
+  lookFrame = requestAnimationFrame(() => { lookFrame = 0; if (lookDraft) { lookRecolor(lookColor(lookDraft)); lookSameNote(lookColor(lookDraft)); } });
 });
 document.addEventListener("change", event => {
   const t = event.target;
@@ -2335,6 +2536,23 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-check input:not(.g3-input) { width: 20px; height: 20px; flex: none; }
   .ed-check .ed-inline { flex: 1; min-width: 160px; }
   .ed-check small { color: var(--muted); }
+  /* Risposte dinamiche (⏳) */
+  .agg-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .agg-bar small { color: var(--muted); }
+  .agg-card.is-new { border-color: #8ff0b7; }
+  .agg-found { margin-top: 4px; padding: 8px 12px; border-radius: 10px; background: #1f9d5526; border: 1px solid #8ff0b7; }
+  .agg-found small { color: var(--muted); }
+  .agg-home { display: flex; justify-content: center; margin-bottom: 4px; }
+  .agg-card { align-items: flex-start; }
+  .agg-card.is-due { border-color: #f6c61b; }
+  .agg-card .ed-card-text { gap: 4px; }
+  .agg-due { color: #f6c61b; font-weight: 800; }
+  .agg-wd { color: var(--muted); }
+  .agg-wd.is-same { color: #8ff0b7; }
+  .agg-wd.is-diff { color: #ffd166; }
+  .agg-new { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .agg-new .ed-inline { flex: 1; min-width: 160px; max-width: 360px; }
+  .agg-flag { margin-top: 4px; }
   .ed-list { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; min-width: 0; }
   .ed-row .ed-field.ed-wide { flex: 3 1 160px; }
   .ed-row .ed-field:has(textarea) { flex: 6 1 280px; }
@@ -2371,7 +2589,12 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-lghead .g3-input { font-size: .8rem; padding: 4px 6px; text-align: center; }
   .look-logo { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
   .look-logo img { width: 96px; height: 96px; object-fit: contain; border-radius: 12px; background: #0003; }
-  .look-color input { width: 96px; height: 48px; padding: 2px; border: 0; background: none; cursor: pointer; }
+  .look-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .look-sw { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #ffffff33; cursor: pointer; }
+  .look-sw.is-on { border-color: #fff; box-shadow: 0 0 0 3px #ffffff55; }
+  .look-custom { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+  .look-color input { width: 56px; height: 44px; padding: 2px; border: 0; background: none; cursor: pointer; }
+  .look-same { color: #ffd166; min-height: 0; }
   .look-err { color: #ffb4ab; margin: 0; min-height: 1em; }
   .ed-overlay { position: fixed; inset: 0; z-index: 50; background: #0a0612cc; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .ed-dialog { width: min(100%, 560px); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #2a1a3a; border: 2px solid #a680c4; box-shadow: 0 20px 60px #0008; }
@@ -2391,3 +2614,106 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-pickrow span { display: flex; flex-direction: column; gap: 2px; }
   .ed-pickrow small { color: var(--muted); }
 </style>`);
+
+/* ---------- Stile "Material" (scelto in 🎨 Aspetto) ----------
+   Superfici piatte e tinte, angoli molto arrotondati, pulsanti a pillola, niente bagliori né sfumature.
+   Tutte le regole stanno sotto html[data-stile="material"]: senza, resta lo stile classico.
+   I colori sono toni di viola: il colore scelto in Aspetto li ricolora come il resto. */
+document.head.insertAdjacentHTML("beforeend", `<style id="fru-material">
+  html[data-stile="material"] {
+    --bg: #141218; --text: #e6e0e9; --muted: #cac4d0; --line: #49454f; --accent: #d0bcff; --shadow: none;
+    --m1: #1d1b20; --m2: #211f26; --m3: #2b2930; --m4: #36343b;
+    --mp: #d0bcff; --mon: #381e72; --msec: #4a4458; --monsec: #e8def8; --mout: #938f99; --moutv: #49454f;
+    font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+  }
+  html[data-stile="material"] body { background: var(--bg); }
+  html[data-stile="material"] .eyebrow { color: var(--mp); letter-spacing: .1em; }
+  html[data-stile="material"] .game-logo, html[data-stile="material"] .launch-logo { filter: none; }
+
+  /* Superfici */
+  html[data-stile="material"] .tile { background: var(--m2); border: 0; border-radius: 24px; box-shadow: none; }
+  html[data-stile="material"] .tile--active:hover { transform: none; background: var(--m4); border: 0; }
+  html[data-stile="material"] .tile--active .tile-bottom { color: var(--mp); }
+  html[data-stile="material"] .tile--active .tile-bottom::after { background: var(--mp); border-radius: 999px; }
+  html[data-stile="material"] :is(.game-panel, .finish) { background: var(--m1); border: 0; border-radius: 28px; box-shadow: none; }
+  html[data-stile="material"] .ed-dialog { background: var(--m3); border: 0; border-radius: 28px; box-shadow: 0 8px 30px #0008; }
+  html[data-stile="material"] .ed-overlay { background: #000000a0; }
+  html[data-stile="material"] .ed-pickrow { background: var(--m2); border-radius: 16px; }
+
+  /* Pulsanti: pieno (azione principale), tinto (le altre), a contorno (in alto) */
+  html[data-stile="material"] :is(.nav-button, .plain-button, .ed-tab, .g3-round) { border: 0; border-radius: 999px; box-shadow: none; font-weight: 600; }
+  html[data-stile="material"] .nav-button { background: var(--msec); color: var(--monsec); }
+  html[data-stile="material"] .nav-button:hover { background: #5b5469; }
+  html[data-stile="material"] .nav-button--next, html[data-stile="material"] .plain-button.confirm { background: var(--mp); color: var(--mon); }
+  html[data-stile="material"] .nav-button--next:hover, html[data-stile="material"] .plain-button.confirm:hover { background: #e0d0ff; color: var(--mon); }
+  html[data-stile="material"] .plain-button { background: var(--msec); color: var(--monsec); }
+  html[data-stile="material"] .plain-button:hover { background: #5b5469; color: #fff; }
+  html[data-stile="material"] .g3-round { background: var(--msec); color: var(--monsec); }
+  html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn) { background: transparent; border: 1px solid var(--mout); color: var(--mp); font-weight: 600; }
+  html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn):hover { background: #d0bcff1f; }
+  html[data-stile="material"] .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
+
+  /* Schede e scelte a segmenti */
+  html[data-stile="material"] .ed-tab { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--mout); }
+  html[data-stile="material"] .ed-tab.is-on { background: var(--msec); color: var(--monsec); box-shadow: none; }
+  html[data-stile="material"] .ed-seg { border: 1px solid var(--mout); border-radius: 999px; }
+  html[data-stile="material"] .ed-seg button { background: transparent; color: var(--text); font-weight: 600; }
+  html[data-stile="material"] .ed-seg button + button { border-left: 1px solid var(--mout); }
+  html[data-stile="material"] .ed-seg button.is-on { background: var(--msec); color: var(--monsec); }
+
+  /* Campi: con il contorno, come nelle app Android */
+  html[data-stile="material"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
+    background: transparent; border: 1px solid var(--mout); border-radius: 12px; color: var(--text); }
+  html[data-stile="material"] :is(.g3-input, .ed-input, .ed-field input, .ed-field select, .ed-field textarea, select):focus { outline: 2px solid var(--mp); outline-offset: -1px; border-color: var(--mp); }
+  html[data-stile="material"] select option { background: var(--m3); color: var(--text); }
+  /* Jeopardy: caselle tonde senza cornice */
+  html[data-stile="material"] .jp-cell { border-color: transparent; border-radius: 18px; }
+  html[data-stile="material"] :is(.jp-cat, .jp-team) { border-radius: 18px; }
+</style>`);
+/* Stile Material per tutti i giochi: invece di riscrivere a mano ogni gioco, per ogni regola del CSS
+   classico che usa il viola si crea la sua versione Material (sotto html[data-stile="material"]):
+   sfumature viola → superficie piatta, fondi viola → toni Material, bordi viola → invisibili,
+   bagliori viola → niente. Le regole scritte a mano qui sotto (fru-material) vengono dopo e vincono. */
+function lookPurples(text) {
+  const out = [];
+  text.replace(/#([0-9a-f]{3,8})\b|rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/gi, (m, hex, r, g, b) => {
+    if (hex) {
+      if (![3, 4, 6, 8].includes(hex.length)) return m;
+      const f = hex.length <= 4 ? [...hex].map(c => c + c).join("") : hex;
+      [r, g, b] = [0, 2, 4].map(i => parseInt(f.slice(i, i + 2), 16));
+    }
+    const [h, s, l] = lookHsl(+r, +g, +b);
+    if (s >= .08 && h >= 250 && h <= 305) out.push(l);
+    return m;
+  });
+  return out;
+}
+function lookSplitSel(sel) {
+  const parts = []; let depth = 0, cur = "";
+  for (const c of sel) { if (c === "(") depth++; if (c === ")") depth--; if (c === "," && !depth) { parts.push(cur); cur = ""; } else cur += c; }
+  return [...parts, cur].map(p => p.trim()).filter(Boolean);
+}
+function lookMaterialRule(r) {
+  const st = r.style, decl = [];
+  const bg = ["background", "background-image", "background-color"].map(p => st.getPropertyValue(p)).join(" ");
+  const ls = lookPurples(bg);
+  if (ls.length) {
+    if (/gradient\(/.test(bg)) decl.push("background: var(--m3)");
+    else { const l = ls[0]; decl.push("background: " + (l < .2 ? "var(--m2)" : l < .6 ? "var(--msec)" : "var(--mp)")); }
+  }
+  const border = ["border", "border-color", "border-top", "border-bottom", "border-left", "border-right", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "outline"].map(p => st.getPropertyValue(p)).join(" ");
+  if (lookPurples(border).length) decl.push("border-color: transparent");
+  if (lookPurples(st.getPropertyValue("box-shadow")).length) decl.push("box-shadow: none");
+  if (lookPurples(st.getPropertyValue("text-shadow")).length) decl.push("text-shadow: none");
+  if (lookPurples(st.getPropertyValue("filter")).length) decl.push("filter: none");
+  if (!decl.length) return "";
+  return lookSplitSel(r.selectorText).map(s => `html[data-stile="material"] ${s.replace(/^(html|body)\b/, "")}`).join(", ") + " { " + decl.join("; ") + " }";
+}
+function lookMaterialBuild() {
+  const walk = list => [...list].map(r => r.selectorText ? lookMaterialRule(r) : r.media ? (x => x ? `@media ${r.media.mediaText} { ${x} }` : "")(walk(r.cssRules)) : "").filter(Boolean).join("\n");
+  let css = "";
+  for (const sh of document.styleSheets) { if (sh.ownerNode?.id === "fru-material") continue; let rules; try { rules = sh.cssRules; } catch { continue; } css += walk(rules) + "\n"; }
+  const el = document.createElement("style"); el.id = "fru-material-auto"; el.textContent = css;
+  document.getElementById("fru-material").before(el);
+}
+lookMaterialBuild();

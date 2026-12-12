@@ -50,9 +50,13 @@
   const fsTarget = root;
   const canFs = !!(fsTarget.requestFullscreen || fsTarget.webkitRequestFullscreen);
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  // Aperto dal programma per PC (Frugames.exe apre "/?pc=1"): finestra sua, schermo intero sì, "Installa" no.
+  const PC_APP = new URLSearchParams(location.search).has("pc") || sessionStorage.getItem("frugames-pc") === "1";
+  if (PC_APP) sessionStorage.setItem("frugames-pc", "1");
   const isApp = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone === true;
   function syncClasses() {
-    root.classList.toggle("can-fs", canFs && !isApp());
+    // Il pulsante serve dove l'app non è già a schermo intero da sola (tablet installato sì; PC installato no).
+    root.classList.toggle("can-fs", canFs && (PC_APP || isFs() || !matchMedia("(display-mode: fullscreen)").matches));
     root.classList.toggle("is-fs", isFs());
     root.classList.toggle("is-app", isApp());
     root.classList.toggle("is-tablet-mode", TABLET);
@@ -70,7 +74,7 @@
     } catch {}
   }
   let installEvent = null;
-  addEventListener("beforeinstallprompt", event => { event.preventDefault(); installEvent = event; root.classList.add("can-install"); });
+  addEventListener("beforeinstallprompt", event => { event.preventDefault(); if (PC_APP) return; installEvent = event; root.classList.add("can-install"); });
   addEventListener("appinstalled", () => { installEvent = null; root.classList.remove("can-install"); });
   async function install() {
     if (!installEvent) return;
@@ -337,7 +341,7 @@
           </div>` : ""}
         </div>
         <div class="app-status" aria-live="polite"></div>
-        ${TABLET && !isApp() ? `<p class="app-tip">📲 <b>Per averla come app:</b> su Android menù ⋮ del browser → <i>Installa app</i> (o <i>Aggiungi a schermata Home</i>); su iPad tasto Condividi → <i>Aggiungi alla schermata Home</i>. Così si apre a schermo intero e funziona anche senza internet.</p>` : ""}
+        ${TABLET && !isApp() ? `<p class="app-tip">📲 <b>Per averla come app:</b> su Android menù ⋮ del browser → <i>Installa app</i> (o <i>Aggiungi a schermata Home</i>); su iPad tasto Condividi → <i>Aggiungi alla schermata Home</i>; sul PC (Chrome o Edge) pulsante <i>📲 Installa l'app</i> nella schermata d'inizio o icona ⊕ nella barra dell'indirizzo. Così si apre come un programma e funziona anche senza internet.</p>` : ""}
         <div class="ed-dialog-actions"><button class="plain-button" type="button" data-app="close">Chiudi</button></div>
       </div>`;
     document.body.append(overlay);
