@@ -4,13 +4,13 @@
       tablet (IndexedDB) e qui si risponde alle stesse richieste a cui risponde server.ps1 sul PC
       (/__list, /__dirs, /__write, /__delete, /__all e i file dentro quiz/ e test/).
    Va registrato solo fuori dal PC (vedi app.js). Cambia VERSION quando cambi i file dell'app. */
-const VERSION = "frugames-2026-12-12-2055";
+const VERSION = "frugames-2026-12-13-0234";
 const SHELL = ["./", "index.html", "editor.js", "sessione.js", "app.js", "presentatore.html", "frugamesLogo.png",
   "manifest.webmanifest", "VERSIONI.txt", "icone/icona-180.png", "icone/icona-192.png", "icone/icona-512.png", "icone/icona-maskable-512.png"];
 const BASE = new URL(self.registration.scope).pathname;
 const TYPES = {txt: "text/plain; charset=utf-8", json: "application/json; charset=utf-8", html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8",
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp3: "audio/mpeg", mp4: "video/mp4"};
-const WRITABLE = /\.(txt|json|html?|png|jpe?g|gif|webp)$/i;
+  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", mp4: "video/mp4", webm: "video/webm"};
+const WRITABLE = /\.(txt|json|html?|png|jpe?g|gif|webp|mp3|m4a|wav|ogg|mp4|webm)$/i;
 const typeOf = path => TYPES[(path.split(".").pop() || "").toLowerCase()] || "application/octet-stream";
 const sortIt = list => list.sort((a, b) => a.localeCompare(b, "it", {sensitivity: "base", numeric: false}));
 

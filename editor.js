@@ -120,7 +120,7 @@ const ED_SPECS = {
         fields: [{k: "round", label: "Mandata", type: "select", opts: ["1", "2", "3", "4"]}, {k: "date", label: "Data", ph: "1848 o 14 luglio 1855"}, {k: "text", label: "Fatto", wide: true}]}],
     blank: () => ({name: "", foto: "", facts: [{round: "1", date: "", text: ""}]}),
     sum: d => d.name, sub: d => `${(d.facts || []).length} fatti${d.foto ? " · foto " + d.foto : ""}`,
-    read: text => ({items: parsePeople(text).map(p => ({name: p.name, foto: p.image || p.imageNumber + ".jpg",
+    read: text => ({items: parsePeople(text).map(p => ({name: p.name, foto: p.image || (p.imageNumber ? p.imageNumber + ".jpg" : ""),
       facts: p.rounds.flatMap((r, i) => r.map(f => ({round: String(i + 1), date: f.date, text: f.fact})))}))}),
     write: (h, items) => items.map(d => [edOne(d.name).replace(/:$/, ""), d.foto ? "FOTO: " + edOne(d.foto) : "",
       ...(d.facts || []).filter(f => edOne(f.text)).map(f => `${f.round}) ${edOne(f.date)} -> ${edOne(f.text)}`)].filter(Boolean).join("\n")).join("\n---\n"),
@@ -161,8 +161,10 @@ const ED_SPECS = {
       // Nel Bonanza ogni domanda viene da una delle altre categorie del tabellone.
       {k: "src", label: "Dalla categoria", type: "catpick", when: (d, ctx) => ctx === "doc" && edIsBonanza(d.cat)},
       {k: "q", label: "Domanda", type: "area", wide: true, templates: ED_JP_TEMPLATES},
-      {k: "a", label: "Risposta", wide: true}],
-    blank: () => ({cat: "", points: "", src: "", q: "", a: ""}),
+      {k: "a", label: "Risposta", wide: true},
+      {k: "qm", label: "Foto, audio o video con la domanda (facoltativo)", type: "image", media: true, folder: "jeopardy/_media"},
+      {k: "am", label: "Foto, audio o video con la risposta (facoltativo)", type: "image", media: true, folder: "jeopardy/_media"}],
+    blank: () => ({cat: "", points: "", src: "", q: "", qm: "", a: "", am: ""}),
     sum: d => edOne(d.q),
     sub: d => [d.a ? "= " + edOne(d.a) : "", edIsBonanza(d.cat) && edOne(d.src) ? "dalla categoria " + edOne(d.src) : ""].filter(Boolean).join(" · "),
     // Le opzioni delle domande a scelta multipla: nel file " • " in fila, nell'editor una per riga.
@@ -181,9 +183,10 @@ const ED_SPECS = {
         if ((m = line.match(/^titolo\s*:\s*(.+)$/i))) header.title = m[1].trim();
         else if ((m = line.match(/^==+\s*(.+?)\s*=*$/))) { cur = m[1]; cats.push(cur); }
         else if (cur !== null && line.includes("|")) {
-          const [p, q = "", ...a] = line.split("|").map(s => s.trim());
+          const [p, q0 = "", ...a0] = line.split("|").map(s => s.trim());
+          const [q, qm] = jpTakeMedia(q0), [a, am] = jpTakeMedia(a0.join(" | "));
           const from = q.match(/^\[(.+?)\]\s*(.*)$/);
-          items.push({cat: cur, points: p, src: from ? from[1].trim() : "", q: mc(from ? from[2] : q), a: a.join(" | ")});
+          items.push({cat: cur, points: p, src: from ? from[1].trim() : "", q: mc(from ? from[2] : q), qm, a, am});
         }
       }
       return {header, cats, items};
@@ -192,7 +195,7 @@ const ED_SPECS = {
       // Senza punti: 100 in più della domanda prima.
       let last = 0;
       const list = edSortPts(edInCat(items, c), d => d, false).map(d => { last = edPts(d) ?? last + 100; return {...d, points: last}; });
-      return list.length ? `== ${edOne(c)}\n` + list.map(d => `${d.points} |${edIsBonanza(c) && edOne(d.src) ? "[" + edCell(d.src).replace(/[\[\]]/g, "") + "] " : ""}${edCell(d.q)} | ${edOne(d.a)}`).join("\n") : "";
+      return list.length ? `== ${edOne(c)}\n` + list.map(d => `${d.points} |${edIsBonanza(c) && edOne(d.src) ? "[" + edCell(d.src).replace(/[\[\]]/g, "") + "] " : ""}${edCell(d.q)}${edMediaTok(d.qm)} | ${edOne(d.a)}${edMediaTok(d.am)}`).join("\n") : "";
     }).filter(Boolean).join("\n\n"),
     // Il Bonanza non ha domande sue: ognuna viene da una categoria dell'elenco (solo un avviso se manca).
     check: text => {
@@ -290,11 +293,15 @@ const ED_SPECS = {
     fields: [
       {k: "q", label: "Domanda (la classifica)", wide: true},
       {k: "answers", label: "Le 5 risposte, dalla 1ª alla 5ª", type: "list", fixed: 5, rowLabel: i => (i + 1) + "°",
-        fields: [{k: "name", label: "Risposta", wide: true}, {k: "value", label: "Valore (facoltativo)"}]}],
-    blank: () => ({q: "", answers: Array.from({length: 5}, () => ({name: "", value: ""}))}),
+        fields: [{k: "name", label: "Risposta", wide: true}, {k: "value", label: "Valore (facoltativo)"},
+          {k: "alt", label: "Altre risposte valide", wide: true, ph: "Di Maria / Angel Di Maria"}]},
+      {k: "tie", label: "A pari merito oltre il 5° (facoltativo): uno per riga, «Nome = valore». Valgono anche loro per la posizione con lo stesso valore", type: "area", wide: true}],
+    blank: () => ({q: "", answers: Array.from({length: 5}, () => ({name: "", value: "", alt: ""})), tie: ""}),
     sum: d => d.q, sub: d => (d.answers || []).map(a => a.name).filter(Boolean).join(" · "),
-    read: text => ({items: parseTop5(text).map(q => ({q: q.q, answers: q.items.map(it => ({name: it.name, value: it.value}))}))}),
-    write: (h, items) => items.map(d => `== ${edOne(d.q)}\n` + (d.answers || []).map((a, i) => `${i + 1} | ${edCell(a.name)} | ${edOne(a.value)}`).join("\n")).join("\n\n"),
+    read: text => ({items: parseTop5(text).map(q => ({q: q.q, answers: q.items.map(it => ({name: it.name, value: it.value, alt: (it.alts || []).join(" / ")})),
+      tie: aggTieStr((q.tie || []).map(it => ({name: [it.name, ...(it.alts || [])].join(" / "), value: it.value})))}))}),
+    write: (h, items) => items.map(d => `== ${edOne(d.q)}\n` + (d.answers || []).map((a, i) => `${i + 1} | ${[a.name, ...String(a.alt || "").split("/")].map(edCell).filter(Boolean).join(" / ")} | ${edOne(a.value)}`).join("\n")
+      + aggTieList(d.tie).map((t, i) => `\n${i + 6} | ${t.name.split(/\s+\/\s+/).map(edCell).filter(Boolean).join(" / ")} | ${edOne(t.value)}`).join("")).join("\n\n"),
     check: text => { parseTop5(text); }},
 
   12: {dir: "logic", kind: "groups", unit: "cella", board: true,
@@ -302,9 +309,10 @@ const ED_SPECS = {
       {k: "rows", label: "Nomi delle righe 1, 2, 3… (separati da |: li vedi solo tu e in modalità test)", wide: true, ph: "Shonen | Seinen | Isekai", list: true},
       {k: "cols", label: "Nomi delle colonne A, B, C… (separati da |)", wide: true, ph: "Protagonista | Cattivo | Spalla", list: true}],
     fields: [{k: "cell", label: "Cella", ph: "A1", when: (d, ctx) => ctx !== "sfuse"},
-      {k: "answers", label: "Risposte accettate, separate da /: la prima è il nome che compare nel gioco", wide: true, ph: "Naruto Uzumaki / Naruto"},
+      {k: "answers", label: "Risposta (il nome che compare nel gioco)", wide: true, ph: "Naruto Uzumaki"},
+      {k: "alt", label: "Altre risposte valide (separate da /)", wide: true, ph: "Naruto / Uzumaki"},
       {k: "clue", label: "Indizio", type: "area", wide: true}],
-    blank: () => ({cell: "", answers: "", clue: ""}),
+    blank: () => ({cell: "", answers: "", alt: "", clue: ""}),
     sum: d => `${d.cell ? edOne(d.cell).toUpperCase() + " · " : ""}${(d.answers || "").split("/")[0].trim()}`, sub: d => d.clue,
     read: (text, name) => {
       const header = {title: fileShow(name.replace(/\.txt$/i, "")), lives: "", start: "", rows: "", cols: ""}, items = [];
@@ -315,13 +323,13 @@ const ED_SPECS = {
         else if ((m = line.match(/^inizio\s*:\s*(\S+)$/i))) header.start = m[1].toUpperCase();
         else if ((m = line.match(/^righe\s*:\s*(.*)$/i))) header.rows = m[1].trim();
         else if ((m = line.match(/^colonne\s*:\s*(.*)$/i))) header.cols = m[1].trim();
-        else { const [cell = "", answers = "", ...clue] = line.split("|").map(s => s.trim()); items.push({cell: cell.toUpperCase(), answers, clue: clue.join(" | ")}); }
+        else { const [cell = "", answers = "", ...clue] = line.split("|").map(s => s.trim()); const [name = "", ...alt] = answers.split(/\s*\/\s*/); items.push({cell: cell.toUpperCase(), answers: name, alt: alt.join(" / "), clue: clue.join(" | ")}); }
       }
       return {header, items};
     },
     write: (h, items) => [`TITOLO: ${edOne(h.title)}`, Number(h.lives) ? `VITE: ${Number(h.lives)}` : "", edOne(h.start) ? `INIZIO: ${edOne(h.start).toUpperCase()}` : "",
       edLgNames(h.rows).some(Boolean) ? `RIGHE: ${edLgNames(h.rows).join(" | ")}` : "", edLgNames(h.cols).some(Boolean) ? `COLONNE: ${edLgNames(h.cols).join(" | ")}` : ""].filter(Boolean).join("\n") + "\n\n" +
-      items.map(d => `${edOne(d.cell).toUpperCase()} | ${edCell(d.answers)} | ${edOne(d.clue)}`).join("\n"),
+      items.map(d => `${edOne(d.cell).toUpperCase()} | ${[d.answers, ...String(d.alt || "").split("/")].map(edCell).filter(Boolean).join(" / ")} | ${edOne(d.clue)}`).join("\n"),
     check: (text, name) => {
       parseLogic(text, name);
       const cells = ED_SPECS[12].read(text, name).items.map(d => d.cell);
@@ -347,20 +355,26 @@ const ED_SPECS = {
     write: (h, items) => `TITOLO: ${edOne(h.title)}\n\n` + [...items].sort((a, b) => edOne(a.L).localeCompare(edOne(b.L))).map(d => `${edOne(d.L).toUpperCase().slice(0, 1)} | ${edCell(d.def)} | ${edOne(d.ans)}`).join("\n"),
     check: (text, name) => { parsePp(text, name); }},
 
-  14: {dir: "squadre", kind: "secche",
-    header: [{k: "title", label: "Titolo del quiz"}],
+  // Domande secche: come Dinne 20, un file solo diviso per "== Categoria" (squadre.txt) + gruppi in selezioni/.
+  14: {dir: "squadre", file: "squadre.txt", kind: "single", pool: true, unit: "domanda", catGame: true,
     fields: [
-      {k: "cat", label: "Categoria (vuota = domanda secca)", list: "ed-cats"},
+      {k: "cat", label: "Categoria", list: "ed-cats", ph: "Geografia"},
       {k: "q", label: "Domanda", type: "area", wide: true},
       {k: "opts", label: "Risposte (spunta quella giusta)", type: "list", min: 2, max: 8, addLabel: "Aggiungi una risposta",
         add: () => ({text: "", ok: false}),
         fields: [{k: "ok", label: "Giusta", type: "check", one: true}, {k: "text", label: "Risposta", wide: true}]}],
     blank: () => ({cat: "", q: "", opts: Array.from({length: 4}, (_, i) => ({text: "", ok: i === 0}))}),
     sum: d => edOne(d.q), sub: d => (d.opts || []).map(o => (o.ok ? "✔ " : "") + o.text).filter(s => s.trim()).join(" · "),
-    read: (text, name) => { const quiz = parseTv(text, name); return {header: {title: quiz.title}, items: quiz.qs.map(q => ({cat: "", q: q.q, opts: q.opts.map(o => ({text: o.text, ok: o.ok}))}))}; },
-    write: (h, items) => `TITOLO: ${edOne(h.title)}\n\n` + items.map((d, i) => `${i + 1}) ${edOne(d.q)}\n` +
-      (d.opts || []).filter(o => edOne(o.text)).map(o => (o.ok ? "* " : "") + edOne(o.text).replace(/^\*+\s*/, "")).join("\n")).join("\n\n"),
-    check: (text, name) => { parseTv(text, name); }},
+    read: (text, name) => {
+      const items = parseTv(text, name || "squadre.txt").qs.map(q => ({cat: q.cat || "Senza categoria", q: q.q, opts: q.opts.map(o => ({text: o.text, ok: o.ok}))}));
+      return {cats: [...new Set(items.map(d => d.cat))], items};
+    },
+    write: (h, items, cats) => edCatsOf(cats, items).map(c => {
+      const list = edInCat(items, c);
+      return list.length ? `== ${edOne(c)}\n\n` + list.map((d, i) => `${i + 1}) ${edOne(d.q)}\n` +
+        (d.opts || []).filter(o => edOne(o.text)).map(o => (o.ok ? "* " : "") + edOne(o.text).replace(/^\*+\s*/, "")).join("\n")).join("\n\n") : "";
+    }).filter(Boolean).join("\n\n"),
+    check: (text, name) => { parseTv(text, name || "squadre.txt"); }},
 
   15: {dir: "atempo", file: "atempo.txt", kind: "single",
     fields: [{k: "q", label: "Domanda", type: "area", wide: true}, {k: "a", label: "Risposta", wide: true}],
@@ -400,7 +414,7 @@ let edForm = null;         // modulo aperto: {where: "sfuse"|"doc", idx (null = 
 let edModal = null;        // finestra: {kind: "tobozza"|"name"|"confirm"|"pick"|"cats", ...}
 let edSel = new Set();     // sfuse selezionate (per copiarle in una bozza o in tutte le domande)
 // Come si vedono gli elenchi: per categoria o in fila, filtro "già usate", domande senza punti in cima, categorie chiuse, tabellone.
-const edView = {flat: false, filter: "all", emptyFirst: false, open: new Set(), board: false};   // categorie aperte (di partenza tutte chiuse)
+const edView = {flat: false, filter: "all", emptyFirst: false, open: new Set(), board: true};   // categorie aperte (di partenza tutte chiuse); bozze di Jeopardy e Logic: tabellone
 let edMsg = "", edErr = "", edWarn = [];
 let edBusy = false;
 let edProvaOn = false;     // partita di prova di una bozza in corso: "← Menù" riporta qui
@@ -424,7 +438,7 @@ const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.7";
+const FRU_VERSION = "1.8";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -600,7 +614,7 @@ async function edUsedSecche() {
   for (const s of edG.sfuse.items) s.used = where.get(edKey(s.data.q)) || [];
 }
 
-const edSaveSfuse = () => edWrite(edSfusePath(edG.m), JSON.stringify({items: edG.sfuse.items.map(s => edG.m === 14 ? {id: s.id, data: s.data} : s)}, null, 1));
+const edSaveSfuse = () => edWrite(edSfusePath(edG.m), JSON.stringify({items: edG.sfuse.items.map(s => false ? {id: s.id, data: s.data} : s)}, null, 1));
 
 async function edReadDoc(m, path, label) {
   let text = "";
@@ -629,10 +643,10 @@ function edHtml() {
 function edInnerHtml() {
   const inDoc = ed.view === "doc", tabDoc = inDoc && (ed.tab === "tutte" || (edCatGame(ed.m) && ed.tab === "bozze"));
   const top = `<div class="game-top">
-      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ed="area" data-a="">← Menù</button>
+      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames">${edReturn || ed.view !== "home" ? "" : `<button class="plain-button" type="button" data-ed="area" data-a="">← Menù</button>`}
         ${edReturn ? `<button class="plain-button confirm" type="button" data-ed="backses">← Sessione</button>` : ""}
-        ${ed.view !== "home" ? `<button class="plain-button" type="button" data-ed="${inDoc && !tabDoc ? "backgame" : "home"}">← ${inDoc && !tabDoc ? edEsc(gameTitle(ed.m)) : "Tutti i giochi"}</button>` : ""}
-        ${aggBack && ed.view !== "agg" ? `<button class="plain-button confirm" type="button" data-ed="agg-list">← Risposte dinamiche</button>` : ""}</div>
+        ${ed.view !== "home" && !edReturn && !(aggBack && ed.view !== "agg") ? `<button class="plain-button" type="button" data-ed="${inDoc && !tabDoc ? "backgame" : "home"}">← ${inDoc && !tabDoc ? edEsc(gameTitle(ed.m)) : "Tutti i giochi"}</button>` : ""}
+        ${aggBack && ed.view !== "agg" && !edReturn ? `<button class="plain-button confirm" type="button" data-ed="agg-list">← Risposte dinamiche</button>` : ""}</div>
       <div class="progress">✏️ Scrivi i quiz${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
   let body;
@@ -658,7 +672,7 @@ function edRender() {
 }
 
 function edHomeHtml() {
-  const desc = m => m === 14 ? "Domande secche, categorie e quiz" : edCatGame(m) ? "Sfuse, bozze, categorie complete e gruppi"
+  const desc = m => false ? "Domande secche, categorie e quiz" : edCatGame(m) ? "Sfuse, bozze, quiz completi e gruppi"
     : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e gruppi" : "Sfuse, bozze e quiz completi";
   return `${aggButtonHtml()}<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
     <div class="tiles ed-tiles">${ED_ORDER.map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
@@ -681,7 +695,7 @@ async function edAllItems() {
     try { (await edReadBozza(b.path)).items.forEach(it => out.push(where("Bozza «" + b.name + "»", "open-bozza", {i: String(i)})(it.data))); } catch {}
   }
   if (spec.kind === "single") {
-    try { (await edReadDoc(m, edTotalePath(m))).items.forEach(it => out.push(where(edCatGame(m) ? "Categorie complete" : "Tutte le domande", "tab", {t: "tutte"})(it.data))); } catch {}
+    try { (await edReadDoc(m, edTotalePath(m))).items.forEach(it => out.push(where(edCatGame(m) ? "Quiz completi" : "Tutte le domande", "tab", {t: "tutte"})(it.data))); } catch {}
   }
   const files = spec.kind === "groups" ? edG.completi.map((c, i) => [c, "open-file", i]) : spec.kind === "secche" || spec.kind === "single" ? edG.files.map((c, i) => [c, "open-qfile", i]) : [];
   if (m !== 7 && spec.kind !== "secche") for (const [c, act, i] of files) {
@@ -728,9 +742,8 @@ async function edFindDup(d, skip) {
 function edTabList(m) {
   const k = ED_SPECS[m].kind;
   if (k === "secche") return [["secche", "Domande secche"], ["categorie", "Categorie"], ["quiz", "Quiz"]];
-  if (edCatGame(m)) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Categorie complete"], ["quiz", "Gruppi"]];
+  if (edCatGame(m)) return [["sfuse", "Domande sfuse"], ["bozze", "Bozza"], ["tutte", "Quiz completi"], ["quiz", "Gruppi"]];
   if (k === "single") return [["sfuse", "Domande sfuse"], ["tutte", "Tutte le domande"], ["quiz", "Gruppi"]];
-  if (ED_SPECS[m].catReg) return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"], ["cats", "Categorie"]];
   return [["sfuse", "Domande sfuse"], ["bozze", "Bozze"], ["completi", "Completi"]];
 }
 function edTabCount(t) {
@@ -770,6 +783,10 @@ function edFilterBar(o) {
       ${o.points ? `<button type="button" class="plain-button ed-small" data-ed="emptyfirst">${edView.emptyFirst ? "Senza punti: in cima" : "Senza punti: in fondo"}</button>` : ""}
     </div>`;
 }
+// «Seleziona tutte» / «Deseleziona tutte»: valgono per quelle che si vedono con il filtro scelto.
+const edAllBtns = (o, shown) => o.sel && shown.length ? `<div class="ed-toolbar ed-selall">
+    <button class="plain-button ed-small" type="button" data-ed="${o.selKind}" data-v="1" data-ids="${edEsc(shown.map(x => x.id).join(","))}">☑ Seleziona tutte</button>
+    <button class="plain-button ed-small" type="button" data-ed="${o.selKind}" data-v="0" data-ids="${edEsc(shown.map(x => x.id).join(","))}">☐ Deseleziona tutte</button></div>` : "";
 const edFiltered = list => list.filter(x => edView.filter === "all" || (edView.filter === "used") === !!x.used?.length);
 
 // Raggruppate per categoria (in ordine alfabetico; "senza categoria" in fondo), dentro in ordine di punti.
@@ -788,9 +805,10 @@ function edPoolGroups(list, noCat = "Senza categoria") {
 // Elenco di domande con categoria: per categoria (si possono chiudere e selezionare intere) o tutte in fila.
 function edPoolHtml(list, o) {
   const spec = edSpec(), shown = edFiltered(list);
-  const bar = edFilterBar({groups: true, points: spec.points, freeLabel: o.freeLabel, usedLabel: o.usedLabel});
+  let bar = edFilterBar({groups: true, points: spec.points, freeLabel: o.freeLabel, usedLabel: o.usedLabel});
   if (!shown.length) return bar + `<div class="ed-empty">${edEsc(list.length ? "Nessuna domanda con questo filtro." : o.empty)}</div>`;
   const groups = edPoolGroups(shown, o.noCat);
+  bar += edAllBtns(o, shown);
   if (edView.flat) return bar + `<div class="ed-cards">${groups.flatMap(g => g.items).map(x => edQCard(x, o, true)).join("")}</div>`;
   return bar + groups.map(g => {
     const fk = (o.fold || "") + g.key, closed = !edView.open.has(fk), ids = g.items.map(x => x.id);
@@ -808,7 +826,7 @@ function edPoolHtml(list, o) {
 
 function edFlatHtml(list, o) {
   const shown = o.noFilter ? list : edFiltered(list);
-  return (o.noFilter ? "" : edFilterBar({freeLabel: o.freeLabel, usedLabel: o.usedLabel})) + (shown.length
+  return (o.noFilter ? "" : edFilterBar({freeLabel: o.freeLabel, usedLabel: o.usedLabel})) + edAllBtns(o, shown) + (shown.length
     ? `<div class="ed-cards">${shown.map(x => edQCard(x, o, false)).join("")}</div>`
     : `<div class="ed-empty">${edEsc(list.length ? "Nessuna con questo filtro." : o.empty)}</div>`);
 }
@@ -881,6 +899,7 @@ function edSfuseHtml() {
       ${single ? `<button class="plain-button" type="button" data-ed="totutte" ${edSel.size ? "" : "disabled"}>→ Tutte le domande (${edSel.size})</button>`
         : `<button class="plain-button" type="button" data-ed="tobozza" ${edSel.size ? "" : "disabled"}>Copia le selezionate in una bozza (${edSel.size})</button>`}
       ${edSel.size ? `<button class="plain-button" type="button" data-ed="selnone">Deseleziona</button>` : ""}
+      ${spec.catReg && edReg().length ? `<span class="ed-spacer"></span><button class="plain-button" type="button" data-ed="reg-pick">🏷️ Rinomina una categoria</button>` : ""}
     </div>`;
   const actions = x => `<button class="plain-button" type="button" data-ed="sfusa-edit" data-id="${x.id}">Modifica</button>
       ${m === 1 ? `<button class="plain-button" type="button" data-ed="prova-one" data-id="${x.id}">▶ Prova</button>` : ""}
@@ -952,17 +971,17 @@ function edRegHtml() {
 // Gruppi (giochi con un file solo e Categorie) e quiz (Domande secche).
 function edFilesHtml() {
   const m = ed.m, partite = edCatGame(m);
-  const help = m === 14 ? "I quiz da giocare. In ognuno scegli categorie intere o singole domande. Togliere una domanda da un quiz non la toglie dalle altre schede; una domanda nuova scritta in un quiz finisce anche lì."
-    : partite ? "I gruppi: per ognuno scegli quali categorie complete giocare. Quando avvii Categorie scegli se giocarle tutte o un gruppo."
+  const help = false ? "I quiz da giocare. In ognuno scegli categorie intere o singole domande. Togliere una domanda da un quiz non la toglie dalle altre schede; una domanda nuova scritta in un quiz finisce anche lì."
+    : partite ? "I gruppi: per ognuno scegli quali quiz completi giocare. Quando avvii il gioco scegli se giocarli tutti o un gruppo."
     : "I gruppi: scelte di domande da giocare da sole. Quando avvii il gioco scegli se giocare tutte le domande o un gruppo.";
   return `<p class="ed-help">${help}</p>
-    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="sel-new">+ ${m === 14 ? "Nuovo quiz" : "Nuovo gruppo"}</button><span class="ed-spacer"></span>${edG.files.length > 1 ? fruOrderHtml() : ""}</div>
+    <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ed="sel-new">+ ${false ? "Nuovo quiz" : "Nuovo gruppo"}</button><span class="ed-spacer"></span>${edG.files.length > 1 ? fruOrderHtml() : ""}</div>
     <div class="ed-cards">${edG.files.length ? fruSort(edG.files.map((c, i) => [c, i]), ([c]) => c.label).map(([c, i]) => `<div class="ed-card">
-        <span class="ed-num">${m === 14 ? "✅" : "🎯"}</span>
+        <span class="ed-num">${false ? "✅" : "🎯"}</span>
         <div class="ed-card-text"><strong>${edEsc(c.label)}</strong><small>${edEsc(c.path.replace(dataRoot() + "/", ""))}</small></div>
         <div class="ed-card-actions"><button class="plain-button confirm" type="button" data-ed="open-qfile" data-i="${i}">Apri</button>
           <button class="plain-button ed-del" type="button" data-ed="qfile-del" data-i="${i}" aria-label="Elimina">🗑</button></div>
-      </div>`).join("") : `<div class="ed-empty">${m === 14 ? "Nessun quiz ancora." : "Nessun gruppo ancora."}</div>`}</div>`;
+      </div>`).join("") : `<div class="ed-empty">${false ? "Nessun quiz ancora." : "Nessun gruppo ancora."}</div>`}</div>`;
 }
 
 function edItemCard(spec, d, i, actions, extra = "", after = "") {
@@ -991,7 +1010,7 @@ function edDocHtml() {
   const title = doc.totale ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
   const help = isBozza ? "La bozza si salva da sola. Le domande nuove scritte qui vanno anche nelle sfuse."
     : doc.totale ? `Tutte le domande del gioco. Ogni modifica si salva da sola.${doc.dirty ? " <b>Non salvata: premi «Salva».</b>" : ""}`
-    : m === 14 ? "«Togli» toglie la domanda solo da questo quiz. Le domande nuove scritte qui finiscono anche in «Domande secche» o «Categorie». Ricordati di salvare."
+    : false ? "«Togli» toglie la domanda solo da questo quiz. Le domande nuove scritte qui finiscono anche in «Domande secche» o «Categorie». Ricordati di salvare."
     : spec.kind === "single" ? "Gruppo: le domande nuove scritte qui finiscono anche in «Tutte le domande» quando salvi. Ricordati di salvare."
     : "Quiz completo. Ricordati di salvare.";
   const actions = (it, i) => `<button class="plain-button" type="button" data-ed="item-edit" data-i="${i}">Modifica</button>
@@ -1003,8 +1022,8 @@ function edDocHtml() {
     <p class="ed-help">${help}${doc.converted ? " Questo file viene da JeopardyLabs: salvandolo diventa un .txt e si perdono immagini e formattazione." : ""}</p>
     ${headerFields ? `<div class="ed-header">${headerFields}</div>` : ""}
     <div class="ed-toolbar">
-      <button class="plain-button" type="button" data-ed="item-new">+ ${edEsc(m === 14 ? "Nuova domanda" : edNew(m))}</button>
-      ${m === 14 ? `<button class="plain-button" type="button" data-ed="cats-pick">+ Categorie intere</button>
+      <button class="plain-button" type="button" data-ed="item-new">+ ${edEsc(false ? "Nuova domanda" : edNew(m))}</button>
+      ${false ? `<button class="plain-button" type="button" data-ed="cats-pick">+ Categorie intere</button>
           <button class="plain-button" type="button" data-ed="pick" data-src="sfuse">+ Scegli le domande</button>`
         : `<button class="plain-button" type="button" data-ed="pick" data-src="sfuse">Aggiungi dalle sfuse</button>`}
       ${spec.kind === "single" && !doc.totale ? `<button class="plain-button" type="button" data-ed="pick" data-src="totale">Aggiungi da tutte le domande</button>` : ""}
@@ -1026,7 +1045,7 @@ function edPoolDocHtml() {
   const title = doc.totale || (isBozza && edCatGame(ed.m)) ? edTabsHtml() : `<h2 class="ed-title">${isBozza ? "📝 Bozza" : "✅"} ${edEsc(doc.name)}${edDirtyHtml(doc)}${edRenameBtn(doc)}</h2>`;
   const help = isBozza && edCatGame(ed.m) ? `Tutte le categorie da finire, in una bozza sola che si salva da sola. Una categoria può avere quante domande vuoi: quando una ha ${edNeedTxt(spec)} la porti in «Categorie complete» con il suo «✔ Conferma». Le domande nuove scritte qui vanno anche nelle sfuse.`
     : isBozza ? `La bozza si salva da sola. Ogni categoria può avere quante domande vuoi, ma per confermare la bozza ne servono esattamente ${spec.need} per categoria. Le domande nuove scritte qui vanno anche nelle sfuse.`
-    : doc.totale ? `Le categorie complete${spec.need ? ` (${spec.need} domande)` : ""} che si giocano.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}` : "Ricordati di salvare.";
+    : doc.totale ? `I quiz completi${spec.need ? ` (${spec.need} domande)` : ""} che si giocano.${doc.dirty ? " <b>Ricordati di salvare.</b>" : ""}` : "Ricordati di salvare.";
   return `${title}
     <p class="ed-help">${help}${doc.converted ? " Questo file viene da JeopardyLabs: salvandolo diventa un .txt e si perdono immagini e formattazione." : ""}</p>
     ${headerFields ? `<div class="ed-header">${headerFields}</div>` : ""}
@@ -1155,9 +1174,9 @@ function edFieldHtml(f, val, path, attr) {
       return `<div class="ed-field ed-wide ed-image">${lab}
           <div class="ed-image-row">
             <select class="g3-input" ${a}><option value="">(nessuna)</option>${opts.map(o => `<option value="${edEsc(o)}" ${o === v ? "selected" : ""}>${edEsc(o)}</option>`).join("")}</select>
-            <label class="plain-button ed-upload">Carica immagine…<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-edupload="${edEsc(path)}" data-folder="${edEsc(f.folder)}" hidden></label>
+            <label class="plain-button ed-upload">${f.media ? "Carica file…" : "Carica immagine…"}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp${f.media ? ",audio/mpeg,audio/mp4,audio/wav,audio/ogg,video/mp4,video/webm,.m4a" : ""}" data-edupload="${edEsc(path)}" data-folder="${edEsc(f.folder)}" hidden></label>
           </div>
-          ${v ? `<img class="ed-preview" src="${edEsc(dataRoot() + "/" + f.folder + "/" + v)}" alt="">` : ""}
+          ${v ? edPreview(dataRoot() + "/" + f.folder + "/" + v) : ""}
         </div>`;
     }
     default: return `<label class="ed-field ${f.wide ? "ed-wide" : f.narrow ? "ed-narrow" : ""}">${lab}<input class="g3-input" type="text" ${a} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${typeof f.list === "string" ? `list="${edEsc(f.list)}"` : ""}></label>`;
@@ -1220,8 +1239,13 @@ function edCollect() {
   }
 }
 
+// Jeopardy: nel file il file scelto diventa " {media: nome}" in fondo alla domanda o alla risposta.
+const edMediaTok = n => edOne(n) ? ` {media: ${edOne(n).replace(/[{}|]/g, "")}}` : "";
+const ED_MEDIA_RE = /\.(png|jpe?g|gif|webp|mp3|m4a|wav|ogg|mp4|webm)$/i;
+const edPreview = src => /\.(mp3|m4a|wav|ogg)$/i.test(src) ? `<audio class="ed-preview" src="${edEsc(src)}" controls></audio>`
+  : /\.(mp4|webm)$/i.test(src) ? `<video class="ed-preview" src="${edEsc(src)}" controls></video>` : `<img class="ed-preview" src="${edEsc(src)}" alt="">`;
 async function edLoadImages(spec) {
-  for (const f of spec.fields) if (f.type === "image") edImgs[f.folder] = await edList(dataRoot() + "/" + f.folder, /\.(png|jpe?g|gif|webp)$/i);
+  for (const f of spec.fields) if (f.type === "image") edImgs[f.folder] = await edList(dataRoot() + "/" + f.folder, f.media ? ED_MEDIA_RE : /\.(png|jpe?g|gif|webp)$/i);
 }
 
 /* ---------- Finestre ---------- */
@@ -1232,6 +1256,10 @@ function edModalHtml() {
     body = `<div class="ed-field ed-wide"><span class="ed-lab">${md.purpose === "cat-new" ? "Scegli una categoria dell'elenco o creane una nuova (entra anche nell'elenco)" : "Al posto di «" + edEsc(md.value) + "»"}</span>
       ${edCatPickHtml('id="ed-cat"', md.purpose === "cat-rename" ? md.value : md.cat || "", {bonanza: true})}</div>`;
     ok = md.ok || "OK";
+  } else if (md.kind === "name" && md.pick) {
+    body = `<label class="ed-field ed-wide"><span class="ed-lab">Quale categoria</span><select class="g3-input" id="ed-regpick">${edReg().map((c, i) => `<option value="${i}">${edEsc(c)}</option>`).join("")}</select></label>
+      <label class="ed-field ed-wide"><span class="ed-lab">${edEsc(md.label)}</span><input class="g3-input" type="text" id="ed-name" value="" autocomplete="off" data-focus></label>`;
+    ok = md.ok;
   } else if (md.kind === "name") {
     body = `<label class="ed-field ed-wide"><span class="ed-lab">${edEsc(md.label)}</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(md.value || "")}" autocomplete="off" data-focus></label>`;
     ok = md.ok || "Crea";
@@ -1249,22 +1277,22 @@ function edModalHtml() {
     if (edCatGame(ed.m)) {
       const datas = ed.doc.items.map(it => it.data), list = ed.doc.cats.map(c => [c, edInCat(datas, c).length]);
       const ready = list.filter(([, n]) => edNeedOk(spec, n)), rest = list.filter(([, n]) => !edNeedOk(spec, n));
-      body = ready.length ? `<p>Vanno in <strong>Categorie complete</strong>: ${ready.map(([c]) => edEsc(c)).join(", ")}.</p>
+      body = ready.length ? `<p>Vanno in <strong>Quiz completi</strong>: ${ready.map(([c]) => edEsc(c)).join(", ")}.</p>
           ${rest.length ? `<p class="ed-help">Restano nella bozza (non hanno ${edNeedTxt(spec)}): ${rest.map(([c, n]) => `${edEsc(c)} (${n})`).join(", ")}.</p>` : ""}`
         : `<p>Nessuna categoria ha ${edNeedTxt(spec)}: non c'è niente da confermare.</p>`;
     } else {
       body = `<label class="ed-field ed-wide"><span class="ed-lab">Nome del file del quiz</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(ed.doc.orig ? fileShow(ed.doc.orig.split("/").pop().replace(/\.(txt|html?)$/i, "")) : ed.doc.header?.title || ed.doc.name)}" autocomplete="off"></label>
-         <label class="ed-field ed-wide"><span class="ed-lab">Categoria</span><select class="g3-input" id="ed-group">${edG.groups.map(g => `<option value="${edEsc(g.dir)}" ${ed.doc.orig && ed.doc.orig.startsWith(edBase(ed.m) + "/" + g.dir + "/") ? "selected" : ""}>${edEsc(g.name)}</option>`).join("")}<option value="" ${ed.doc.orig && !ed.doc.orig.slice(edBase(ed.m).length + 1).includes("/") ? "selected" : ""}>Altri (nessuna categoria)</option></select></label>`;
+         <label class="ed-field ed-wide"><span class="ed-lab">Cartella</span><select class="g3-input" id="ed-group">${edG.groups.map(g => `<option value="${edEsc(g.dir)}" ${ed.doc.orig && ed.doc.orig.startsWith(edBase(ed.m) + "/" + g.dir + "/") ? "selected" : ""}>${edEsc(g.name)}</option>`).join("")}<option value="" ${ed.doc.orig && !ed.doc.orig.slice(edBase(ed.m).length + 1).includes("/") ? "selected" : ""}>Altri (nessuna categoria)</option></select></label>`;
     }
     if (ed.m !== 7) body += `<p class="ed-help">Dopo la conferma la bozza viene eliminata.</p>`;
     ok = "✔ Conferma";
   } else if (md.kind === "pick") {
     wide = true;
-    const o = {sel: md.chosen, selKind: "pk", fold: "p:", empty: "Non c'è niente da aggiungere.", usedPrefix: ed.m === 14 ? "Nei quiz:" : "Usata in:",
-      freeLabel: ed.m === 14 ? "In nessun quiz" : "Non usate", usedLabel: ed.m === 14 ? "Già in un quiz" : "Già usate", usedShort: "già usate",
-      noCat: ed.m === 14 ? "Domande secche (senza categoria)" : undefined};
-    body = `<p>Scegli cosa aggiungere ${md.src === "sfuse" ? (ed.m === 14 ? "da tutte le domande" : "dalle sfuse") : "da tutte le domande"}:</p>
-      <div class="ed-picklist">${spec.pool || ed.m === 14 ? edPoolHtml(md.list, o) : edFlatHtml(md.list, o)}</div>
+    const o = {sel: md.chosen, selKind: "pk", fold: "p:", empty: "Non c'è niente da aggiungere.", usedPrefix: false ? "Nei quiz:" : "Usata in:",
+      freeLabel: false ? "In nessun quiz" : "Non usate", usedLabel: false ? "Già in un quiz" : "Già usate", usedShort: "già usate",
+      noCat: false ? "Domande secche (senza categoria)" : undefined};
+    body = `<p>Scegli cosa aggiungere ${md.src === "sfuse" ? (false ? "da tutte le domande" : "dalle sfuse") : "da tutte le domande"}:</p>
+      <div class="ed-picklist">${spec.pool || false ? edPoolHtml(md.list, o) : edFlatHtml(md.list, o)}</div>
       ${spec.catReg ? `<div class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span>${edCatPickHtml('id="ed-cat"', md.cat, {empty: "Ognuna nella sua categoria", bonanza: true, extra: ed.doc.cats})}</div>`
         : spec.pool ? `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span><input class="g3-input" type="text" id="ed-cat" list="ed-doccats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
         ${edDatalist("ed-doccats", ed.doc.cats || [])}` : ""}`;
@@ -1541,7 +1569,24 @@ async function edDocToBozza(doc, datas) {
    Dopo AGG_MONTHS mesi una domanda torna "da ricontrollare". Le risposte cambiano solo quando confermi. */
 const AGG_PATH = () => dataRoot() + "/_editor/aggiornabili.json";
 // Giochi con una risposta sola: [campo domanda, campo risposta]. Negli altri la risposta si cambia aprendo la domanda.
-const AGG_ANS = {3: ["question", "answer"], 4: ["q", "a"], 7: ["q", "a"], 13: ["def", "ans"], 15: ["q", "a"], 16: ["q", "ok"]};
+const AGG_ANS = {3: ["question", "answer"], 4: ["q", "a"], 7: ["q", "a"], 11: ["q", "answers"], 13: ["def", "ans"], 15: ["q", "a"], 16: ["q", "ok"]};
+// Top 5 (gioco 11): la "risposta" è la classifica intera, scritta "Nome = valore | Nome = valore | …" (1° … 5°).
+const aggTopStr = list => list.map(a => edOne(a?.name) + (edOne(a?.value) ? " = " + edOne(a.value) : "")).join(" | ");
+const aggTopList = str => String(str || "").split(" | ").map(t => { const i = t.lastIndexOf(" = "); return i < 0 ? {name: t.trim(), value: ""} : {name: t.slice(0, i).trim(), value: t.slice(i + 3).trim()}; });
+// Posizioni che si aggiornano (o.posti "1,3"; vuoto = tutte e 5).
+const aggShowA = (m, a) => m === 11 ? aggTopList(a).map((r, i) => (i < 5 ? i + 1 + "° " : "pari merito: ") + r.name + (r.value ? " (" + r.value + ")" : "")).join(" · ") : a;
+// Top 5, pari merito oltre il 5°: nel modulo una riga per nome, «Nome = valore».
+const aggTieList = str => String(str || "").split("\n").map(t => t.trim()).filter(Boolean).map(t => { const i = t.lastIndexOf(" = "); return i < 0 ? {name: t, value: ""} : {name: t.slice(0, i).trim(), value: t.slice(i + 3).trim()}; });
+const aggTieStr = list => list.map(t => t.name + (t.value ? " = " + t.value : "")).join("\n");
+// La classifica trovata (5 + pari merito) dentro i dati della domanda (solo le posizioni scelte).
+function aggTopPut(d, str, o) {
+  const nl = aggTopList(str), posti = aggPosti(o);
+  d.answers = (d.answers || []).map((a, i) => !posti.includes(i + 1) || !nl[i] ? a : {...a, name: nl[i].name, value: nl[i].value, alt: aggSameOne(a.name, nl[i].name) ? a.alt : ""});
+  if (posti.includes(5)) d.tie = aggTieStr(nl.slice(5));
+}
+const aggPosti = o => o?.posti ? o.posti.split(",").map(Number) : [1, 2, 3, 4, 5];
+const aggSameFor = (m, a, b) => m !== 11 ? aggSame(a, b) : (() => { const x = aggTopList(a), y = aggTopList(b);
+  return x.length === y.length && x.every((r, i) => (r.name || y[i].name ? aggSameOne(r.name, y[i].name) : true) && aggNum(r.value) === aggNum(y[i].value)); })();
 const AGG_MONTHS = 6;
 let agg = null;   // {items, wd: {id: {value, same} | {error}}}
 const aggToday = () => new Date().toLocaleDateString("sv");
@@ -1549,12 +1594,13 @@ const aggToday = () => new Date().toLocaleDateString("sv");
 const aggNow = () => { const d = new Date(); return d.toLocaleDateString("sv") + "T" + d.toTimeString().slice(0, 5); };
 const aggWhen = s => s ? new Date(s).toLocaleDateString("it-IT") + (s.includes("T") ? " alle " + s.slice(11, 16) : "") : "";
 const aggQ = (m, d) => edOne(AGG_ANS[m] ? d[AGG_ANS[m][0]] : ED_SPECS[m].sum(d));
-const aggA = (m, d) => AGG_ANS[m] ? edOne(d[AGG_ANS[m][1]]) : "";
+const aggA = (m, d) => m === 11 ? aggTopStr([...(d.answers || []), ...aggTieList(d.tie)]) : AGG_ANS[m] ? edOne(d[AGG_ANS[m][1]]) : "";
 const aggFind = (m, d) => agg?.items.find(x => x.m === m && edKey(x.q) === edKey(aggQ(m, d)));
 // Stessa risposta anche con le parole in un altro ordine o con "del", "di"… in più (Sud Sudan = Sudan del Sud).
 const aggWords = v => edKey(v).split(" ").filter(w => w && !/^(il|lo|la|i|gli|le|l|di|del|della|dei|degli|delle|de|d|e|ed|the|of)$/.test(w)).sort().join(" ");
 // Un nome: uguale se tutte le parole del più corto stanno nel più lungo ("Raul" = "Raúl González Blanco").
 const aggSameOne = (a, b) => {
+  if (edKey(a) && edKey(a) === edKey(b)) return true;
   const [x, y] = [aggWords(a), aggWords(b)].map(v => v.split(" ").filter(Boolean));
   if (!x.length || !y.length) return false;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
@@ -1583,6 +1629,9 @@ const aggOpt = o => {
   if (o?.grassetto) r.grassetto = true;
   if (o?.valore) r.valore = true;
   for (const k of ["nome", "colonna", "cerca"]) if (edOne(o?.[k])) r[k] = edOne(o[k]).slice(0, 80);
+  if (edOne(o?.modello).includes("{")) r.modello = edOne(o.modello).slice(0, 200);
+  const posti = [...new Set(String(o?.posti || "").match(/[1-5]/g) || [])].sort().join(",");
+  if (posti && posti !== "1,2,3,4,5") r.posti = posti;
   return r;
 };
 const aggOptSame = (a, b) => JSON.stringify(aggOpt(a)) === JSON.stringify(aggOpt(b));
@@ -1591,17 +1640,27 @@ const aggNum = t => (String(t).replace(/(\d)[\s.\u00a0](?=\d{3}(?!\d))/g, "$1").
 const aggClean = t => String(t || "").replace(/\u00a0/g, " ").replace(/[†‡✝]/g, "").replace(/\s+/g, " ").trim();
 const AGG_HIDE = '[style*="display:none"], [style*="display: none"], sup, .sortkey, .mw-editsection';
 // Dalle righe trovate alla risposta, secondo le opzioni.
-function aggPick(rows, o) {
+// Modello: "{Calciatore} ({Da} → {A}, {Anno})": tra graffe il titolo di una colonna (basta una parte), {nome} e {numero}.
+function aggFill(tpl, r) {
+  const cols = r.cols || {};
+  const col = k => { const key = edKey(k); if (key === "nome") return r.name; if (key === "numero") return r.value;
+    const h = Object.keys(cols).find(c => c === key) ?? Object.keys(cols).find(c => c.includes(key)); return h === undefined ? "" : cols[h]; };
+  // "Neymar (1)": il numero tra parentesi in fondo alla cella è una nota della pagina, non fa parte del nome.
+  return aggClean(tpl.replace(/\{([^{}]+)\}/g, (_, k) => String(col(k) || "").replace(/\s*\(\d+\)$/, "")));
+}
+// raw = le righe scelte {name, value} (per la Top 5), altrimenti il testo della risposta.
+function aggPick(rows, o, raw) {
   const want = o.cerca ? edKey(o.cerca) : "";
   if (want) rows = rows.filter(r => r.text.includes(want));
   if (o.grassetto) rows = rows.filter(r => r.bold);
-  if (!rows.length) return "";
+  if (!rows.length) return raw ? [] : "";
   const pick = o.righe === "tutte" ? rows : o.righe === "pari" ? rows.filter(r => r.value === rows[0].value) : o.righe === "ultima" ? rows.slice(-1) : rows.slice(0, 1);
-  return [...new Set(pick.map(r => o.valore && r.value ? r.name + " (" + r.value + ")" : r.name))].join(", ");
+  const named = pick.map(r => ({name: o.modello ? aggFill(o.modello, r) : o.valore && r.value && !raw ? r.name + " (" + r.value + ")" : r.name, value: r.value}));
+  return raw ? named : [...new Set(named.map(r => r.name))].join(", ");
 }
 // Link di Wikipedia (meglio con "#sezione"): la prima tabella della sezione (con "cerca": quella che contiene il testo)
 // oppure, se non ci sono tabelle, gli elenchi puntati. Da ogni riga: il nome (prima cella con lettere) e il numero.
-async function aggWikipedia(link, o = {}) {
+async function aggWikipedia(link, o = {}, raw) {
   const u = new URL(link), lang = u.hostname.split(".")[0], page = decodeURIComponent(u.pathname.replace(/^\/wiki\//, ""));
   const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text&page=${encodeURIComponent(page)}`);
   if (!res.ok) throw new Error();
@@ -1641,7 +1700,9 @@ async function aggWikipedia(link, o = {}) {
       // Bandiera: "Emirati Arabi Uniti (bandiera)" / "Flag of Italy" → il paese.
       const flag = o.bandiera ? [...(cells[ni]?.querySelectorAll("img[alt]") || [])].map(i => aggClean(i.alt.replace(/\(bandiera\)|^bandiera (d[ei]ll?[ae']?|d[ei])\s*|^flag of (the )?/gi, ""))).find(Boolean) : "";
       if (o.bandiera && !flag) continue;
-      rows.push({name: flag || texts[ni], bold: !!cells[ni]?.querySelector("b, strong"), value: vi >= 0 ? aggNum(texts[vi]) : "", text: edKey(texts.join(" "))});
+      const cols = {};
+      heads.forEach((h, i) => { if (h && !(h in cols)) cols[h] = texts[i] || ""; });
+      rows.push({name: flag || texts[ni], bold: !!cells[ni]?.querySelector("b, strong"), value: vi >= 0 ? aggNum(texts[vi]) : "", text: edKey(texts.join(" ")), cols});
     }
   } else {
     const allH = [...doc.querySelectorAll(H)];
@@ -1666,7 +1727,7 @@ async function aggWikipedia(link, o = {}) {
       if (/\p{L}{2}/u.test(name)) rows.push({name, bold: !!li.querySelector("b, strong"), value, text: edKey(tit + " " + text)});
     }
   }
-  return aggPick(rows, o);
+  return aggPick(rows, o, raw);
 }
 // Celle di ogni riga come si vedono, contando le celle unite (rowspan/colspan): "15" a pari merito vale per tutte le sue righe.
 function aggGrid(trs) {
@@ -1684,10 +1745,10 @@ function aggGrid(trs) {
   });
 }
 // Wikidata: per ogni riga del risultato la colonna ?ans, se no la prima che non è un codice (preferendo le "...Label").
-async function aggFetch(wd, o = {}) {
+async function aggFetch(wd, o = {}, raw) {
   o = aggOpt(o);
   wd = String(wd).replace(/\{anno\}/gi, new Date().getFullYear());
-  if (/^https?:\/\/[a-z-]+(\.m)?\.wikipedia\.org\/wiki\//i.test(String(wd).trim())) return aggWikipedia(String(wd).trim().replace(".m.wikipedia", ".wikipedia"), o);
+  if (/^https?:\/\/[a-z-]+(\.m)?\.wikipedia\.org\/wiki\//i.test(String(wd).trim())) return aggWikipedia(String(wd).trim().replace(".m.wikipedia", ".wikipedia"), o, raw);
   const res = await fetch("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(aggSparql(wd)), {headers: {Accept: "application/sparql-results+json"}});
   if (res.status === 400) throw new Error("bad");
   if (!res.ok) throw new Error();
@@ -1695,9 +1756,19 @@ async function aggFetch(wd, o = {}) {
     const vals = Object.entries(row).filter(([, v]) => !/^https?:\/\/www\.wikidata\.org\/entity\//.test(v.value));
     const name = edOne((row.ans || vals.find(([k]) => /label$/i.test(k))?.[1] || vals[0]?.[1])?.value);
     const num = vals.map(([, v]) => v.value).find(v => /^-?\d+(\.\d+)?$/.test(v)) || "";
-    return {name, bold: true, value: num, text: edKey(name)};
+    return {name, bold: true, value: num, text: edKey(name), cols: Object.fromEntries(Object.entries(row).map(([k, v]) => [edKey(k), v.value]))};
   }).filter(r => r.name);
-  return aggPick(rows, {...o, grassetto: false, valore: false});
+  return aggPick(rows, {...o, grassetto: false, valore: false}, raw);
+}
+// La risposta di oggi per quel gioco. Top 5: le prime 5 righe vanno nelle posizioni scelte, le altre restano come sono (cur).
+async function aggFetchFor(m, wd, o, cur) {
+  if (m !== 11) return aggFetch(wd, o);
+  const rows = await aggFetch(wd, {...o, righe: "tutte"}, true), list = aggTopList(cur), posti = aggPosti(aggOpt(o));
+  if (!rows.length) return "";
+  const top = Array.from({length: 5}, (_, i) => posti.includes(i + 1) && rows[i] ? rows[i] : list[i] || {name: "", value: ""});
+  // Dopo il 5°, quelli con lo stesso valore del 5° sono a pari merito.
+  const v5 = rows[4]?.value, tie = !posti.includes(5) ? list.slice(5) : v5 ? rows.slice(5).filter(r => r.value === v5) : [];
+  return aggTopStr([...top, ...tie]);
 }
 const aggDue = x => !x.controllata || Date.now() - Date.parse(x.controllata) > AGG_MONTHS * 30.5 * 864e5;
 const aggDueCount = () => (agg?.items || []).filter(aggDue).length;
@@ -1738,7 +1809,10 @@ async function aggReplace(x, newA, ok) {
     await edLoadGame(m);
     paths = spec.kind === "single" ? [edTotalePath(m), ...edG.files.map(f => f.path)] : edG.completi.map(c => c.path);
   } finally { edG = keep; }
-  const hit = d => edKey(d[qk]) === edKey(x.q) && edKey(d[ak]) === edKey(x.a);
+  const top = m === 11;
+  const hit = d => edKey(d[qk]) === edKey(x.q) && (top || edKey(d[ak]) === edKey(x.a));
+  // Top 5: si cambiano nome e valore delle posizioni scelte; le "altre risposte valide" restano solo se il nome è lo stesso.
+  const put = d => { if (top) aggTopPut(d, newA, x.o); else d[ak] = newA; };
   const docs = [];
   for (const path of paths) {
     const doc = await edReadDoc(m, path), found = doc.items.filter(it => hit(it.data));
@@ -1748,13 +1822,13 @@ async function aggReplace(x, newA, ok) {
   if (ok && [...docs.flatMap(d => d.found.map(it => it.data)), ...sfHits.map(s => s.data)].some(d => !ok(d, newA))) return -1;
   // Prima controllo tutti i file, poi scrivo: niente cambi a metà.
   const out = docs.map(({path, doc, found}) => {
-    found.forEach(it => { it.data[ak] = newA; });
+    found.forEach(it => put(it.data));
     const text = edDocText(spec, doc.comments, doc.header, doc.items.map(it => it.data), doc.cats);
     edCheck(spec, text, path.split("/").pop());
     return [path, text];
   });
   for (const [path, text] of out) await edWrite(path, text);
-  if (sfHits.length) { sfHits.forEach(s => { s.data[ak] = newA; }); await edWrite(edSfusePath(m), JSON.stringify(sf, null, 1)); }
+  if (sfHits.length) { sfHits.forEach(s => put(s.data)); await edWrite(edSfusePath(m), JSON.stringify(sf, null, 1)); }
   return out.length + (sfHits.length ? 1 : 0);
 }
 
@@ -1794,9 +1868,9 @@ const aggAutoDue = () => !aggLastCheck() || Date.now() - Date.parse(aggLastCheck
 async function aggCheckOne(x) {
   delete agg.wd[x.id];
   try {
-    const v = await aggFetch(x.wd, x.o);
+    const v = await aggFetchFor(x.m, x.wd, x.o, x.a);
     if (!v) { agg.wd[x.id] = {error: "Non ho trovato la risposta nella pagina: controlla il link e le opzioni"}; return false; }
-    if (aggSame(v, x.a)) { x.controllata = aggNow(); x.proposta = ""; agg.wd[x.id] = {value: v, same: true}; return true; }
+    if (aggSameFor(x.m, v, x.a)) { x.controllata = aggNow(); x.proposta = ""; agg.wd[x.id] = {value: v, same: true}; return true; }
     // Cambio da solo: impostato per tutto il gioco, oppure per questa domanda (x.da).
     const mode = agg.auto?.[x.m] || (x.da ? "sempre" : "");
     if (mode && AGG_ANS[x.m]) {
@@ -1912,17 +1986,17 @@ function aggHtml() {
     return `<div class="ed-card agg-card ${p ? "is-new" : due ? "is-due" : ""}" data-find="${edEsc(edKey(x.q + " " + x.a + " " + gameTitle(x.m)))}" ${aggFindOk(x) ? "" : "hidden"}>
       <div class="ed-card-text"><small>${gameIcon(x.m)} ${edEsc(gameTitle(x.m))}${x.wd ? " · 🌐 si controlla da sola" + (x.da || agg.auto[x.m] ? " e si aggiorna da sola" : "") : " · ✋ da controllare a mano"}</small>
         <strong>${edEsc(x.q)}</strong>
-        ${one ? `<span>Risposta: <b>${edEsc(x.a || "(vuota)")}</b></span>` : ""}
+        ${one ? `<span>Risposta: <b>${edEsc(aggShowA(x.m, x.a) || "(vuota)")}</b></span>` : ""}
         <small>${due ? `<span class="agg-due">⏳ Da ricontrollare</span> · ` : ""}${x.controllata ? "Controllata il " + aggWhen(x.controllata) : "Mai controllata"}</small>
         ${x.cambiata ? `<div class="agg-auto-done">🔄 Cambiata da sola il ${edEsc(aggWhen(x.cambiata.split("|")[0]))} (prima era: <b>${edEsc(x.cambiata.split("|").slice(1).join("|"))}</b>). «✔ Ancora giusta» per toglierlo.</div>` : ""}
         ${aggNote?.id === x.id ? `<small class="agg-note ${aggNote.bad ? "is-bad" : ""}">${edEsc(aggNote.text)}</small>` : ""}
         ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : agg.wd[x.id]?.same ? `<small class="agg-wd is-same">🌐 Controllata adesso: la pagina dice «${edEsc(agg.wd[x.id].value)}» ✓ uguale alla risposta</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo in corso…</small>` : ""}
-        ${p ? `<div class="agg-found">🌐 Nuova risposta trovata: <b>${edEsc(p)}</b><br><small>Confermala così o correggila e premi «✔ Conferma il cambio».</small></div>` : ""}
+        ${p ? `<div class="agg-found">🌐 Nuova risposta trovata: <b>${edEsc(aggShowA(x.m, p))}</b><br><small>Confermala così o correggila e premi «✔ Conferma il cambio».</small></div>` : ""}
         ${one ? `<span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-new="${x.id}" value="${edEsc(p || "")}" placeholder="Scrivi la nuova risposta" autocomplete="off"><button class="plain-button ${p ? "confirm" : ""}" type="button" data-ed="agg-set" data-id="${x.id}">${p ? "✔ Conferma il cambio" : "Cambia"}</button></span>` : ""}
         <details class="agg-link"><summary>🌐 ${x.wd ? "Cambia il link del controllo automatico" : "Aggiungi un link per il controllo automatico"}</summary>
           <span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-link="${x.id}" value="${edEsc(x.wd)}" placeholder="Link di Wikipedia (con #sezione) o di query.wikidata.org" autocomplete="off">
           <button class="plain-button" type="button" data-ed="agg-link" data-id="${x.id}">💾 Salva e controlla</button></span>
-          ${aggOptHtml(x.o)}
+          ${aggOptHtml(x.o, x.m)}
           <small class="agg-help">Lascia vuoto e salva per togliere il controllo automatico.</small></details>
       </div>
       <div class="ed-card-actions">
@@ -1959,8 +2033,8 @@ const aggFlagHtml = (m, d, on, wd, test, o) => {
   return `<label class="ed-check agg-flag"><input type="checkbox" data-agg-flag ${(on ?? !!cur) ? "checked" : ""}> ⏳ Risposta dinamica (cambia nel tempo): ricordami di ricontrollarla</label>
     <div class="agg-wdrow"><span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-wdlink value="${edEsc(wd)}" placeholder="🌐 Link di Wikipedia o di query.wikidata.org (facoltativo: per il controllo automatico)" autocomplete="off">
       <button class="plain-button" type="button" data-ed="agg-try">🌐 Controlla</button></span>
-      ${aggOptHtml(o)}
-      ${test ? `<small class="agg-wd ${test.error ? "" : test.same ? "is-same" : "is-diff"}">${test.error ? edEsc(test.error) : `Oggi la risposta è: <b>${edEsc(test.value)}</b>${test.same ? " ✓ uguale alla risposta" : " — diversa dalla risposta scritta"}`}</small>` : ""}
+      ${aggOptHtml(o, m)}
+      ${test ? `<small class="agg-wd ${test.error ? "" : test.same ? "is-same" : "is-diff"}">${test.error ? edEsc(test.error) : `Oggi la risposta è: <b>${edEsc(aggShowA(m, test.value))}</b>${test.same ? " ✓ uguale alla risposta" : " — diversa dalla risposta scritta"}`}</small>${!test.error && !test.same ? ` <button class="plain-button confirm" type="button" data-ed="agg-use">⬇ Usa questa risposta</button>` : ""}` : ""}
       <small class="agg-help">Wikipedia: nell'indice della pagina clicca il titolo della sezione con la tabella (il link nella barra degli indirizzi finisce con «#nome_sezione») e copia il link: la risposta è il nome nella prima riga della tabella (o del primo elenco puntato, se non c'è una tabella; con ⚙ Opzioni scegli altre righe, il grassetto o il numero). Oppure una ricerca di query.wikidata.org (prima riga: colonna <code>?ans</code> o la prima con un nome).</small></div>`;
 };
 
@@ -1985,13 +2059,19 @@ document.addEventListener("change", event => {
   if (t.value) agg.auto[t.dataset.aggAuto] = t.value; else delete agg.auto[t.dataset.aggAuto];
   aggSave().then(() => { edMsg = "Scelta salvata."; edRender(); }).catch(e => { edErr = e?.message || String(e); edRender(); });
 });
-const aggOptHtml = (o = {}) => `<details class="agg-optbox" ${Object.keys(aggOpt(o)).length ? "open" : ""}><summary>⚙ Opzioni (righe, colonne, grassetto, numero, testo da cercare)</summary><div class="agg-opts">
+let aggOptOpen = false;   // ⚙ Opzioni chiuse finché non le apri (poi restano aperte quando la pagina si ridisegna)
+document.addEventListener("toggle", ev => { if (ev.target.matches?.(".agg-optbox")) aggOptOpen = ev.target.open; }, true);
+const aggOptHtml = (o = {}, m) => `<details class="agg-optbox" ${aggOptOpen ? "open" : ""}><summary>⚙ Opzioni (righe, colonne, grassetto, numero, modello, testo da cercare)</summary><div class="agg-opts">
+    ${m === 11 ? `<label>Posizioni che si aggiornano <input class="g3-input ed-inline" type="text" data-agg-o="posti" value="${edEsc(o.posti || "")}" placeholder="es. 1, 2, 5 (vuoto = tutta la classifica)" autocomplete="off"></label>
+    <small class="agg-help">Top 5: le prime 5 righe della tabella vanno al 1°…5° posto (nome e «Colonna del numero» come valore). Le posizioni non scritte qui restano come sono.</small>` : ""}
     <label>Righe <select class="g3-input ed-inline" data-agg-o="righe"><option value="">solo la prima</option><option value="pari" ${o.righe === "pari" ? "selected" : ""}>la prima e quelle a pari merito (stesso numero)</option><option value="tutte" ${o.righe === "tutte" ? "selected" : ""}>tutte</option><option value="ultima" ${o.righe === "ultima" ? "selected" : ""}>solo l'ultima</option></select></label>
     <label class="ed-check"><input type="checkbox" data-agg-o="bandiera" ${o.bandiera ? "checked" : ""}> il nome è il paese della bandiera (nella colonna del nome)</label>
     <label class="ed-check"><input type="checkbox" data-agg-o="grassetto" ${o.grassetto ? "checked" : ""}> solo i nomi in grassetto</label>
     <label class="ed-check"><input type="checkbox" data-agg-o="valore" ${o.valore ? "checked" : ""}> risposta con il numero: «Nome (numero)»</label>
     <label>Colonna del nome <input class="g3-input ed-inline" type="text" data-agg-o="nome" value="${edEsc(o.nome || "")}" placeholder="titolo della colonna, es. Owner (vuoto = la prima con un nome)" autocomplete="off"></label>
     <label>Colonna del numero <input class="g3-input ed-inline" type="text" data-agg-o="colonna" value="${edEsc(o.colonna || "")}" placeholder="es. Totale (vuoto = la prima con numeri)" autocomplete="off"></label>
+    <label>Modello della risposta <input class="g3-input ed-inline" type="text" data-agg-o="modello" value="${edEsc(o.modello || "")}" placeholder="es. {Calciatore} ({Da} → {A}, {Anno})" autocomplete="off"></label>
+    <small class="agg-help">Modello (facoltativo): scrivi la risposta come la vuoi, con tra graffe il titolo della colonna della tabella (basta una parte del titolo); {nome} = il nome, {numero} = il numero. Con Wikidata: il nome della colonna della ricerca.</small>
     <label>Solo la riga che contiene <input class="g3-input ed-inline" type="text" data-agg-o="cerca" value="${edEsc(o.cerca || "")}" placeholder="es. scudetti (vuoto = qualsiasi)" autocomplete="off"></label>
   </div></details>`;
 const aggOptRead = box => { const o = {}; box?.querySelectorAll("[data-agg-o]").forEach(e => { o[e.dataset.aggO] = e.type === "checkbox" ? e.checked : e.value; }); return aggOpt(o); };
@@ -2036,11 +2116,11 @@ async function aggAction(act, ds) {
   else if (act === "agg-set") {
     const newA = edOne(activeView.querySelector(`[data-agg-new="${CSS.escape(x.id)}"]`)?.value);
     if (!newA) { edErr = "Scrivi la nuova risposta."; edRender(); return; }
-    if (aggSame(newA, x.a)) { x.controllata = aggNow(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata adesso."; }
+    if (aggSameFor(x.m, newA, x.a)) { x.controllata = aggNow(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata adesso."; }
     else {
       const n = await aggReplace(x, newA);
       if (!n) edWarn = [`Non ho trovato «${x.q}» con la risposta «${x.a}» nei file del gioco: forse è già stata cambiata. Usa «Apri».`];
-      else { edMsg = `Risposta cambiata in «${newA}» (${n === 1 ? "1 file" : n + " file"}).`; x.a = newA; x.controllata = aggNow(); x.proposta = ""; x.cambiata = ""; await aggSave(); }
+      else { edMsg = `Risposta cambiata in «${aggShowA(x.m, newA)}» (${n === 1 ? "1 file" : n + " file"}).`; x.a = newA; x.controllata = aggNow(); x.proposta = ""; x.cambiata = ""; await aggSave(); }
     }
   }
   edRender();
@@ -2057,7 +2137,7 @@ function edStartProva(m, text, name) {
   else if (m === 12) { step = 0; renderFull(1); }
   else { step = -1; startGame(m); }
 }
-// Chiamata da "← Menù" (e "Altro Jeopardy" / "Puzzle") durante una prova: si torna all'editor.
+// Chiamata dal «←» dei giochi durante una prova: si torna all'editor.
 function edProvaBack() {
   if (!edProvaOn) return false;
   edProvaOn = false;
@@ -2091,12 +2171,12 @@ async function edOpenForSession(m, src, back) {
   await edGo({view: "game", m, tab: src === null ? (spec.kind === "groups" ? "bozze" : "quiz") : edTabList(m)[0][0], reload: true});
   if (src === null) {
     edModal = spec.kind === "groups" ? {kind: "name", title: "Nuova bozza", label: "Nome della bozza", purpose: "bozza"}
-      : {kind: "name", title: m === 14 ? "Nuovo quiz" : "Nuovo gruppo", label: m === 14 ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"};
+      : {kind: "name", title: false ? "Nuovo quiz" : "Nuovo gruppo", label: false ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"};
     if (spec.kind === "groups") edMsg = "Quando la bozza è pronta, confermala: poi «← Sessione» e la trovi nell'elenco.";
     edRender();
     return;
   }
-  if (!src) { await edOpenDoc(await edReadDoc(m, edTotalePath(m), edCatGame(m) ? "Categorie complete" : "Tutte le domande"), "tutte"); return; }
+  if (!src) { await edOpenDoc(await edReadDoc(m, edTotalePath(m), edCatGame(m) ? "Quiz completi" : "Tutte le domande"), "tutte"); return; }
   const doc = await edReadDoc(m, dataRoot() + "/" + src, label);
   if (edCatGame(m)) { doc.partita = true; doc.source = await edReadDoc(m, edTotalePath(m)); }
   await edGo({view: "doc", m, tab: spec.kind === "groups" ? "completi" : "quiz", doc});
@@ -2113,6 +2193,7 @@ function edLeaveDoc() {
 
 async function edOpenForm(where, idx, data) {
   edForm = {where, idx, data: edClone(data), aggOld: idx === null ? null : edClone(data)};
+  aggOptOpen = false;
   if (!agg && SERVED) try { await aggLoad(); } catch {}
   try { await edLoadImages(edSpec()); } catch {}
   edRender();
@@ -2211,9 +2292,20 @@ async function edAction(act, ds, el) {
         edForm.aggOn = fl?.checked; edForm.aggWd = wl?.value.trim() || ""; edForm.aggO = aggOptRead(wl?.closest(".agg-wdrow"));
         if (!edForm.aggWd) { edForm.aggTest = {error: "Incolla prima il link della ricerca."}; edRender(); break; }
         edForm.aggTest = {error: "Controllo in corso…"}; edRender();
-        try { const v = await aggFetch(edForm.aggWd, edForm.aggO); edForm.aggTest = v ? {value: v, same: aggSame(v, aggA(ed.m, edForm.data))} : {error: "Non ho trovato la risposta: controlla il link."}; }
+        try { const v = await aggFetchFor(ed.m, edForm.aggWd, edForm.aggO, aggA(ed.m, edForm.data)); edForm.aggTest = v ? {value: v, same: aggSameFor(ed.m, v, aggA(ed.m, edForm.data))} : {error: "Non ho trovato la risposta: controlla il link."}; }
         catch (e) { edForm.aggTest = {error: e?.message === "bad" ? "Il link non funziona (pagina, sezione o ricerca sbagliata): controllalo." : "Il sito non risponde (manca internet?)"}; }
         if (edForm) edRender();
+        break;
+      }
+      // Modulo: la risposta trovata va nei campi (si salva con «Salva»).
+      case "agg-use": {
+        const v = edForm?.aggTest?.value;
+        if (!v) break;
+        edCollect();
+        if (ed.m === 11) aggTopPut(edForm.data, v, edForm.aggO); else edForm.data[AGG_ANS[ed.m][1]] = v;
+        edForm.aggTest = {value: v, same: true};
+        edMsg = "Risposta messa nel modulo: premi «Salva» per tenerla.";
+        edRender();
         break;
       }
       case "agg-one": case "agg-link": case "agg-list": case "agg-wd": case "agg-ok": case "agg-del": case "agg-open": case "agg-set": case "agg-da": edErr = ""; edMsg = ""; edWarn = []; aggNote = null; await aggAction(act, ds); if (["agg-one", "agg-link", "agg-ok", "agg-set", "agg-da"].includes(act)) aggToCard(ds.id); break;
@@ -2238,7 +2330,7 @@ async function edAction(act, ds, el) {
         else if (ed.view === "doc") await edGo({view: "game", m: ed.m, tab: ds.t, reload: true});
         else { ed.tab = ds.t; edMsg = ""; edErr = ""; edWarn = []; edRender(); }
         break;
-      case "sel": for (const id of (ds.ids || "").split(",").filter(Boolean)) { if (el.checked) edSel.add(id); else edSel.delete(id); } edRender(); break;
+      case "sel": { const on = el.matches("input") ? el.checked : ds.v === "1"; for (const id of (ds.ids || "").split(",").filter(Boolean)) { if (on) edSel.add(id); else edSel.delete(id); } edRender(); break; }
       case "selnone": edSel.clear(); edRender(); break;
       case "search": edMsg = ""; await edRunSearch(activeView.querySelector("#ed-search")?.value || ""); edRender(); activeView.querySelector("#ed-search")?.focus(); break;
       case "search-clear": edSearch = null; edRender(); break;
@@ -2259,6 +2351,11 @@ async function edAction(act, ds, el) {
         break;
       }
       case "reg-new": edModal = {kind: "name", title: "Nuova categoria", label: "Nome della categoria", purpose: "reg-new", ok: "Aggiungi"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
+      // Jeopardy: rinomina una categoria dell'elenco (dalle Domande sfuse; cambia anche nelle domande).
+      case "reg-pick":
+        edModal = {kind: "name", title: "Rinomina una categoria", label: "Nuovo nome", purpose: "reg-rename", pick: true, ri: 0, value: "", ok: "Rinomina"};
+        edRender();
+        break;
       case "reg-rename": {
         const i = Number(ds.i);
         edModal = {kind: "name", title: "Rinomina la categoria", label: "Nuovo nome", purpose: "reg-rename", ri: i, value: edG.reg[i], ok: "Rinomina"};
@@ -2277,7 +2374,7 @@ async function edAction(act, ds, el) {
         edRender();
         break;
       }
-      case "pk": for (const id of (ds.ids || "").split(",").filter(Boolean)) { if (el.checked) edModal.chosen.add(id); else edModal.chosen.delete(id); } edRender(); break;
+      case "pk": { const on = el.matches("input") ? el.checked : ds.v === "1"; for (const id of (ds.ids || "").split(",").filter(Boolean)) { if (on) edModal.chosen.add(id); else edModal.chosen.delete(id); } edRender(); break; }
       case "view": edView[ds.k] = ds.k === "flat" || ds.k === "board" ? ds.v === "true" : ds.v; edRender(); break;
       case "emptyfirst": edView.emptyFirst = !edView.emptyFirst; edRender(); break;
       case "fold": if (edView.open.has(ds.k)) edView.open.delete(ds.k); else edView.open.add(ds.k); edRender(); break;
@@ -2363,7 +2460,7 @@ async function edAction(act, ds, el) {
         edRender();
         break;
       }
-      case "sel-new": edModal = {kind: "name", title: ed.m === 14 ? "Nuovo quiz" : "Nuovo gruppo", label: ed.m === 14 ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
+      case "sel-new": edModal = {kind: "name", title: false ? "Nuovo quiz" : "Nuovo gruppo", label: false ? "Nome del quiz" : "Nome del gruppo", purpose: "sel", ok: "Crea"}; edRender(); activeView.querySelector("#ed-name")?.focus(); break;
 
       case "item-new": {
         const d = spec.blank();
@@ -2522,6 +2619,7 @@ async function edDirty(doc) {
 async function edModalOk() {
   const md = edModal, spec = edSpec(), name = activeView.querySelector("#ed-name")?.value ?? md.value ?? "";
   edErr = "";
+  if (md.pick) md.ri = Number(activeView.querySelector("#ed-regpick")?.value || 0);
   if (md.kind === "name" && md.purpose === "bozza") {
     const doc = await edNewBozza(name);
     edModal = null;
@@ -2617,10 +2715,26 @@ async function edModalOk() {
 }
 
 /* ---------- Eventi (delegati sul documento: questo file si carica prima della pagina) ---------- */
+let edLastPick = null;   // l'ultima casella cliccata, per Maiusc+clic
 document.addEventListener("click", event => {
   const b = event.target.closest("[data-ed]");
   if (!b || b.disabled) return;
-  if (b.matches("input[type=checkbox]")) { edAction(b.dataset.ed, b.dataset, b); return; }
+  if (b.matches("input[type=checkbox]")) {
+    // Maiusc+clic, come in Esplora risorse: spunta (o toglie) anche tutte quelle tra questa e quella cliccata prima.
+    const one = b.matches(".ed-qcard .ed-pickbox"), kind = b.dataset.ed;
+    if (one && event.shiftKey && edLastPick?.kind === kind) {
+      const boxes = [...document.querySelectorAll(`.ed-qcard .ed-pickbox[data-ed="${kind}"]`)];
+      const a = boxes.findIndex(x => x.dataset.ids === edLastPick.id), z = boxes.indexOf(b);
+      if (a >= 0 && z >= 0) {
+        edLastPick = {kind, id: b.dataset.ids};
+        edAction(kind, {...b.dataset, ids: boxes.slice(Math.min(a, z), Math.max(a, z) + 1).map(x => x.dataset.ids).join(",")}, b);
+        return;
+      }
+    }
+    if (one) edLastPick = {kind, id: b.dataset.ids};
+    edAction(kind, b.dataset, b);
+    return;
+  }
   event.preventDefault();
   edAction(b.dataset.ed, b.dataset, b);
 });
@@ -2677,7 +2791,7 @@ document.addEventListener("change", async event => {
       const [k, i, sk] = t.dataset.edupload.split(".");
       if (sk) edForm.data[k][Number(i)][sk] = name; else edForm.data[k] = name;
       await edLoadImages(edSpec());
-      edMsg = "Immagine caricata: " + name;
+      edMsg = "File caricato: " + name;
     } catch (e) { edErr = e?.message || String(e); }
     edRender();
     return;
@@ -2837,7 +2951,8 @@ function lookOpen() {
         <span class="ed-seg look-stile" role="group" aria-label="Stile">${LOOK_STILI.map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
         <span class="ed-seg look-modo" role="group" aria-label="Chiaro o scuro" ${LOOK_CHIARI.includes(lookDraft.stile) ? "" : "hidden"}>${[[false, "☀️ Chiaro"], [true, "🌙 Scuro"]].map(([v, t]) => `<button type="button" data-look="scuro" data-v="${v ? 1 : ""}" class="${lookDraft.scuro === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
         <p class="ed-help">Classico: sfumature e bagliori. Material: riquadri piatti, angoli tondi e pulsanti a pillola, come nelle app Android.
-          Quaderno e Nuvola: chiari o scuri; il colore qui sotto cambia il loro blu («Viola (originale)» = il loro blu).</p></div>
+          Quaderno e Nuvola: chiari o scuri; il colore qui sotto cambia il loro blu («Viola (originale)» = il loro blu).
+          Windows 7: vetro azzurro e pulsanti lucidi. Windows 95: grigio, rilievi squadrati e barre blu. Anche loro chiari o scuri, con il colore che cambia il blu.</p></div>
       <div class="ed-field look-color"><span class="ed-lab">Colore dell'app</span>
         <div class="look-swatches">${LOOK_SWATCHES.map(([c, n]) => `<button type="button" class="look-sw" data-look="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
           <label class="look-custom" title="Un altro colore">Altro… <input type="color" data-look-color value="${lookDraft.colore}"></label></div>
@@ -3105,7 +3220,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .look-same { color: #ffd166; min-height: 0; }
   .look-err { color: #ffb4ab; margin: 0; min-height: 1em; }
   .ed-overlay { position: fixed; inset: 0; z-index: 50; background: #0a0612cc; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .ed-dialog { width: min(100%, 560px); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #2a1a3a; border: 2px solid #a680c4; box-shadow: 0 20px 60px #0008; }
+  .ed-dialog { width: min(100%, 560px); max-height: 92dvh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #2a1a3a; border: 2px solid #a680c4; box-shadow: 0 20px 60px #0008; }
   .ed-dialog--wide { width: min(100%, 900px); }
   .ed-dialog h3 { margin: 0; }
   .ed-dialog > .ed-field, .ed-dialog > .ed-check { flex: none; }
@@ -3247,8 +3362,8 @@ addEventListener("DOMContentLoaded", () => { lookMaterialBuild(); lookLightBuild
    chiaro, scritte bianche → scure, scritte colorate chiare (verde, rosso, oro) → la stessa tinta scura.
    I fondi che non sono viola (pulsanti rossi, verdi, oro…) si riscrivono uguali, così una regola più
    generica resa chiara non li copre. Le regole scritte a mano di ogni stile vengono dopo e vincono. */
-const LOOK_STILI = [["classico", "✨ Classico"], ["material", "▢ Material"], ["mal", "📘 Quaderno"], ["ani", "☁️ Nuvola"]];
-const LOOK_CHIARI = ["mal", "ani"];
+const LOOK_STILI = [["classico", "✨ Classico"], ["material", "▢ Material"], ["mal", "📘 Quaderno"], ["ani", "☁️ Nuvola"], ["w7", "🪟 Windows 7"], ["w95", "💾 Windows 95"]];
+const LOOK_CHIARI = ["mal", "ani", "w7", "w95"];
 function lookStileOk(s) { return LOOK_STILI.some(([v]) => v === s) ? s : "classico"; }
 // I due stili nuovi hanno anche la modalità scura (scuro = true): classe fru-scuro invece di fru-chiaro.
 function lookSetStile(s, scuro) {
@@ -3424,6 +3539,88 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
   html[data-stile="ani"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
     background: var(--l-card); border: 1px solid var(--l-line); border-radius: 6px; color: var(--text); }
   html[data-stile="ani"] :is(.jp-cell, .jp-cat, .jp-team) { border-radius: 6px; }
+
+  /* 🪟 Windows 7 (codice "w7"): sfondo blu sfumato, riquadri "di vetro" azzurrini con il bordo chiaro,
+     pulsanti lucidi grigi che diventano azzurri sotto il mouse, Segoe UI, angoli appena tondi. */
+  html[data-stile="w7"] {
+    --bg: #1e5f9e; --text: #1e1e1e; --muted: #4c5a67; --line: #8fb3d6; --accent: #1e5f9e; --shadow: 0 6px 18px #0b2a4a55;
+    --l-card: #ffffff; --l-panel: #eef5fc; --l-soft: #f0f0f0; --l-soft2: #dbeefc; --l-tint: #3c7fb11a; --l-tint2: #e5f3fb;
+    --l-acc: #2b78c5; --l-acc2: #3c8fdf; --l-onacc: #fff; --l-line: #8fb3d6; --l-link: #1d5a96; --l-hi: #3c7fb1;
+    --l-sh: 0 1px 2px #0b2a4a33; --l-sh2: 0 6px 18px #0b2a4a55;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+  }
+  html[data-stile="w7"].fru-scuro {
+    --bg: #0c2440; --text: #e4ecf4; --muted: #a9b8c8; --line: #2f5478; --accent: #6fb3f0;
+    --l-card: #17283d; --l-panel: #13233a; --l-soft: #22374f; --l-soft2: #2a4564; --l-tint: #3c7fb133; --l-tint2: #1c3550;
+    --l-line: #2f5478; --l-link: #8cc4f5;
+  }
+  html[data-stile="w7"] body { background: linear-gradient(160deg, color-mix(in srgb, var(--bg) 70%, #fff) 0%, var(--bg) 45%, color-mix(in srgb, var(--bg) 70%, #000) 100%) fixed; }
+  html[data-stile="w7"] :is(.game-panel, .finish, .ed-dialog) { background: linear-gradient(180deg, #ffffffcc, #ffffff00 70px), var(--l-panel); border: 1px solid #ffffffb0; outline: 1px solid var(--l-line); border-radius: 7px; box-shadow: var(--shadow); }
+  html[data-stile="w7"] .tile { background: linear-gradient(180deg, #ffffffee, #ffffff00 40%), var(--l-card); border: 1px solid var(--l-line); border-radius: 5px; box-shadow: var(--l-sh); }
+  html[data-stile="w7"] .tile h2 { color: var(--l-link); }
+  html[data-stile="w7"] .tile--active:hover { transform: none; background: linear-gradient(180deg, #fafdff, var(--l-tint2)); border-color: var(--l-hi); }
+  html[data-stile="w7"] .tile--active .tile-bottom { color: var(--l-link); }
+  html[data-stile="w7"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 2px; }
+  html[data-stile="w7"] :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn) {
+    background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 45%, #dddddd 50%, #cfcfcf 100%); color: #1e1e1e; border: 1px solid #707070; border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffffaa; text-shadow: none; }
+  html[data-stile="w7"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn):hover {
+    background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 45%, #bee6fd 50%, #a7d9f5 100%); border-color: #3c7fb1; color: #1e1e1e; }
+  html[data-stile="w7"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--l-acc) 55%, #fff) 0%, var(--l-acc) 50%, color-mix(in srgb, var(--l-acc) 80%, #000) 100%); border-color: color-mix(in srgb, var(--l-acc) 70%, #000); color: #fff; }
+  html[data-stile="w7"] :is(.nav-button--next, .plain-button.confirm):hover { filter: brightness(1.1); color: #fff; }
+  html[data-stile="w7"] .ed-seg { border: 1px solid #707070; border-radius: 3px; }
+  html[data-stile="w7"] .ed-seg button { background: linear-gradient(180deg, #f2f2f2, #dddddd 50%, #cfcfcf); color: #1e1e1e; }
+  html[data-stile="w7"] .ed-seg button.is-on { background: var(--l-acc); color: #fff; }
+  html[data-stile="w7"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
+    background: var(--l-card); border: 1px solid #abadb3; border-top-color: #707070; border-radius: 2px; color: var(--text); }
+  html[data-stile="w7"] :is(.jp-cell, .jp-cat, .jp-team) { border-radius: 4px; }
+  html[data-stile="w7"].fru-scuro :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-seg button) {
+    background: linear-gradient(180deg, #3a4f68, #2b3d53 50%, #22324a); color: var(--text); border-color: #536b86; }
+  html[data-stile="w7"].fru-scuro :is(.game-panel, .finish, .ed-dialog) { background: linear-gradient(180deg, #ffffff1f, #ffffff00 70px), var(--l-panel); border-color: #ffffff30; }
+  html[data-stile="w7"].fru-scuro .tile { background: var(--l-card); }
+
+  /* 💾 Windows 95 (codice "w95"): fondo verde acqua, finestre grigie in rilievo con la barra blu in alto,
+     pulsanti squadrati con il bordo chiaro sopra e scuro sotto (premuti: al contrario), niente angoli tondi. */
+  html[data-stile="w95"] {
+    --bg: #008080; --text: #000; --muted: #3a3a3a; --line: #808080; --accent: #000080; --shadow: none;
+    --l-card: #c0c0c0; --l-panel: #c0c0c0; --l-soft: #c0c0c0; --l-soft2: #d4d0c8; --l-tint: #00008014; --l-tint2: #d4d0c8;
+    --l-acc: #000080; --l-acc2: #1084d0; --l-onacc: #fff; --l-line: #808080; --l-link: #000080; --l-hi: #000080;
+    --l-sh: none; --l-sh2: none;
+    --w95-up: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+    --w95-down: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+    font-family: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, Arial, sans-serif;
+  }
+  html[data-stile="w95"].fru-scuro {
+    --bg: #002b2b; --text: #e8e8e8; --muted: #b8b8b8; --line: #5a5a5a; --accent: #7f9cff;
+    --l-card: #3a3a3a; --l-panel: #333; --l-soft: #3a3a3a; --l-soft2: #4a4a4a; --l-tint: #7f9cff22; --l-tint2: #444;
+    --l-line: #5a5a5a; --l-link: #a9bcff;
+    --w95-up: inset -1px -1px #000, inset 1px 1px #777, inset -2px -2px #222, inset 2px 2px #555;
+    --w95-down: inset -1px -1px #777, inset 1px 1px #000, inset -2px -2px #555, inset 2px 2px #222;
+  }
+  html[data-stile="w95"] body { background: var(--bg); }
+  html[data-stile="w95"] :is(.tile, .game-panel, .finish, .ed-dialog, .nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-seg, .ed-seg button, .g3-input, .ed-input, input, select, textarea, .jp-cell, .jp-cat, .jp-team, .ed-card, .t5-row, .br-cat, .ed-note) { border-radius: 0; }
+  html[data-stile="w95"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 0; border-top: 22px solid var(--l-acc); box-shadow: var(--w95-up); }
+  html[data-stile="w95"] .tile { background: var(--l-card); border: 0; box-shadow: var(--w95-up); }
+  html[data-stile="w95"] .tile h2 { color: var(--text); }
+  html[data-stile="w95"] .tile--active:hover { transform: none; background: var(--l-soft2); }
+  html[data-stile="w95"] .tile--active:active { box-shadow: var(--w95-down); }
+  html[data-stile="w95"] .tile--active .tile-bottom { color: var(--l-link); }
+  html[data-stile="w95"] .tile--active .tile-bottom::after { background: var(--l-hi); }
+  html[data-stile="w95"] :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn) {
+    background: var(--l-card); color: var(--text); border: 0; box-shadow: var(--w95-up); text-shadow: none; font-weight: 700; }
+  html[data-stile="w95"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn):hover { background: var(--l-soft2); color: var(--text); }
+  html[data-stile="w95"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-tab):active { box-shadow: var(--w95-down); }
+  html[data-stile="w95"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="w95"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
+  html[data-stile="w95"] .ed-seg { border: 0; box-shadow: var(--w95-up); }
+  html[data-stile="w95"] .ed-seg button { background: var(--l-card); color: var(--text); }
+  html[data-stile="w95"] .ed-seg button.is-on { background: var(--l-acc); color: var(--l-onacc); box-shadow: var(--w95-down); }
+  html[data-stile="w95"] :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) {
+    background: #fff; border: 0; box-shadow: var(--w95-down); color: #000; }
+  html[data-stile="w95"].fru-scuro :is(.g3-input, .ed-input, .ed-field input:not([type=checkbox]):not([type=radio]):not([type=color]), .ed-field select, .ed-field textarea, select) { background: #1e1e1e; color: var(--text); }
+
+  /* Windows: le scritte direttamente sullo sfondo (blu o verde acqua) sono bianche. */
+  html:is([data-stile="w7"], [data-stile="w95"]) :is(.progress, .progress *, .keyboard-note, .menu-head .eyebrow) { color: #fff; }
 
   /* In comune (chiaro e scuro): campi e scelte leggibili, segno del campo attivo nel colore dello stile. */
   html.fru-chiaro { color-scheme: light; }

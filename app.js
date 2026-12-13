@@ -85,7 +85,7 @@
   }
 
   /* ---------- Pacchetto dei quiz ---------- */
-  const PACK_FILES = /\.(txt|json|html?|png|jpe?g|gif|webp)$/i;
+  const PACK_FILES = /\.(txt|json|html?|png|jpe?g|gif|webp|mp3|m4a|wav|ogg|mp4|webm)$/i;
   const okPath = p => typeof p === "string" && /^(quiz|test)\//.test(p) && !/(^|\/)\.\.(\/|$)/.test(p) && PACK_FILES.test(p);
   const urlOf = p => p.split("/").map(encodeURIComponent).join("/");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));

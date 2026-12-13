@@ -1,5 +1,4 @@
 [
-    "anime/anime.txt",
     "atempo/atempo.txt",
     "categorie/categorie.txt",
     "descritti/descritti.txt",
@@ -17,9 +16,13 @@
     "sbaglia/sbaglia.txt",
     "scossa/scossa.txt",
     "settesecondi/settesecondi.txt",
-    "squadre/Chi è？ Prova： 1／2.txt",
-    "squadre/Quiz di prova.txt",
+    "squadre/squadre.txt",
+    "squadre/selezioni/Chi è？ Prova： 1／2.txt",
+    "squadre/selezioni/Quiz di prova.txt",
+    "squadre/_vecchi/Chi è？ Prova： 1／2.txt",
+    "squadre/_vecchi/Quiz di prova.txt",
     "tolkien/tolkien.txt",
     "top5/top5.txt",
-    "vicino/vicino.txt"
+    "vicino/vicino.txt",
+    "_anime/anime.txt"
 ]

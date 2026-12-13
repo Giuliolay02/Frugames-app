@@ -1,0 +1,25 @@
+== Chi è? Prova: 1/2
+
+1) Due più due?
+* 4
+5
+
+== Quiz di prova
+
+1) Di che colore è il cielo sereno?
+Verde
+* Azzurro
+Rosso
+Giallo
+
+2) Quante zampe ha un ragno?
+6
+* 8
+10
+4
+
+3) Qual è la capitale d'Italia?
+Milano
+Napoli
+* Roma
+Torino

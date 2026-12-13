@@ -3,6 +3,73 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.8 — 13 dicembre 2026
+- Sul telefono, nel browser, la pagina e le finestre dell'editor non finiscono più sotto la
+  barra dell'indirizzo: l'altezza segue lo schermo che si vede davvero.
+- Cose descritte male e Anime descritti male: niente più barra di scorrimento negli indizi; se
+  non stanno, indizi e risposta si rimpiccioliscono quanto basta (sugli schermi bassi sparisce
+  anche "Di cosa si tratta?").
+- Top 5: domanda e risposte non escono più dal riquadro (nomi lunghi su due righe): si
+  rimpiccioliscono quanto basta.
+- Top 5: sotto le risposte c'è una casella dove scrivere una risposta; "Controlla" (o Invio) dice
+  se è nella top 5 e al posto giusto la sblocca. "👁 Mostra i valori" fa vedere tutti i valori
+  (es. i milioni di turisti) prima di indovinare i nomi.
+- Jeopardy, Logic e Passaparola: le sottocartelle dei file si chiamano "Cartelle" (non categorie).
+- Partita salvata in tutti i giochi: riaprendo il gioco compare "▶ Riprendi la partita salvata".
+- Anime descritti male è diventato la categoria "Anime" di Cose descritte male (il gioco a parte non c'è più).
+- Domande secche funziona come Dinne 20: un file con le categorie (i vecchi quiz) e i gruppi;
+  nelle sessioni si sceglie "Tutte le categorie" o un gruppo.
+- Scelta dei giocatori: "👤 Da soli" o "👥 A squadre", con il nome della squadra e chi la compone.
+- Pausa: CTRL in tutti i giochi a tempo (anche Passaparola e Avanti un altro).
+- Rebus: si scelgono i giocatori e si danno i punti con + e −.
+- Sessioni: anche Dinne 20 ha la scelta dell'ordine delle domande.
+- Carriere: la foto è legata al personaggio (riga FOTO:), non più all'ordine.
+- Logic puzzle: nell'editor "Altre risposte valide" è un campo a parte.
+- Jeopardy: niente scheda "Categorie": "🏷️ Rinomina una categoria" è nelle Domande sfuse.
+- Dinne 20, Avanti un altro, Cose descritte male: "Categorie complete" ora si chiama "Quiz completi".
+- Risposte dinamiche: nel modulo "⬇ Usa questa risposta" mette nei campi la risposta trovata;
+  "⚙ Opzioni" parte chiusa.
+- Jeopardy e Logic puzzle: le bozze si aprono sul tabellone invece che sull'elenco.
+- Nuovi stili "🪟 Windows 7" e "💾 Windows 95" (chiari o scuri) in "🎨 Stile e colori".
+- Top 5: pari merito oltre il 5° (righe 6, 7…): valgono anche loro, si vede quello indovinato e gli
+  altri compaiono alla fine come curiosità; con la risposta dinamica si prendono da soli.
+- Risposte dinamiche: "Modello della risposta" per scrivere la risposta come vuoi con le colonne
+  della tabella, es. {Calciatore} ({Da} → {A}, {Anno}).
+- Top 5: la classifica può essere dinamica, tutta o solo alcune posizioni.
+- In alto c'è un solo pulsante "←", che porta alla pagina precedente (editor, sessioni e giochi):
+  nei giochi "← Giocatori", "← Tabelloni", "← Categorie"… e solo dalla prima schermata "← Menù gioco".
+  Tolti "Altro Jeopardy", "Puzzle", "Ruote", "Quiz" e "Giocatori" in alto.
+- Nuovo file "GIOCHI - DETTAGLI.txt": regole, impostazioni ed editor di tutti i giochi, con le
+  differenze tra un gioco e l'altro.
+- Jeopardy: nelle domande e nelle risposte si possono mettere foto, audio e video (nell'editor
+  "Carica file…"; i file vanno in quiz/jeopardy/_media/).
+- Sessioni: aprendo "🎉 Sessioni" si vede sempre l'elenco; la sessione iniziata ha "▶ in corso" e
+  il suo "▶ Avvia" chiede se continuarla o ricominciarla da capo.
+- Sessioni: l'elenco "Gioco da aggiungere" è in ordine alfabetico.
+- Sessioni: aprendo l'editor con "✎ Modifica questo" o "+ Nuovo" in alto c'è solo "← Sessione"
+  (anche il tasto Indietro torna lì): niente più "← Menù" che farebbe perdere le modifiche.
+- Editor: "☑ Seleziona tutte" / "☐ Deseleziona tutte" dove si spuntano le domande (anche nella
+  finestra "Aggiungi da tutte le domande"); sul PC MAIUSC+clic spunta anche tutte quelle in mezzo.
+- Top 5: per ogni risposta si possono scrivere altre risposte valide (campo "Altre risposte valide"
+  nell'editor, o "Nome / altro nome" nel file): la casella "Controlla" accetta anche quelle.
+- Menù dei giochi: tieni premuta una tessera e trascinala per cambiare l'ordine dei giochi, come le
+  icone del telefono: la tessera si solleva e segue il dito, le altre scivolano al loro posto. Il nuovo ordine resta (quiz/giochi.txt).
+- Logo: passandoci sopra con il mouse non compare più la "mezzaluna" chiara.
+- Nei giochi il pulsante in alto a sinistra si chiama "← Menù gioco".
+- "← Indietro" è grigio sulla prima domanda, quando non si può premere.
+- Avanti un altro: se il giocatore dice la risposta giusta si riparte dalla prima domanda; ogni
+  domanda tiene le sue due risposte sempre dallo stesso lato (non si scambiano dopo un errore).
+- Avanti un altro: la barra ricorda la partita: verdi tutte le caselle fatte bene almeno una volta,
+  rossa la casella più avanti dove si è sbagliato. La casella della domanda attuale è un po' più
+  grande e, passando alla domanda dopo, si ingrandisce con un'animazione mentre la vecchia torna piccola.
+- Rebus: inserite le soluzioni (alcune da confermare).
+- Domande a tempo e Jeopardy: le domande lunghe si rimpiccioliscono invece di avere la barra.
+- Dinne 20 e 7 secondi: il tabellone delle categorie non scorre più sulle finestre basse e sul
+  telefono (tre colonne).
+- Telefono in verticale: il titolo del gioco in alto non è più tagliato (va sotto i pulsanti).
+- Controllati tutti i 16 giochi a 1192×560, 1280×720, 1366×650, 1600×1068, 1068×1600,
+  1920×1080 e 393×873: niente blocchi che si toccano, niente barre di scorrimento.
+
 1.7 — 12 dicembre 2026
 - Avanti un altro: non c'è più "Per vincere": si vince sbagliando di fila tutte le domande della
   categoria. La domanda inizia con le due risposte ("Del Piero o Del Prato. Il capitano della Juve era?").

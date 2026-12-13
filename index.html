@@ -33,7 +33,7 @@
     html { min-height: 100%; font-size: clamp(16px, min(1.05vw, 1.9vh), 48px); overflow-x: clip; }
     body {
       margin: 0;
-      min-height: 100vh;
+      min-height: 100dvh;
       background: radial-gradient(ellipse at 50% -22%, #61358b80 0, transparent 58%),
         radial-gradient(ellipse at 100% 100%, #61358b33 0, transparent 48%), var(--bg);
     }
@@ -43,7 +43,7 @@
     .app {
       width: min(1150px, calc(100% - 48px));
       margin: 0 auto;
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -95,9 +95,10 @@
     .logo-button { display: inline-block; width: clamp(150px, min(26vw, 28vh), 320px); padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 1000px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .logo-float, .logo-tilt, .logo-spin { display: block; transform-style: preserve-3d; }
     .logo-float { position: relative; animation: logo-float 5s ease-in-out infinite; }
+    /* Alone in un piano proprio, spinto indietro: se stesse nello stesso spazio 3D del logo inclinato lo taglierebbe a metà (la "mezzaluna"). */
     /* Il bagliore pulsa con l'opacità di un alone dietro il logo: più leggero che animare il filtro dell'immagine. */
     .logo-float::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; pointer-events: none; z-index: -1;
-      background: radial-gradient(circle, #c99bf0aa 0, #a56be755 38%, transparent 68%); opacity: .25; animation: logo-glow 4s ease-in-out infinite; }
+      background: radial-gradient(circle, #c99bf0aa 0, #a56be755 38%, transparent 68%); opacity: .25; animation: logo-glow 4s ease-in-out infinite; transform: translateZ(-200px) scale(1.2); }
     .logo-tilt { transform: rotateX(var(--logo-x, 0deg)) rotateY(var(--logo-y, 0deg)); transition: transform .22s ease-out; }
     .logo-spin { position: relative; }
     .home-logo { display: block; width: 100%; height: auto; user-select: none; filter: drop-shadow(0 0 10px #ffffff66) drop-shadow(0 0 28px #a56be788); backface-visibility: visible; }
@@ -145,6 +146,13 @@
     .tile-icon { font-size: 2.2rem; line-height: 1; }
     .tile-bottom { margin-top: auto; color: var(--accent); font-weight: 750; }
     .tile--active .tile-bottom { color: #fff; }
+    /* Spostare le tessere (tieni premuto e trascina): niente menù del tasto lungo né selezione del testo. */
+    .tiles .tile { -webkit-touch-callout: none; user-select: none; }
+    /* Come le icone del telefono: quella presa si solleva e segue il dito, le altre scivolano al loro posto. */
+    .tiles.is-sorting { position: relative; }
+    .tiles.is-sorting .tile { transition: none; }
+    .tiles.is-sorting .tile:hover { transform: none; }
+    .tiles .tile.is-dragging { z-index: 2; pointer-events: none; border-color: #fff; box-shadow: 0 18px 40px #000a; opacity: .92; }
     .tile--active .tile-bottom::after { content: ''; display: block; width: 38px; height: 3px; margin-top: 10px; background: var(--brand-red); border-radius: 2px; }
     /* Tanti giochi (menù completo): tessere più compatte, icona nell'angolo e logo più piccolo. */
     .tiles--many .tile { position: relative; padding: 18px 20px; gap: 8px; min-height: 0; }
@@ -161,6 +169,7 @@
     @media (max-height: 860px) and (min-width: 900px) and (orientation: landscape) {
       .app:has(.tiles--many) { padding: 10px 0; }
       .menu:has(.tiles--many) { gap: 14px; }
+      .menu:has(.tiles--many) .play-switch { margin-top: -6px; }   /* sopra restano 8px dal logo */
       .menu:has(.tiles--many) .logo-button { width: clamp(110px, 15vh, 200px); }
       .tiles--many .tile { padding: 13px 16px; gap: 5px; }
       .menu:has(.tiles--many) .menu-footer:empty { display: none; }
@@ -176,6 +185,7 @@
     @media (orientation: landscape) and (max-height: 500px) {
       .app:has(.tiles--many) { padding: 8px 0; }
       .menu:has(.tiles--many) { gap: 8px; }
+      .menu:has(.tiles--many) .play-switch { margin-top: 0; }
       .menu:has(.tiles--many) .logo-button { width: 64px; }
       .menu:has(.tiles--many) .mode-toggle[data-ses="presenter"] { top: 14px !important; right: auto; left: 110px; }
       .tiles.tiles--many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -195,10 +205,11 @@
     .app:has(.game) { width: calc(100% - 40px); padding: 16px 0; height: 100dvh; min-height: 0; }
     .viewport:has(.game), .game { height: 100%; min-height: 0; }
     .game { display: flex; flex-direction: column; gap: 10px; }
-    .game-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .game-top { display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; flex-wrap: wrap; }   /* se non c'è posto il titolo va sotto i pulsanti */
     .game-brand { display: flex; align-items: center; gap: 12px; }
+    .game-brand .plain-button { white-space: nowrap; }   /* «← Menù gioco» sempre su una riga */
     .game-logo { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 0 6px #b481df55); }
-    .progress { color: var(--muted); font-weight: 750; letter-spacing: .08em; font-size: .88rem; text-transform: uppercase; }
+    .progress { margin-left: auto; text-align: right; color: var(--muted); font-weight: 750; letter-spacing: .08em; font-size: .88rem; text-transform: uppercase; }
     .progress strong { color: var(--text); font-size: 1.2em; }
     .game-panel, .finish { background: linear-gradient(145deg, #39204e, #20132d 65%); border: 1px solid #73518e; border-radius: 24px; box-shadow: var(--shadow); }
     .game-panel {
@@ -227,7 +238,8 @@
     .nav-button--prev { justify-self: start; }
     .nav-button--next { justify-self: end; background: #b52a20; border-color: #f27f73; }
     .nav-button--next:hover { background: #dd3224; border-color: #ffb3a8; }
-    .nav-button:disabled { opacity: .35; cursor: default; }
+    /* Pulsante che ora non fa nulla (es. "← Indietro" alla prima domanda): grigio. */
+    .nav-button:disabled, .nav-button:disabled:hover { opacity: .45; cursor: default; filter: grayscale(1); }
     .keyboard-note { color: var(--muted); text-align: center; font-size: .85rem; }
     /* Riga titolo + scelta dell'ordine (Default / A→Z / Z→A) sopra gli elenchi di quiz. */
     .fru-order-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
@@ -404,8 +416,8 @@
     .at-pause-label { align-self: center; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #f6c61b; }
     .jp-q-text.at-done { color: #8ff0b7; }
     /* Domande a tempo: domanda grande, riquadro della risposta piccolo. */
-    #at-main .jp-q-text { font-size: clamp(2rem, 5.2vw, 4.6rem); line-height: 1.15; }
-    #at-main .jp-q-answer { font-size: clamp(1.8rem, 4vw, 3.4rem); }
+    #at-main .jp-q-text { font-size: calc(clamp(2rem, 5.2vw, 4.6rem) * var(--q-k, 1)); line-height: 1.15; }
+    #at-main .jp-q-answer { font-size: calc(clamp(1.8rem, 4vw, 3.4rem) * var(--q-k, 1)); }
     #at-main .jp-q-answer.is-shown { padding: 6px 30px 12px; border-radius: 16px; }
 
     /* Domande secche: domanda grande in alto, riquadri delle risposte più bassi. */
@@ -491,14 +503,20 @@
     .sb-clock.is-low { color: #ff6b5b; animation: sbBlink 1s steps(2) infinite; }
     .sb-count { font-size: clamp(1.2rem, 3vh, 2rem); color: var(--muted); }
     .sb-count b { color: var(--text); font-size: 1.4em; }
-    .sb-bar { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(2px, .4vw, 6px); width: min(100%, 1400px); }
+    .sb-bar { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(4px, .6vw, 9px); width: min(100%, 1400px); }
     .sb-step { display: grid; place-items: center; min-height: clamp(26px, 4.6vh, 44px); border-radius: 8px; background: #ffffff14; border: 2px solid #ffffff26; color: var(--muted); font-size: clamp(.65rem, 1.1vw, .95rem); font-weight: 700; transition: background .25s, transform .25s; }
     .sb-bar--thin .sb-step { min-height: 22px; border-radius: 4px; }
     .sb-step.is-done { background: linear-gradient(180deg, #57e389, #26a269); border-color: #8ff0a4; color: #06240f; }
-    .sb-step.is-now { border-color: #fff; color: #fff; transform: scale(1.08); }
+    /* La domanda attuale: casella un po' più grande (non tocca le vicine). Quando si passa alla dopo, la nuova cresce e la vecchia torna piccola. */
+    .sb-step.is-now { color: #fff; transform: scale(1.15); position: relative; z-index: 1; }
+    .sb-step.is-now.sb-grow { animation: sbGrow .35s cubic-bezier(.2,.8,.2,1); }
+    .sb-step.sb-shrink { animation: sbShrink .35s cubic-bezier(.2,.8,.2,1); }
+    @keyframes sbGrow { from { transform: scale(1); } }
+    @keyframes sbShrink { from { transform: scale(1.15); } }
     .sb-step.is-last { background: linear-gradient(180deg, #ffd16655, #e5a50a55); border-color: #ffd166; color: #fff; font-size: 1.1em; }
     .sb-step.is-last.is-now { animation: sbPulse 1.1s ease-in-out infinite; }
     .sb-step.is-freeze:not(.is-done) { border-color: #9fdcff; color: #9fdcff; }
+    .sb-bar .sb-step.is-fail { background: linear-gradient(180deg, #ff7b7b, #c01c28); border-color: #ffb3b3; color: #fff; }
     .sb-fzstate { width: 100%; text-align: center; color: #9fdcff; font-weight: 700; }
     .sb-head { flex-wrap: wrap; }
     .sb-clock.is-frozen { color: #9fdcff; text-shadow: 0 0 18px #9fdcffaa; }
@@ -517,7 +535,7 @@
     .sb-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .sb-end.is-won h2 { background: linear-gradient(90deg, #ffd166, #ffffff, #ffd166); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(3rem, 10vw, 7rem); animation: sbPulse 1.4s ease-in-out infinite; }
     @keyframes sbBlink { 50% { opacity: .45; } }
-    @keyframes sbPulse { 50% { transform: scale(1.06); } }
+    @keyframes sbPulse { 50% { transform: scale(1.24); } }
     @keyframes sbGlow { 50% { box-shadow: 0 0 36px #9fdcff88; } }
     @keyframes sbGold { 50% { box-shadow: 0 0 40px #ffd166aa; } }
     @keyframes sbShake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -534,10 +552,12 @@
     .tk-panel { justify-content: center; align-items: center !important; gap: clamp(16px, 3vh, 30px) !important; text-align: center; }
     .tk-panel > * { margin-left: auto; margin-right: auto; }
     /* Top 5 */
-    .t5-panel { justify-content: center; gap: clamp(12px, 2.4vh, 22px) !important; }
-    .t5-q { text-align: center; font-size: clamp(1.4rem, 3.4vw, 2.5rem); font-weight: 900; line-height: 1.2; }
-    .t5-list { display: flex; flex-direction: column; gap: clamp(6px, 1.2vh, 12px); width: min(100%, 980px); margin: 0 auto; perspective: 900px; }
-    .t5-row { display: grid; grid-template-columns: 3.2em 1fr auto 4.6em; align-items: center; gap: 14px; padding: clamp(8px, 1.6vh, 14px) 18px; border-radius: 14px; border: 2px solid #8b66a9; background: #2a1840; color: #fff; font: inherit; font-size: clamp(1.1rem, 2.4vw, 1.7rem); text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
+    /* --br-k (brFit): domanda e righe si rimpiccioliscono quanto basta perché stiano nel riquadro. */
+    .t5-panel { justify-content: center; gap: calc(clamp(12px, 2.4vh, 22px) * var(--br-k, 1)) !important; overflow: hidden; }
+    .t5-q { text-align: center; font-size: calc(clamp(1.4rem, 3.4vw, 2.5rem) * var(--br-k, 1)); font-weight: 900; line-height: 1.2; }
+    .t5-list { display: flex; flex-direction: column; gap: calc(clamp(6px, 1.2vh, 12px) * var(--br-k, 1)); width: min(100%, max(980px, 48.6rem)); margin: 0 auto; perspective: 900px; }
+    .t5-tie { margin-top: 4px; text-align: center; color: #e7dcf0; font-weight: 700; font-size: clamp(.85rem, 1.4vw, 1.15rem); }
+    .t5-row { display: grid; grid-template-columns: 3.2em 1fr auto 4.6em; align-items: center; gap: 14px; padding: calc(clamp(8px, 1.6vh, 14px) * var(--br-k, 1)) 18px; border-radius: 14px; border: 2px solid #8b66a9; background: #2a1840; color: #fff; font: inherit; font-size: calc(clamp(1.1rem, 2.4vw, 1.7rem) * var(--br-k, 1)); text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
     .t5-row:not(:disabled):hover { transform: translateX(4px); border-color: #fff; }
     .t5-row:disabled { cursor: default; }
     .t5-row.is-open { background: linear-gradient(90deg, #61358b, #3a2156); border-color: #c9a7e6; }
@@ -548,6 +568,13 @@
     .t5-value { font-size: .7em; font-weight: 700; opacity: .8; text-align: right; }
     .t5-pts { justify-self: end; padding: 3px 10px; border-radius: 999px; background: #ffffff1a; font-size: .6em; font-weight: 900; white-space: nowrap; }
     @media (max-width: 780px) { .t5-row { grid-template-columns: 2.4em 1fr 4em; } .t5-value { display: none; } }
+    /* Casella per scrivere la risposta + "Mostra i valori". */
+    .t5-guess { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(10px * var(--br-k, 1)); font-size: calc(1rem * var(--br-k, 1)); }
+    .t5-input { font: inherit; font-weight: 700; padding: .5em .9em; border-radius: 12px; border: 2px solid #8b66a9; background: #1d1029; color: #fff; width: min(100%, 22em); min-width: 0; }
+    .t5-guess .plain-button { font-size: 1em; }
+    .t5-msg { flex-basis: 100%; text-align: center; min-height: 1.3em; font-weight: 800; color: var(--muted); }
+    .t5-msg.is-ok { color: #8ff0b7; }
+    .t5-msg.is-no { color: #ff9c8f; }
     /* Passaparola */
     .pp-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px !important; }
     .pp-main { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 28px; }
@@ -646,6 +673,9 @@
     .pick-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 900; font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
     .pick-name small { font-size: .75rem; font-weight: 700; opacity: .7; }
     .pick-go { flex: none; font-weight: 900; font-size: .85rem; padding: 6px 12px; border-radius: 999px; background: #0003; }
+    .br-members { margin-top: 4px; font-size: .9em; }
+    .pick-resume { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 auto 14px; }
+    .pick-resume small { font-size: .75em; font-weight: 600; opacity: .9; }
     .order-pick { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-weight: 800; }
     .order-pick .is-on { background: #f6c61b; color: #2a1a05; border-color: #ffe27a; }
     .tk-name { font-size: clamp(2.6rem, 8vw, 6rem); font-weight: 900; letter-spacing: .04em; line-height: 1; }
@@ -718,10 +748,14 @@
     .jp-mc li { display: flex; align-items: center; gap: .6em; padding: .4em .7em; border-radius: 14px; background: #ffffff10; border: 1px solid #ffffff2e; font-weight: 750; }
     .jp-mc-l { flex: none; width: 1.75em; height: 1.75em; border-radius: 50%; display: grid; place-items: center; background: #f6c61b; color: #2a1a05; font-weight: 900; }
     .jp-q-from { margin-left: .5em; padding: 2px 10px; border-radius: 999px; background: #ffffff1c; font-size: .85em; }
-    .jp-q-text { flex: 1; min-height: 0; width: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: clamp(1.5rem, 3.4vw, 3.1rem); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+    .jp-q-text { flex: 1; min-height: 0; width: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(clamp(1.5rem, 3.4vw, 3.1rem) * var(--q-k, 1)); font-weight: 800; line-height: 1.25; text-wrap: balance; }
     .jp-q-text p, .jp-q-answer p { margin: .15em 0; }
     .jp-q-text img, .jp-q-answer img { max-width: 100%; max-height: 38vh; height: auto; object-fit: contain; border-radius: 10px; }
     .jp-q-text iframe, .jp-q-answer iframe { max-width: 100%; border: 0; border-radius: 10px; }
+    .jp-media { margin-top: 12px; width: 100%; display: flex; justify-content: center; }
+    .jp-media img, .jp-media video { max-width: 100%; max-height: 42vh; border-radius: 12px; }
+    .jp-q-answer .jp-media img, .jp-q-answer .jp-media video { max-height: 26vh; }
+    .jp-media audio { width: min(100%, 520px); }
     .jp-q-answer { flex: none; max-width: 100%; max-height: 40%; overflow: auto; font-size: clamp(1.3rem, 2.8vw, 2.5rem); font-weight: 900; line-height: 1.2; }
     .jp-q-answer.is-shown { background: #1f9d5530; border: 2px solid #8ff0b7; border-radius: 16px; padding: 8px 30px 12px; animation: opt-pop .5s ease-out; }
     .jp-q-label { letter-spacing: .2em; text-transform: uppercase; font-weight: 850; color: #8ff0b7; font-size: .85rem; margin-bottom: 4px; }
@@ -742,13 +776,21 @@
     /* ===== Giochi 5-7 ===== */
     .br-panel { padding: 16px clamp(16px, 3vw, 36px) !important; }
     .br-main { flex: 1; min-height: 0; width: 100%; max-width: max(1050px, 52.1rem); margin: 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 12px; overflow: auto; padding: 14px 26px; box-sizing: border-box; }   /* il padding lascia spazio al bagliore dell'indizio attuale (overflow lo taglierebbe) */
-    .br-main > .jp-q-answer { align-self: center; text-align: center; }
-    .br-clue { display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-radius: 14px; background: #ffffff0d; border: 2px solid #73518e; font-size: clamp(1.1rem, 2.4vw, 2rem); font-weight: 700; line-height: 1.25; transition: background .3s, border-color .3s; }
+    /* --br-k (brFit): rimpicciolisce indizi e risposta quanto basta perché stiano tutti, senza barra di scorrimento. */
+    .br-main { gap: calc(12px * var(--br-k, 1)); padding-block: calc(14px * var(--br-k, 1)); overflow: hidden; }
+    .br-main > .jp-q-answer.is-shown { padding: calc(8px * var(--br-k, 1)) 30px calc(12px * var(--br-k, 1)); }
+    .br-main .jp-q-label { font-size: calc(.85rem * var(--br-k, 1)); }
+    /* Schermi bassi (finestra piccola, telefono in orizzontale): via "Di cosa si tratta?", più posto agli indizi. */
+    @media (max-height: 620px) { .br-panel .scossa-question { display: none; } .br-panel { gap: 6px; } }
+    .br-main > .jp-q-answer { align-self: center; text-align: center; max-height: none; overflow: visible; font-size: calc(clamp(1.3rem, 2.8vw, 2.5rem) * var(--br-k, 1)); }
+    .br-clue { display: flex; align-items: center; gap: 16px; padding: calc(14px * var(--br-k, 1)) 20px; border-radius: 14px; background: #ffffff0d; border: 2px solid #73518e; font-size: calc(clamp(1.1rem, 2.4vw, 2rem) * var(--br-k, 1)); font-weight: 700; line-height: 1.25; transition: background .3s, border-color .3s; }
     .br-clue.is-current { background: #61358b; border-color: #fff; box-shadow: 0 0 24px #ffffff22; }
     .br-clue.is-hidden { opacity: .35; font-style: italic; font-weight: 500; }
-    .br-badge { flex: none; padding: 4px 12px; border-radius: 999px; background: #f6c61b; color: #2a1a05; font-weight: 900; font-size: .6em; font-style: normal; white-space: nowrap; }
+    .br-badge { flex: none; padding: calc(4px * var(--br-k, 1)) 12px; border-radius: 999px; background: #f6c61b; color: #2a1a05; font-weight: 900; font-size: .6em; font-style: normal; white-space: nowrap; }
     .br-turn { flex: none; text-align: center; font-size: clamp(1.3rem, 2.8vw, 2.2rem); font-weight: 800; margin-bottom: 14px; }
-    .br-cats { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: minmax(90px, 1fr); gap: 12px; padding: 4px; }
+    .br-cats { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); grid-auto-rows: minmax(clamp(36px, 8vh, 90px), 1fr); gap: 12px; padding: 4px; }   /* righe più basse sulle finestre basse: niente barra */
+    /* Telefono in verticale: tre colonne di categorie, così il tabellone scorre poco o niente. */
+    @media (max-width: 600px) { .br-cats { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: minmax(48px, 1fr); gap: 8px; } .br-cats .br-cat { font-size: .85rem; padding: 4px; } }
     .br-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: clamp(1.05rem, 2vw, 1.6rem); text-align: center; padding: 8px; }
     .br-cat small { font-size: .55em; font-weight: 700; opacity: .7; }
     /* Fondo scuro (non oro come le altre caselle): la scritta è chiara. */
@@ -977,6 +1019,8 @@
       }
       if (invalid.length) throw new Error("Righe TXT non valide: " + invalid.map(n => n + ' ("' + lines[n - 1].trim() + '")').join(", ") + ". Usa: 2) 1833 -> Descrizione del fatto (manca forse la freccia ->?)");
       if (!parsed.length) throw new Error("Nessun personaggio trovato nel file TXT.");
+      // Con le righe FOTO: la foto è legata al personaggio: chi non ce l'ha resta senza (niente più 1.jpg, 2.jpg… per ordine).
+      if (parsed.some(p => p.image)) for (const p of parsed) if (!p.image) p.imageNumber = 0;
       for (const person of parsed) {
         if (person.rounds.every(round => round.length === 0)) throw new Error('Il personaggio "' + person.name + '" non ha fatti validi.');
         for (const round of person.rounds) round.sort((a, b) => chronologicalKey(a.date) - chronologicalKey(b.date) || a.order - b.order);
@@ -1081,7 +1125,7 @@
       return `
         <section class="view game scossa">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${brPlayersButton()}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">Domanda <strong>${step + 1}</strong> / ${scossa.length}</div>
           </div>
           <div class="game-panel scossa-panel">
@@ -1168,7 +1212,7 @@
 
     function navigateScossa(direction) {
       const next = step + direction;
-      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù)
+      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù gioco)
       if (next > scossa.length) return;
       step = next;
       renderFull(direction);
@@ -1296,7 +1340,7 @@
       return `
         <section class="view game g3">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">Il più vicino · <strong>${g3Qs.length}</strong> domande</div>
           </div>
           <div class="game-panel scossa-panel">
@@ -1365,7 +1409,7 @@
       return `
         <section class="view game g3">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button><button class="plain-button" type="button" data-action="g3setup">Giocatori</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">Domanda <strong>${step + 1}</strong> / ${g3Qs.length}</div>
           </div>
           <div class="game-panel scossa-panel">
@@ -1533,7 +1577,7 @@
       }
       if (g3Busy()) return;
       const next = step + direction;
-      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù)
+      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù gioco)
       if (next > g3Qs.length) return;
       step = next;
       renderFull(direction);
@@ -1549,7 +1593,7 @@
     const dataRoot = () => testMode ? "test" : "quiz";
     const QUIZ_FILES = {1: "personaggi/personaggi.txt", 2: "scossa/scossa.txt", 3: "vicino/vicino.txt",
       5: "descritti/descritti.txt", 6: "anime/anime.txt", 7: "categorie/categorie.txt",
-      8: "settesecondi/settesecondi.txt", 9: "tolkien/tolkien.txt", 10: "rebus/rebus.txt", 11: "top5/top5.txt", 15: "atempo/atempo.txt", 16: "sbaglia/sbaglia.txt"};
+      8: "settesecondi/settesecondi.txt", 9: "tolkien/tolkien.txt", 10: "rebus/rebus.txt", 11: "top5/top5.txt", 14: "squadre/squadre.txt", 15: "atempo/atempo.txt", 16: "sbaglia/sbaglia.txt"};
 
     /* Giochi del menù: nomi, descrizioni e ordine si cambiano in quiz/giochi.txt
        ("codice | Nome | Descrizione", una riga per gioco, nell'ordine in cui vanno mostrati). */
@@ -1563,7 +1607,6 @@
       {m: 3, name: "Il più vicino", desc: "Una domanda, una risposta numerica a testa. Chi è più lontano viene eliminato, fino al vincitore."},
       {m: 4, name: "Jeopardy", desc: "Il tabellone con categorie e punti. Scegli quale Jeopardy giocare e sfidatevi a squadre."},
       {m: 5, name: "Cose descritte male", desc: "Tre indizi, dal più difficile al più facile. Prima indovini, più punti prendi."},
-      {m: 6, name: "Anime descritti male", desc: "Una descrizione fatta malissimo, indovina l'anime."},
       {m: 7, name: "Dinne 20", desc: "A turno ognuno sceglie una categoria e ha 2 minuti per rispondere a più domande possibile."},
       {m: 8, name: "7 secondi", desc: "Si sceglie un argomento e ognuno ha 7 secondi per la sua domanda."},
       {m: 9, name: "Antidepressivo o Tolkien", desc: "Un nome strano: è un farmaco o un personaggio di Tolkien?"},
@@ -1583,6 +1626,7 @@
         const line = raw.trim();
         if (!line || line.startsWith("#")) return;
         const [code = "", name = "", ...rest] = line.split("|").map(s => s.trim());
+        if (code.toLowerCase() === "anime") return;   // Anime descritti male ora è la categoria «Anime» di Cose descritte male
         const m = GAME_CODES[code.toLowerCase()];
         if (!m) throw new Error("quiz/giochi.txt, riga " + (i + 1) + ': codice "' + code + '" sconosciuto. Codici validi: ' + Object.keys(GAME_CODES).join(", ") + ".");
         if (games.some(g => g.m === m)) return;
@@ -1666,7 +1710,7 @@
       if (area === "write") edRender(); else if (area === "session") sesRender(); else renderFull(0, false);
     }, true);
 
-    const SINGLE_FILE_GAMES = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 15, 16];
+    const SINGLE_FILE_GAMES = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16];
     let menuPick = null;      // {m, files: [{path, name}]} scelta delle domande in corso
 
     async function listSelections(m) {
@@ -1700,6 +1744,7 @@
       else if (m === 8) shuffleList(ssData);
       else if (m === 9) shuffleList(tkData);
       else if (m === 10) shuffleList(rbData);
+      else if (m === 14) shuffleList(tv.qs);
       else if (m === 16) return;  // Avanti un altro: come Categorie
       else if (brData[m]) shuffleList(brData[m]);
     }
@@ -1710,10 +1755,11 @@
       </div>`;
 
     function menuPickHtml() {
-      const m = menuPick.m, cg = m === 7 || m === 16, file = (path, icon, name, sub, all) => `<button class="pick-file ${all ? "pick-file--all" : ""}" type="button" data-action="gamesrc" data-m="${m}" data-src="${escapeHtml(path)}">
+      const m = menuPick.m, cg = m === 7 || m === 14 || m === 16, file = (path, icon, name, sub, all) => `<button class="pick-file ${all ? "pick-file--all" : ""}" type="button" data-action="gamesrc" data-m="${m}" data-src="${escapeHtml(path)}">
           <span class="pick-icon">${icon}</span><span class="pick-name">${escapeHtml(name)}<small>${sub}</small></span><span class="pick-go">▶ Gioca</span></button>`;
       return `<div class="pick-src"><div class="pick-card">
           <div class="pick-head"><span class="pick-eyebrow">Si gioca a</span><h2>${gameIcon(m)} ${escapeHtml(gameTitle(m))}</h2></div>
+          ${fruResumeHtml(m)}
           ${cg ? "" : orderPickHtml(m)}
           <div class="fru-order-row"><h3 class="pick-sub">${cg ? "Quali categorie?" : "Quali domande?"}</h3>${menuPick.files.length > 1 ? fruOrderHtml() : ""}</div>
           <div class="pick-grid">
@@ -1736,6 +1782,36 @@
       pickBack = null;
       renderFull(-1);
     }
+    // «←» in alto nei giochi (e Esc / tasto Indietro): la schermata precedente del gioco
+    // (tabelloni, giocatori, categorie…); null = si è alla prima schermata e si esce dal gioco.
+    function gameBackStep() {
+      if (step < 0) return null;
+      const m = mode, prova = typeof edProvaOn !== "undefined" && edProvaOn, inSes = !!window.sesInGame?.();
+      const listOk = SERVED && !prova && !inSes;   // in una sessione o in una prova il file è già scelto
+      const ask = text => !text || confirm(text);
+      if (m === 4) return listOk && jpScreen !== "list" ? ["Tabelloni", jpBackToList] : null;
+      if (m === 12) return listOk && lgScreen === "play" ? ["Puzzle", () => { lgScreen = "list"; errorMessage = ""; renderFull(-1); }] : null;
+      if (m === 13) return listOk && ppScreen === "play" ? ["Ruote", () => { ppScreen = "list"; errorMessage = ""; renderFull(-1); }] : null;
+      if (m === 3) return g3InSetup ? null : ["Giocatori", g3OpenSetup];
+      if (m === 16 && sb) {
+        if (sb.phase === "setup") return sbCat === null ? null : ["Categorie", () => { sbCat = null; renderFull(-1, false); }];
+        const playing = sb.phase === "play" || sb.phase === "pause";
+        return ["Categorie", () => { if (!ask(playing && "Interrompere la partita e tornare alle categorie?")) return; sbPrepare(); renderFull(-1, false); }];
+      }
+      if (m === 7 && brCur) return ["Categorie", () => {
+        if (brCur.phase === "ready" || brCur.phase === "confirm") { brCatBack(); return; }
+        if (!ask(brCur.phase === "play" && "Fermare il turno? Le risposte date restano, la categoria conta come giocata.")) return;
+        brCur.phase = "over"; brEndTurn(); }];
+      if (m === 8 && ssCur) return ["Argomenti", () => {
+        if (ssCur.phase === "confirm") { ssCatBack(); return; }
+        if (!ask("Chiudere questo argomento e tornare alla scelta?")) return;
+        ssStopTimer(); ssCatUsed.add(ssCur.c); ssCur = null; ssRefresh(true); }];
+      if (hasPlayers(m) && !brInSetup) return [brListLabel(), brOpenSetup];
+      return null;
+    }
+    const gameBackLabel = () => "← " + (gameBackStep()?.[0] || (window.sesInGame?.() ? "Sessione" : "Menù gioco"));
+    function gameBack() { const b = gameBackStep(); if (b) b[1](); return !!b; }
+
     async function openGame(m, source = null) {
       if (launching || opening) return;
       errorMessage = "";
@@ -1748,13 +1824,12 @@
         return;
       }
       opening = true;
-      const path = dataRoot() + "/" + (m === 4 ? "jeopardy" : m === 12 ? "logic" : m === 13 ? "passaparola" : m === 14 ? "squadre" : QUIZ_FILES[m]);
+      const path = dataRoot() + "/" + (m === 4 ? "jeopardy" : m === 12 ? "logic" : m === 13 ? "passaparola" : QUIZ_FILES[m]);
       try {
         // Il file viene riletto a ogni partita: le modifiche al TXT valgono subito.
         if (m === 4) { await loadJpList(); jpScreen = "list"; }
         else if (m === 12) { await loadLgList(); lgScreen = "list"; }
         else if (m === 13) { await loadPpList(); ppScreen = "list"; }
-        else if (m === 14) { await loadTvList(); tvScreen = "list"; }
         else {
           if (source === null && SINGLE_FILE_GAMES.includes(m)) {
             const files = await listSelections(m);
@@ -1786,7 +1861,7 @@
     const jpSetup = {count: 2, names: [], lock: true};
     const JP_SAVE = "frugames-jeopardy:";
 
-    /* Categorie dei Jeopardy: sottocartelle di quiz/jeopardy, con nome e colore in quiz/jeopardy/_categorie.txt
+    /* Cartelle dei Jeopardy: sottocartelle di quiz/jeopardy, con nome e colore in quiz/jeopardy/_categorie.txt
        ("cartella | Nome | colore"). I file messi direttamente in quiz/jeopardy finiscono in "Altri". */
     let jpGroups = [];        // [{name, color, files: [indici in jpFiles]}]
     const JP_GROUP_COLORS = ["#61358b", "#e3a300", "#2e8b57", "#dd3224", "#1f6fb2", "#c2185b", "#00897b", "#6d4c41"];
@@ -1851,6 +1926,20 @@
       return el.innerHTML.trim();
     }
 
+    // Foto, audio o video del Jeopardy: "{media: nome.mp3}" nel testo della domanda o della risposta; il file sta in <dati>/jeopardy/_media/.
+    const JP_MEDIA = /\s*\{media:\s*([^{}]+?)\s*\}/i;
+    const JP_MEDIA_KIND = {jpg: "img", jpeg: "img", png: "img", gif: "img", webp: "img", mp3: "audio", m4a: "audio", wav: "audio", ogg: "audio", mp4: "video", webm: "video"};
+    function jpTakeMedia(s) {
+      const m = String(s || "").match(JP_MEDIA);
+      return m ? [s.replace(m[0], "").trim(), m[1]] : [String(s || ""), ""];
+    }
+    function jpMediaHtml(name) {
+      const kind = name && !/[\\/]|^\./.test(name) ? JP_MEDIA_KIND[name.split(".").pop().toLowerCase()] : null;
+      if (!kind) return "";
+      const src = escapeHtml(dataRoot() + "/jeopardy/_media/" + encodeURIComponent(name));
+      return `<div class="jp-media">${kind === "img" ? `<img src="${src}" alt="">` : kind === "audio" ? `<audio src="${src}" controls preload="auto"></audio>` : `<video src="${src}" controls preload="auto" playsinline></video>`}</div>`;
+    }
+
     function parseJeopardy(text, name) {
       let title = jpTitleOf(name);
       const cats = [];
@@ -1883,7 +1972,8 @@
             if (parts.length < 3) throw new Error("Riga " + (i + 1) + ' di "' + name + '": usa punti | domanda | risposta.');
             // "[Sport] domanda": domanda presa da un'altra categoria (di solito nel Bonanza).
             const from = parts[1].match(/^\[(.+?)\]\s*(.*)$/);
-            current.items.push({points: parseInt(parts[0], 10) || (current.items.length + 1) * 100, from: from ? from[1].trim() : "", q: escapeHtml(from ? from[2] : parts[1]), a: escapeHtml(parts.slice(2).join(" | "))});
+            const [q, qm] = jpTakeMedia(from ? from[2] : parts[1]), [a, am] = jpTakeMedia(parts.slice(2).join(" | "));
+            current.items.push({points: parseInt(parts[0], 10) || (current.items.length + 1) * 100, from: from ? from[1].trim() : "", q: escapeHtml(q), a: escapeHtml(a), qm, am});
           } else throw new Error("Riga " + (i + 1) + ' di "' + name + '" non valida ("' + line + '"). Usa: punti | domanda | risposta');
         });
       }
@@ -1994,7 +2084,7 @@
 
     function jpTop(right) {
       return `<div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${jpScreen !== "list" ? `<button class="plain-button" type="button" data-action="jplist">Altro Jeopardy</button>` : ""}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${right}</div>
           </div>`;
     }
@@ -2089,10 +2179,10 @@
         </div>`;
       return `<div class="jp-q">
           <div class="scossa-cat">${escapeHtml(jp.cats[c].name)} · ${item.points}${item.from ? `<span class="jp-q-from">${escapeHtml(item.from)}</span>` : ""}</div>
-          <div class="jp-q-text">${jpFormatQ(item.q)}</div>
-          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || "—"}` : ""}</div>
+          <div class="jp-q-text">${jpFormatQ(item.q)}${jpMediaHtml(item.qm)}</div>
+          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || (item.am ? "" : "—")}${jpMediaHtml(item.am)}` : ""}</div>
           <div class="jp-q-bar">
-            ${revealed ? "" : `<button class="plain-button confirm" type="button" data-action="jpreveal">Mostra risposta<span class="key-hint"> (Spazio)</span></button>`}
+            ${revealed ? "" : `<button class="plain-button confirm" type="button" data-action="jpreveal">Mostra risposta<span class="key-hint"> (Ctrl)</span></button>`}
             <button class="plain-button" type="button" data-action="jpclose">← Torna al tabellone (Esc)</button>
           </div>
         </div>`;
@@ -2189,7 +2279,7 @@
     const brData = {5: [], 6: [], 7: [], 11: [], 14: [], 15: []};
     let brPlayers = [];       // [{name, score}]
     let brInSetup = true;
-    const brSetup = {count: 3, names: []};
+    const brSetup = {count: 3, names: [], members: [], teams: false};
     let brStates = [];        // giochi 5-6: per ogni titolo {shown, revealed}
     let brTurn = 0;           // gioco 7: giocatore di turno
     let brCatUsed = new Set();
@@ -2251,11 +2341,13 @@
     let brTimer = null;
     const isBr = m => m >= 5 && m <= 7;
     // Giochi con la gestione dei giocatori e dei punti di questa sezione (Il più vicino e Jeopardy hanno la loro).
-    const hasPlayers = m => m === 1 || m === 2 || isBr(m) || m === 8 || m === 11 || m === 14 || m === 15;
+    const hasPlayers = m => m === 1 || m === 2 || isBr(m) || m === 8 || m === 10 || m === 11 || m === 14 || m === 15;
     // Team vs Team e Domande a tempo si giocano a squadre: hanno un elenco separato da quello dei giocatori.
     const isTeams = m => m === 14 || m === 15;
-    const brUnit = () => isTeams(mode) ? "Squadra" : "Giocatore";
-    const brListLabel = () => isTeams(mode) ? "Squadre" : "Giocatori";
+    // Negli altri giochi si sceglie "Da soli" o "A squadre" (nome della squadra + chi la compone, solo per te).
+    const brTeamMode = () => isTeams(mode) || brSetup.teams;
+    const brUnit = () => brTeamMode() ? "Squadra" : "Giocatore";
+    const brListLabel = () => brTeamMode() ? "Squadre" : "Giocatori";
     let brKind = "players";
     const brOther = {players: [], teams: []};
     function brSwitchKind(m) {
@@ -2277,7 +2369,7 @@
       brPlayers.forEach(p => { p.score = 0; });
       brStates = isBr(mode) && mode !== 7 ? brItems().map(() => ({shown: 1, revealed: false})) : [];
       brTurn = 0; brCatUsed = new Set(); brCur = null;
-      if (mode === 11) { t5Open = brItems().map(() => new Set()); t5Last = []; }
+      if (mode === 11) { t5Open = brItems().map(() => new Set()); t5Last = []; t5Vals = new Set(); t5Said = brItems().map(() => ({})); }
       brStopTimer();
     }
 
@@ -2285,6 +2377,7 @@
       if (mode === 1) return people.length * 5 - 1;
       if (mode === 2) return scossa.length - 1;
       if (mode === 7 || mode === 8 || mode === 15) return 0;
+      if (mode === 10) return rbData.length - 1;
       return brItems().length - 1;
     }
 
@@ -2315,7 +2408,7 @@
 
     function brTop(right) {
       return `<div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${brInSetup ? "" : `<button class="plain-button" type="button" data-action="brsetup">${brListLabel()}</button>`}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${right}</div>
           </div>`;
     }
@@ -2323,6 +2416,7 @@
     function brNamesHtml() {
       return Array.from({length: brSetup.count}, (_, i) => `<label>${brUnit()} ${i + 1}
           <input class="g3-input" type="text" data-brname="${i}" value="${escapeHtml(brSetup.names[i] || "")}" placeholder="${brUnit()} ${i + 1}" autocomplete="off" ${i === 0 ? "data-focus" : ""}>
+          ${brTeamMode() ? `<input class="g3-input br-members" type="text" data-brmembers="${i}" value="${escapeHtml(brSetup.members[i] || "")}" placeholder="Chi gioca (es. Anna, Luca)" autocomplete="off">` : ""}
         </label>`).join("");
     }
 
@@ -2332,7 +2426,10 @@
           ${brTop(escapeHtml(gameTitle(mode)))}
           <div class="game-panel scossa-panel">
             <div class="g3-setup">
-              <h2>${isTeams(mode) ? "Quante squadre?" : "Quanti giocatori?"}</h2>
+              ${isTeams(mode) || window.sesInGame?.() ? "" : `<div class="order-pick"><span>Si gioca:</span>
+                <button class="plain-button ${brSetup.teams ? "" : "is-on"}" type="button" data-action="brteams" data-v="">👤 Da soli</button>
+                <button class="plain-button ${brSetup.teams ? "is-on" : ""}" type="button" data-action="brteams" data-v="1">👥 A squadre</button></div>`}
+              <h2>${brTeamMode() ? "Quante squadre?" : "Quanti giocatori?"}</h2>
               <div class="g3-count">
                 <button class="g3-round" type="button" data-action="brdec" aria-label="Meno">−</button>
                 <output class="jp-count-value" id="br-count">${brSetup.count}</output>
@@ -2377,7 +2474,6 @@
     }
 
     const brTeamsBar = () => `<div class="jp-teams" id="br-teams">${brPlayersHtml()}</div>`;
-    const brPlayersButton = () => `<button class="plain-button" type="button" data-action="brsetup">${brListLabel()}</button>`;
     function brRefreshTeams() { const el = activeView?.querySelector("#br-teams"); if (el) el.innerHTML = brPlayersHtml(); }
 
     // Giochi 5 e 6: indizi mostrati finora e titolo alla rivelazione.
@@ -2408,7 +2504,7 @@
         <section class="view game br">
           ${brTop(`${escapeHtml(gameTitle(mode))} · <strong>${step + 1}</strong> / ${items.length}`)}
           <div class="game-panel scossa-panel br-panel">
-            <div class="scossa-head">${item.cat ? `<div class="scossa-cat">${escapeHtml(item.cat)}</div>` : ""}<h2 class="scossa-question">${mode === 5 ? "Di cosa si tratta?" : "Quale anime è?"}</h2></div>
+            <div class="scossa-head">${item.cat ? `<div class="scossa-cat">${escapeHtml(item.cat)}</div>` : ""}<h2 class="scossa-question">${mode === 5 && !/^anime$/i.test(item.cat || "") ? "Di cosa si tratta?" : "Quale anime è?"}</h2></div>
             <div class="br-main" id="br-main">${brCluesHtml()}</div>
             <div class="scossa-bar" id="br-bar">${brBarHtml()}</div>
           </div>
@@ -2505,6 +2601,36 @@
       return step >= brItems().length ? brFinishHtml() : brCluesGameHtml();
     }
 
+    // Indizi + risposta: se non stanno nel riquadro, si rimpiccioliscono (fino al 45%) invece di scorrere;
+    // solo se non bastano nemmeno così (telefono in orizzontale) torna la barra di scorrimento.
+    function brFit(view = activeView) {
+      // Anche Top 5: lì si adatta tutto il riquadro (domanda + 5 righe).
+      const main = view?.querySelector(".br-main#br-main, .t5-panel");
+      if (!main) return;
+      const fits = k => { main.style.setProperty("--br-k", k); return main.scrollHeight <= main.clientHeight; };
+      main.style.overflowY = "";
+      if (fits(1)) return;
+      let lo = .45, hi = 1;
+      while (hi - lo > .01) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+      if (!fits(lo)) main.style.overflowY = "auto";
+    }
+    addEventListener("resize", () => brFit());
+    // Testo della domanda (Jeopardy, Domande a tempo): se non sta, si rimpicciolisce (--q-k) invece di scorrere.
+    // Le domande con immagini o video restano come sono.
+    function qFit(view = activeView) {
+      view?.querySelectorAll(".jp-q-text").forEach(el => {
+        if (el.querySelector("img, iframe, video, audio")) return;
+        // In Domande a tempo si rimpicciolisce anche la risposta (la variabile sta sul riquadro), così restano in proporzione.
+        const box = el.closest("#at-main") || el;
+        const fits = k => { box.style.setProperty("--q-k", k); return el.scrollHeight <= el.clientHeight; };
+        if (fits(1)) return;
+        let lo = .3, hi = 1;
+        while (hi - lo > .01) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+        fits(lo);
+      });
+    }
+    addEventListener("resize", () => qFit());
+
     function brRefresh(anim) {
       const main = activeView?.querySelector("#br-main");
       if (!main) { renderFull(1, false); return; }
@@ -2516,6 +2642,7 @@
       } else {
         main.innerHTML = brCluesHtml();
         activeView.querySelector("#br-bar").innerHTML = brBarHtml();
+        brFit();
       }
       brRefreshTeams();
       if (MOTION && anim) (mode === 7 ? main.firstElementChild : main.querySelector(".is-current, .is-shown"))?.animate([{opacity: 0, transform: "translateY(12px)"}, {opacity: 1, transform: "translateY(0)"}], {duration: 380, easing: "cubic-bezier(.2,.8,.2,1)"});
@@ -2524,7 +2651,7 @@
     function brBegin() {
       const names = [...activeView.querySelectorAll("[data-brname]")].map((input, i) => input.value.trim() || `${brUnit()} ${i + 1}`);
       const same = names.length === brPlayers.length;
-      brPlayers = names.map((name, i) => ({name, score: same ? brPlayers[i].score : 0}));
+      brPlayers = names.map((name, i) => ({name, score: same ? brPlayers[i].score : 0, ...(brTeamMode() && String(brSetup.members[i] || "").trim() ? {members: String(brSetup.members[i]).trim()} : {})}));
       brTurn = same ? Math.min(brTurn, brPlayers.length - 1) : 0;
       brInSetup = false;
       if (mode === 15) {
@@ -2549,6 +2676,7 @@
       brInSetup = true;
       brSetup.count = brPlayers.length || brSetup.count;
       brSetup.names = brPlayers.map(p => p.name);
+      brSetup.members = brPlayers.map(p => p.members || "");
       renderFull(-1);
     }
 
@@ -2645,7 +2773,7 @@
       }
       if (mode === 7) return;
       const next = step + direction;
-      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù)
+      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù gioco)
       if (next > brItems().length) return;
       step = next;
       renderFull(direction);
@@ -2830,7 +2958,7 @@
       return `
         <section class="view game tk">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${escapeHtml(gameTitle(9))} · <strong>${step + 1}</strong> / ${tkData.length}</div>
           </div>
           <div class="game-panel scossa-panel tk-panel" id="tk-main">${tkCardHtml()}</div>
@@ -2898,7 +3026,7 @@
       if (err) { sb.err = err; renderFull(0, false); return; }
       if (sbCat === null) return;
       sbUsed.add(sbCat);
-      sb = {phase: "play", target, freeze, frozen: false, left: secs * 1000, since: Date.now(), streak: 0, best: 0, deck: sbDeckIdx(), pos: -1, flash: "", order: sbSetup.order};
+      sb = {phase: "play", target, freeze, frozen: false, left: secs * 1000, since: Date.now(), streak: 0, best: 0, maxFail: -1, deck: sbDeckIdx(), pos: -1, flash: "", order: sbSetup.order};
       if (sb.order === "random") shuffleList(sb.deck);
       sbNext();
       sbRun();
@@ -2908,7 +3036,9 @@
     function sbNext() {
       sb.pos++;
       if (sb.pos >= sb.deck.length) { sb.pos = 0; if (sb.order === "random") shuffleList(sb.deck); }
-      sb.okLeft = Math.random() < .5;
+      // Ogni domanda tiene lo stesso lato per tutta la partita: ricominciando dopo un errore le risposte non si scambiano.
+      sb.sides ??= {};
+      sb.okLeft = sb.sides[sb.deck[sb.pos]] ??= Math.random() < .5;
     }
     function sbRun() {
       sbStop();
@@ -2947,22 +3077,26 @@
       if (sb?.phase !== "play") return;
       const it = sbData[sb.deck[sb.pos]], right = (side === "L") === sb.okLeft;
       if (right && sb.frozen) { sb.flash = it.ok; sb.lostFrozen = true; sbEnd(false); return; }
-      if (right) { sb.streak = 0; sb.flash = it.ok; }
+      // Risposta giusta = errore: la serie torna a zero e si ricomincia dalla prima domanda (sbNext riparte da 0 e, se casuale, rimescola).
+      // sb.maxFail = la casella più avanti dove si è sbagliato (resta rossa nella barra per tutta la partita).
+      sb.moveFrom = sb.streak;   // per l'animazione della barra (solo nel disegno subito dopo)
+      if (right) { sb.maxFail = Math.max(sb.maxFail, sb.streak); sb.streak = 0; sb.flash = it.ok; sb.pos = sb.deck.length - 1; }
       else { sb.streak++; sb.best = Math.max(sb.best, sb.streak); sb.flash = ""; }
       if (sb.streak >= sb.target) { sbEnd(true); return; }
       sbNext();
       renderFull(0, false);
+      sb.moveFrom = -1;
     }
 
     const sbTop = () => `<div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${escapeHtml(gameTitle(16))} · <strong>${sbData.length}</strong> domande</div>
           </div>`;
 
     function sbBarHtml() {
       const n = sb.target, nums = n <= 30;
       return `<div class="sb-bar ${nums ? "" : "sb-bar--thin"}" style="--n: ${n}" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${sb.streak}" aria-label="Risposte sbagliate di fila">
-          ${Array.from({length: n}, (_, i) => `<span class="sb-step ${i < sb.streak ? "is-done" : i === sb.streak ? "is-now" : ""} ${i === n - 1 ? "is-last" : ""} ${i === sb.freeze - 1 ? "is-freeze" : ""}" ${i === sb.freeze - 1 ? `title="Qui si sblocca il FREEZE"` : ""}>${i === n - 1 ? "🏆" : i === sb.freeze - 1 ? "❄" : nums ? i + 1 : ""}</span>`).join("")}
+          ${Array.from({length: n}, (_, i) => `<span class="sb-step ${i < sb.best ? "is-done" : i === sb.maxFail ? "is-fail" : ""} ${i === sb.streak ? "is-now" : ""} ${sb.moveFrom >= 0 && sb.moveFrom !== sb.streak ? (i === sb.streak ? "sb-grow" : i === sb.moveFrom ? "sb-shrink" : "") : ""} ${i === n - 1 ? "is-last" : ""} ${i === sb.freeze - 1 ? "is-freeze" : ""}" ${i === sb.freeze - 1 ? `title="Qui si sblocca il FREEZE"` : ""}>${i === n - 1 ? "🏆" : i === sb.freeze - 1 ? "❄" : nums ? i + 1 : ""}</span>`).join("")}
         </div>`;
     }
 
@@ -3088,24 +3222,13 @@
       ? `<span class="rb-missing">Soluzione non ancora scritta in rebus.txt</span>` : escapeHtml(item.solution);
 
     function rbHtml() {
-      if (step >= rbData.length) {
-        return `
-          <section class="view finish">
-            <div class="eyebrow">${escapeHtml(gameTitle(10))}</div>
-            <h2>Fine!</h2>
-            <p>Avete visto tutti i ${rbData.length} rebus.</p>
-            <div class="finish-actions">
-              <button class="nav-button" type="button" data-action="back">← Torna all'ultimo</button>
-              <button class="nav-button" type="button" data-action="game" data-m="10">Ricomincia</button>
-              <button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "Torna alla sessione" : "Menù giochi"}</button>
-            </div>
-          </section>`;
-      }
+      if (brInSetup) return brSetupHtml();
+      if (step >= rbData.length) return brFinishHtml();
       const item = rbData[step], shown = rbShown[step];
       return `
         <section class="view game rb">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${escapeHtml(gameTitle(10))} · <strong>${step + 1}</strong> / ${rbData.length}</div>
           </div>
           <div class="game-panel scossa-panel rb-panel">
@@ -3113,6 +3236,7 @@
             <div class="jp-q-answer rb-solution ${shown ? "is-shown" : ""}" id="rb-solution">${shown ? `<div class="jp-q-label">Soluzione</div>${rbSolutionHtml(item)}` : ""}</div>
             ${shown ? "" : `<button class="plain-button confirm rb-reveal" type="button" data-action="rbreveal">Mostra la soluzione<span class="key-hint"> (Spazio)</span></button>`}
           </div>
+          ${brTeamsBar()}
           <nav class="nav" aria-label="Navigazione della partita">
             <button class="nav-button nav-button--prev" type="button" data-action="back">← Indietro</button>
             <span class="keyboard-note">Spazio = soluzione · frecce ← →</span>
@@ -3135,7 +3259,7 @@
     // Avanti / indietro semplice tra le schermate (Tolkien e Rebus).
     function navigateSimple(direction, count) {
       const next = step + direction;
-      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù)
+      if (next < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù gioco)
       if (next > count) return;
       step = next;
       renderFull(direction);
@@ -3146,6 +3270,11 @@
        Il punto vale al contrario della posizione: 1° = 5 punti ... 5° = 1 punto. */
     let t5Open = [];          // per ogni domanda: Set delle posizioni sbloccate
     let t5Last = [];          // ultima posizione sbloccata, per i punti dei pulsanti + e −
+    let t5Vals = new Set();   // domande in cui si vedono già tutti i valori ("👁 Mostra i valori")
+    let t5Said = [];          // per ogni domanda: {posizione: nome indovinato} quando è uno dei pari merito
+    // Pari merito: chi ha lo stesso valore (le posizioni 6+ del file valgono per le prime 5 con il loro valore).
+    const t5Val = v => String(v || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const t5NameAt = (q, i) => t5Said[step]?.[i + 1] || q.items[i].name;
     const t5Points = pos => 6 - pos;
 
     function parseTop5(text) {
@@ -3153,12 +3282,16 @@
       let cur = null;
       for (const {line, n} of brLines(text)) {
         const m = line.match(/^==+\s*(.+?)\s*=*$/);
-        if (m) { cur = {q: m[1], items: []}; qs.push(cur); continue; }
+        if (m) { cur = {q: m[1], items: [], tie: []}; qs.push(cur); continue; }
         if (!cur) throw new Error("Riga " + n + ': manca la domanda sopra, ad esempio "== I 5 film più visti".');
         const [pos, name, ...val] = line.split("|").map(s => s.trim());
         const p = Number(pos);
-        if (!(p >= 1 && p <= 5) || !name) throw new Error("Riga " + n + ': usa  posizione (1-5) | risposta | valore  ("' + line + '").');
-        cur.items[p - 1] = {name, value: val.join(" | ")};
+        if (!(Number.isInteger(p) && p >= 1 && p <= 30) || !name) throw new Error("Riga " + n + ': usa  posizione (1-5) | risposta | valore  ("' + line + '").');
+        // "Di María / Di Maria / Angel": la prima è quella mostrata, le altre sono risposte valide in più (" / " con gli spazi, così "AC/DC" resta intero).
+        const [shown, ...alts] = name.split(/\s+\/\s+/);
+        // Dalla 6 in poi: a pari merito (stesso valore) con una delle prime 5, valgono anche loro.
+        if (p > 5) cur.tie.push({name: shown, alts, value: val.join(" | ")});
+        else cur.items[p - 1] = {name: shown, alts, value: val.join(" | ")};
       }
       qs.forEach(q => { for (let i = 0; i < 5; i++) if (!q.items[i]) throw new Error('"' + q.q + '": manca la posizione ' + (i + 1) + "."); });
       if (!qs.length) throw new Error("Nessuna domanda trovata.");
@@ -3171,11 +3304,18 @@
         const pos = i + 1, isOpen = open.has(pos);
         return `<button class="t5-row ${isOpen ? "is-open" : ""} ${t5Last[step] === pos ? "is-last" : ""}" type="button" data-action="t5open" data-pos="${pos}" ${isOpen ? "disabled" : ""}>
             <span class="t5-pos">${pos}°</span>
-            <span class="t5-name">${isOpen ? escapeHtml(it.name) : `<span class="t5-lock">🔒</span>`}</span>
-            <span class="t5-value">${isOpen ? escapeHtml(it.value) : ""}</span>
+            <span class="t5-name">${isOpen ? escapeHtml(t5NameAt(q, i)) : `<span class="t5-lock">🔒</span>`}</span>
+            <span class="t5-value">${isOpen || t5Vals.has(step) ? escapeHtml(it.value) : ""}</span>
             <span class="t5-pts">${ptsLabel(t5Points(pos))}</span>
           </button>`;
-      }).join("");
+      }).join("") + t5TieHtml(q, open);
+    }
+    // Scoperte tutte e 5: i pari merito non mostrati compaiono sotto, come curiosità.
+    function t5TieHtml(q, open) {
+      if (open.size < 5) return "";
+      const shown = new Set(q.items.map((_, i) => t5NameAt(q, i)));
+      const rest = [...q.items, ...(q.tie || [])].filter(it => !shown.has(it.name));
+      return rest.length ? `<div class="t5-tie">🤝 A pari merito anche: ${rest.map(it => escapeHtml(it.name) + (it.value ? ` (${escapeHtml(it.value)})` : "")).join(", ")}</div>` : "";
     }
 
     function t5GameHtml() {
@@ -3186,6 +3326,12 @@
           <div class="game-panel scossa-panel t5-panel">
             <div class="t5-q">${escapeHtml(q.q)}</div>
             <div class="t5-list" id="t5-list">${t5ListHtml()}</div>
+            <div class="t5-guess">
+              <input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
+              <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button>
+              <button class="plain-button" type="button" data-action="t5vals" id="t5-vals">${t5Vals.has(step) ? "🙈 Nascondi i valori" : "👁 Mostra i valori"}</button>
+              <div class="t5-msg" id="t5-msg" aria-live="polite"></div>
+            </div>
           </div>
           ${brTeamsBar()}
           <nav class="nav" aria-label="Navigazione della partita">
@@ -3201,6 +3347,40 @@
       return step >= brItems().length ? brFinishHtml() : t5GameHtml();
     }
 
+    // Risposta scritta: se è una delle 5 (anche solo il cognome, senza accenti) si sblocca quella riga.
+    function t5Guess() {
+      const input = activeView?.querySelector(".t5-input"), msg = activeView?.querySelector("#t5-msg");
+      const said = (input?.value || "").trim(), g = lgNorm(said);
+      if (!input || !g) return;
+      const base = name => lgNorm(name.replace(/\(.*$/, ""));
+      const hit = n => base(n) === g || lgNorm(n) === g || (g.length >= 4 && base(n).includes(g));
+      const q = brItems()[step], open = t5Open[step];
+      const all = [...q.items.map((it, i) => ({...it, pos: i + 1})), ...(q.tie || []).map(it => ({...it, pos: 0}))];
+      const it = all.find(x => [x.name, ...(x.alts || [])].some(hit));
+      const shownAt = it ? q.items.findIndex((_, i) => open.has(i + 1) && t5NameAt(q, i) === it.name) + 1 : 0;
+      // La sua posizione, oppure una libera con lo stesso valore (pari merito).
+      const free = !it || shownAt ? 0 : it.pos && !open.has(it.pos) && !Object.values(t5Said[step]).includes(q.items[it.pos - 1].name) ? it.pos
+        : (q.items.findIndex((x, i) => !open.has(i + 1) && (it.value ? t5Val(x.value) === t5Val(it.value) : i === 4)) + 1);
+      if (!it) { msg.textContent = `«${said}» non è nella top 5.`; msg.className = "t5-msg is-no"; }
+      else if (shownAt) { msg.textContent = `«${said}» è già scoperta: ${shownAt}° posto.`; msg.className = "t5-msg"; }
+      else if (!free) { msg.textContent = `«${said}» è a pari merito, ma quelle posizioni sono già scoperte.`; msg.className = "t5-msg"; }
+      else {
+        if (it.name !== q.items[free - 1].name) t5Said[step][free] = it.name;
+        t5Unlock(free); msg.textContent = `Giusto! «${it.name}» è al ${free}° posto${it.pos === free ? "" : " (pari merito)"}.`; msg.className = "t5-msg is-ok";
+      }
+      input.value = "";
+    }
+    function t5ToggleVals() {
+      if (t5Vals.has(step)) t5Vals.delete(step); else t5Vals.add(step);
+      const list = activeView?.querySelector("#t5-list"), btn = activeView?.querySelector("#t5-vals");
+      if (list) list.innerHTML = t5ListHtml();
+      if (btn) btn.textContent = t5Vals.has(step) ? "🙈 Nascondi i valori" : "👁 Mostra i valori";
+      brFit();
+    }
+    document.addEventListener("keydown", event => {
+      if (event.key === "Enter" && event.target.matches?.(".t5-input")) { event.preventDefault(); t5Guess(); }
+    });
+
     function t5Unlock(pos) {
       if (mode !== 11 || brInSetup || !t5Open[step] || t5Open[step].has(pos)) return;
       t5Open[step].add(pos);
@@ -3209,13 +3389,14 @@
       if (!list) return;
       list.innerHTML = t5ListHtml();
       brRefreshTeams();
+      brFit();
       if (MOTION) list.querySelector(".is-last")?.animate([{transform: "rotateX(90deg)", opacity: .3}, {transform: "rotateX(0)", opacity: 1}], {duration: 450, easing: "cubic-bezier(.2,.8,.2,1)"});
     }
 
     /* ===== GIOCO 12: LOGIC PUZZLE =====
        Griglia di personaggi: si parte con una cella scoperta, il suo indizio aiuta a trovarne altre.
        Si sceglie una cella e si scrive il nome: giusto si sblocca, sbagliato si perde una vita.
-       Puzzle divisi per categoria: sottocartelle di quiz/logic con nome e colore in quiz/logic/_categorie.txt. */
+       Puzzle divisi in cartelle: sottocartelle di quiz/logic con nome e colore in quiz/logic/_categorie.txt. */
     let lgFiles = [];         // [{path, name}]
     let lgGroups = [];        // [{name, color, files: [indici]}]
     let lg = null;            // {path, title, lives, cols, rows, cells: {A1: {answers, name, clue}}, start}
@@ -3288,7 +3469,7 @@
 
     function lgTop(right) {
       return `<div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${lgScreen === "play" && SERVED ? `<button class="plain-button" type="button" data-action="lglist">Puzzle</button>` : ""}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${right}</div>
           </div>`;
     }
@@ -3299,6 +3480,7 @@
           ${lgTop(`${escapeHtml(gameTitle(12))} · <strong>${lgFiles.length}</strong> puzzle`)}
           <div class="game-panel scossa-panel">
             <div class="g3-setup">
+              ${fruResumeHtml(12)}
               <div class="fru-order-row"><h2>Scegli il puzzle</h2>${fruOrderHtml()}</div>
               <div class="jp-list">
                 ${lgGroups.map(g => `<section class="jp-group" style="--group: ${escapeHtml(g.color)}">
@@ -3545,7 +3727,7 @@
       lgRefresh(false);
     }
     /* ===== GIOCO 13: PASSAPAROLA =====
-       Ruote in quiz/passaparola/<categoria>/*.txt ("lettera | definizione | risposta"), categorie in _categorie.txt.
+       Ruote in quiz/passaparola/<cartella>/*.txt ("lettera | definizione | risposta"), cartelle in _categorie.txt.
        Ruota da 21 lettere (senza J, K, W, X, Y) o da 26. Spazio = passaparola (giallo), ↑ = giusto (verde),
        ↓ = sbagliato (rosso). A fine giro il tempo si ferma e si possono correggere le lettere cliccandole. */
     let ppFiles = [];         // [{path, name}]
@@ -3719,7 +3901,7 @@
 
     function ppTop(right) {
       return `<div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${ppScreen === "play" && SERVED ? `<button class="plain-button" type="button" data-action="pplist">Ruote</button>` : ""}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${right}</div>
           </div>`;
     }
@@ -3730,6 +3912,7 @@
           ${ppTop(`${escapeHtml(gameTitle(13))} · <strong>${ppFiles.length}</strong> ruote`)}
           <div class="game-panel scossa-panel">
             <div class="g3-setup">
+              ${fruResumeHtml(13)}
               <div class="fru-order-row"><h2>Scegli la ruota</h2>${fruOrderHtml()}</div>
               <div class="jp-list">
                 ${ppGroups.map(g => `<section class="jp-group" style="--group: ${escapeHtml(g.color)}">
@@ -3788,7 +3971,7 @@
             <button class="nav-button pp-btn pp-btn-ok" type="button" data-action="ppmark" data-r="ok">✓ Giusto <kbd>↑</kbd></button>
             <button class="nav-button pp-btn pp-btn-pass" type="button" data-action="ppmark" data-r="pass">Passaparola <kbd>spazio</kbd></button>
             <button class="nav-button pp-btn pp-btn-ko" type="button" data-action="ppmark" data-r="ko">✗ Sbagliato <kbd>↓</kbd></button>
-            <button class="plain-button" type="button" data-action="pphold">⏸ Pausa</button>
+            <button class="plain-button" type="button" data-action="pphold">⏸ Pausa <kbd>ctrl</kbd></button>
             <button class="plain-button" type="button" data-action="pppeek">${s.peek ? "Nascondi" : "Mostra"} risposta</button>
           </div>`;
       } else {
@@ -3860,11 +4043,13 @@
 
     function parseTv(text, name) {
       const quiz = {title: fileShow(name.replace(/\.txt$/i, "")), qs: []};
-      let cur = null;
+      let cur = null, cat = "";
       for (const {line, n} of brLines(text)) {
         let m;
         if ((m = line.match(/^titolo\s*:\s*(.+)$/i))) { quiz.title = m[1].trim(); continue; }
-        if ((m = line.match(/^\d+\s*\)\s*(.+)$/))) { cur = {q: m[1].trim(), opts: []}; quiz.qs.push(cur); continue; }
+        // "== Categoria": le domande sotto sono di quella categoria (come in Dinne 20).
+        if ((m = line.match(/^==+\s*(.+?)\s*=*$/))) { cat = m[1]; cur = null; continue; }
+        if ((m = line.match(/^\d+\s*\)\s*(.+)$/))) { cur = {q: m[1].trim(), opts: [], cat}; quiz.qs.push(cur); continue; }
         if (!cur) throw new Error("Riga " + n + ': manca la domanda sopra, ad esempio "1) Testo della domanda?" ("' + line + '").');
         const answer = line.replace(/^\*+\s*/, "").trim();
         if (answer) cur.opts.push({text: answer, ok: line.startsWith("*")});
@@ -3915,7 +4100,7 @@
       return `
         <section class="view game jp">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button></div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">${escapeHtml(gameTitle(14))} · <strong>${tvFiles.length}</strong> quiz</div>
           </div>
           <div class="game-panel scossa-panel">
@@ -3974,8 +4159,8 @@
       return `
         <section class="view game scossa tv-game">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${SERVED ? `<button class="plain-button" type="button" data-action="tvlist">Quiz</button>` : ""}${brPlayersButton()}</div>
-            <div class="progress">${escapeHtml(tv.title)} · Domanda <strong>${step + 1}</strong> / ${tv.qs.length}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
+            <div class="progress">${escapeHtml(q.cat || tv.title)} · Domanda <strong>${step + 1}</strong> / ${tv.qs.length}</div>
           </div>
           <div class="game-panel scossa-panel">
             <div class="turn-banner" id="tv-turn">${tvTurnHtml()}</div>
@@ -4321,6 +4506,7 @@
       const main = activeView?.querySelector("#at-main");
       if (!main || atFinished()) { atRun(false); renderFull(1, !!main); return; }
       main.innerHTML = atMainHtml();
+      qFit();
       activeView.querySelector(".progress").innerHTML = atProgress();
       main.querySelector("[data-focus]")?.focus({preventScroll: true});
       brRefreshTeams();
@@ -4391,7 +4577,7 @@
     window.addEventListener("resize", () => fitFacts());
 
     function photoHtml(person, revealed) {
-      const img = revealed && !testMode ? `<img class="portrait-image" src="quiz/personaggi/images/${escapeHtml(person.image || person.imageNumber + ".jpg")}" alt="Ritratto di ${escapeHtml(person.name)}">` : "";
+      const img = revealed && !testMode && (person.image || person.imageNumber) ? `<img class="portrait-image" src="quiz/personaggi/images/${escapeHtml(person.image || person.imageNumber + ".jpg")}" alt="Ritratto di ${escapeHtml(person.name)}">` : "";
       return `<div class="portrait-shell" id="portrait">
         <span class="question-mark" aria-hidden="true">?</span>
         ${img}
@@ -4408,7 +4594,7 @@
       return `
         <section class="view game">
           <div class="game-top">
-            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${window.sesInGame?.() ? "← Sessione" : "← Menù"}</button>${brPlayersButton()}</div>
+            <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-action="menu">${gameBackLabel()}</button></div>
             <div class="progress">Personaggio <strong>${personIndex + 1}</strong> / ${people.length}</div>
           </div>
           <div class="game-panel">
@@ -4524,6 +4710,91 @@
       });
     }
 
+    /* Menù: tieni premuta una tessera (mezzo secondo) e trascinala, come le icone del telefono.
+       Il nuovo ordine si salva in quiz/giochi.txt, che vale su tutti i dispositivi. */
+    let tileDrag = null, tileNoClick = 0;
+    document.addEventListener("pointerdown", event => {
+      const tile = event.target.closest?.(".tiles .tile[data-action=game]");
+      if (!tile || !SERVED || event.button > 0) return;
+      const r = tile.getBoundingClientRect();
+      const d = tileDrag = {tile, x: event.clientX, y: event.clientY, gx: event.clientX - r.left, gy: event.clientY - r.top, on: false};
+      d.timer = setTimeout(() => {
+        d.on = true;
+        tile.classList.add("is-dragging");
+        tile.parentNode.classList.add("is-sorting");
+        tileFollow(d, d.x, d.y);
+        navigator.vibrate?.(30);
+      }, 450);
+    });
+    // La tessera presa sta sotto il dito: posizione voluta meno quella che avrebbe nella griglia (offsetLeft/Top non sentono il transform).
+    function tileFollow(d, x, y) {
+      const box = d.tile.parentNode.getBoundingClientRect();
+      d.tile.style.transform = `translate(${x - d.gx - box.left - d.tile.offsetLeft}px, ${y - d.gy - box.top - d.tile.offsetTop}px) scale(1.06)`;
+    }
+    document.addEventListener("pointermove", event => {
+      const d = tileDrag;
+      if (!d) return;
+      if (!d.on) { if (Math.hypot(event.clientX - d.x, event.clientY - d.y) > 10) { clearTimeout(d.timer); tileDrag = null; } return; }
+      const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(".tiles .tile");
+      if (over && over !== d.tile && over.parentNode === d.tile.parentNode && !over.getAnimations().some(a => a.id === "tile-slide")) {
+        // Le altre tessere scivolano al posto nuovo: si misura prima e dopo e si anima la differenza.
+        const others = [...over.parentNode.children].filter(t => t !== d.tile), before = others.map(t => t.getBoundingClientRect());
+        const list = [...over.parentNode.children];
+        over.parentNode.insertBefore(d.tile, list.indexOf(over) > list.indexOf(d.tile) ? over.nextSibling : over);
+        if (MOTION) others.forEach((t, i) => {
+          const now = t.getBoundingClientRect(), dx = before[i].left - now.left, dy = before[i].top - now.top;
+          if (dx || dy) t.animate([{transform: `translate(${dx}px, ${dy}px)`}, {transform: "none"}], {duration: 220, easing: "cubic-bezier(.2,.8,.2,1)", id: "tile-slide"});
+        });
+      }
+      tileFollow(d, event.clientX, event.clientY);
+    });
+    function tileDrop() {
+      const d = tileDrag;
+      tileDrag = null;
+      if (!d) return;
+      clearTimeout(d.timer);
+      if (!d.on) return;
+      tileNoClick = Date.now();
+      const box = d.tile.parentNode, from = d.tile.style.transform;
+      d.tile.classList.remove("is-dragging");
+      box.classList.remove("is-sorting");
+      d.tile.style.transform = "";
+      // Lasciata, la tessera si posa al suo posto.
+      if (MOTION && from) d.tile.animate([{transform: from}, {transform: "none"}], {duration: 200, easing: "cubic-bezier(.2,.8,.2,1)"});
+      const order = [...box.querySelectorAll(".tile[data-m]")].map(t => Number(t.dataset.m));
+      if (order.join() !== menuGames.map(g => g.m).join()) saveGameOrder(order);
+    }
+    addEventListener("pointerup", tileDrop);
+    addEventListener("pointercancel", tileDrop);
+    // Durante il trascinamento con il dito la pagina non deve scorrere.
+    document.addEventListener("touchmove", event => { if (tileDrag?.on) event.preventDefault(); }, {passive: false});
+    document.addEventListener("contextmenu", event => { if (event.target.closest?.(".tiles .tile")) event.preventDefault(); });
+    // Il clic che arriva lasciando la tessera non deve aprire il gioco.
+    addEventListener("click", event => {
+      if (Date.now() - tileNoClick < 500 && event.target.closest?.(".tiles .tile")) { event.stopPropagation(); event.preventDefault(); }
+    }, true);
+
+    // Riscrive quiz/giochi.txt nel nuovo ordine: commenti e giochi nascosti (#) restano dove sono.
+    async function saveGameOrder(order) {
+      menuGames = order.map(m => menuGames.find(g => g.m === m));
+      const code = m => Object.keys(GAME_CODES).find(k => GAME_CODES[k] === m);
+      try {
+        let text = "";
+        try { text = await fetchText("quiz/giochi.txt"); } catch {}
+        const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "", nl = text.includes("\r\n") ? "\r\n" : "\n";
+        const lines = text ? text.replace(/^\uFEFF/, "").split(/\r?\n/) : [];
+        const lineM = l => !l.trim() || l.trim().startsWith("#") ? 0 : GAME_CODES[l.split("|")[0].trim().toLowerCase()] || 0;
+        const byM = new Map(), slots = new Set();
+        lines.forEach((l, i) => { const m = lineM(l); if (m && !byM.has(m)) { byM.set(m, l); slots.add(i); } });
+        const queue = menuGames.map(g => byM.get(g.m) || `${code(g.m)} | ${g.name} | ${g.desc}`);
+        const out = lines.map((l, i) => slots.has(i) ? queue.shift() : l).concat(queue);
+        await edWrite("quiz/giochi.txt", bom + out.join(nl));
+      } catch (error) {
+        errorMessage = "Non sono riuscito a salvare il nuovo ordine dei giochi: " + (error?.message || error);
+        if (step < 0) renderFull(0, false);
+      }
+    }
+
     function renderFull(direction = 1, animate = true) {
       cancelPreviousAnimations();
       stopG3Timers();
@@ -4539,6 +4810,9 @@
       next.querySelector("[data-focus]")?.focus({preventScroll: true});
       if (previous) previous.classList.add("is-leaving");
       fitFacts(next);
+      brFit(next);
+      qFit(next);
+      prevSync(next);
       if (!previous || !animate || !MOTION) {
         previous?.remove();
         return;
@@ -4631,7 +4905,7 @@
       if (mode === 9) { navigateSimple(direction, tkData.length); return; }
       if (mode === 10) { navigateSimple(direction, rbData.length); return; }
       const nextStep = step + direction;
-      if (nextStep < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù)
+      if (nextStep < 0) return;   // dalla prima domanda indietro non fa nulla (si esce con ← Menù gioco)
       if (nextStep > people.length * 5) return;
       const oldStep = step;
       step = nextStep;
@@ -4778,6 +5052,7 @@
         case "jpclose": jpClose(); break;
         case "jpscore": jpScore(Number(button.dataset.t), Number(button.dataset.sign)); break;
         case "brinc": brSetCount(1); break;
+        case "brteams": brSetup.teams = !!button.dataset.v; renderFull(0, false); break;
         case "brdec": brSetCount(-1); break;
         case "brbegin": brBegin(); break;
         case "brsetup": brOpenSetup(); break;
@@ -4817,9 +5092,11 @@
         case "sbagain": sbPrepare(); renderFull(1, false); break;
         case "rbreveal": rbReveal(); break;
         case "t5open": t5Unlock(Number(button.dataset.pos)); break;
-        case "lgfile": lgChooseFile(Number(button.dataset.i)); break;
+        case "t5guess": t5Guess(); break;
+        case "t5vals": t5ToggleVals(); break;
+        case "lgfile": fruDropGame(12); lgChooseFile(Number(button.dataset.i)); break;
         case "lglist": if (window.edProvaBack?.()) break; lgScreen = "list"; errorMessage = ""; renderFull(-1); break;
-        case "ppfile": ppChooseFile(Number(button.dataset.i)); break;
+        case "ppfile": fruDropGame(13); ppChooseFile(Number(button.dataset.i)); break;
         case "pplist": ppScreen = "list"; errorMessage = ""; renderFull(-1); break;
         case "ppminutes": if (ppSetMinutes(Number(button.dataset.n))) ppRender(); break;
         case "ppminutescustom": if (ppSetMinutes(Number((activeView.querySelector("#pp-min-input")?.value || "").replace(",", ".")))) ppStart(); break;
@@ -4855,7 +5132,8 @@
         case "g3setup": g3OpenSetup(); break;
         case "g3start": g3Start(); break;
         case "g3reset": g3Unaward(g3States[step]); g3RefreshTeams(); g3States[step] = {...newG3State(g3Players.length), answers: [...g3States[step].answers]}; refreshG3(); activeView.querySelector("[data-ans]")?.focus(); break;
-        case "gamesrc": openGame(Number(button.dataset.m), button.dataset.src || dataRoot() + "/" + QUIZ_FILES[Number(button.dataset.m)]); break;
+        case "gameresume": fruResumeGame(Number(button.dataset.m)); break;
+        case "gamesrc": fruDropGame(Number(button.dataset.m)); openGame(Number(button.dataset.m), button.dataset.src || dataRoot() + "/" + QUIZ_FILES[Number(button.dataset.m)]); break;
         case "pickcancel": menuPick = null; renderFull(-1, false); break;
         case "tvfile": tvChooseFile(Number(button.dataset.i)); break;
         case "tvlist": tvScreen = "list"; errorMessage = ""; renderFull(-1); break;
@@ -4876,7 +5154,7 @@
         case "opt": scossaSelect(Number(button.dataset.i)); break;
         case "confirm": scossaConfirm(); break;
         case "revealAll": scossaRevealAll(); break;
-        case "menu": if (window.sesMenu?.() || window.edProvaBack?.()) break; backToMenu(); loadGames(); break;
+        case "menu": if (gameBack() || window.sesMenu?.() || window.edProvaBack?.()) break; backToMenu(); loadGames(); break;
         case "forward": navigate(1); break;
         case "back": navigate(-1); break;
       }
@@ -4889,6 +5167,7 @@
       if (t.dataset.name !== undefined) g3Setup.names[Number(t.dataset.name)] = t.value;
       if (t.dataset.jpname !== undefined) jpSetup.names[Number(t.dataset.jpname)] = t.value;
       if (t.dataset.brname !== undefined) brSetup.names[Number(t.dataset.brname)] = t.value;
+      if (t.dataset.brmembers !== undefined) brSetup.members[Number(t.dataset.brmembers)] = t.value;
     });
 
     // Domande a tempo: i tempi scritti a mano valgono quando si esce dal campo (o con Invio).
@@ -4924,11 +5203,14 @@
     });
 
     document.addEventListener("keydown", event => {
-      // Domande a tempo: Ctrl da solo mette in pausa / fa ripartire il tempo.
-      if (event.key === "Control" && !event.repeat && !event.target.matches("input,textarea,select") && mode === 15 && step >= 0 && !brInSetup && !launching && !atFinished()) {
-        event.preventDefault();
-        atTogglePause();
-        return;
+      // Pausa: in tutti i giochi a tempo è Ctrl da solo (mette in pausa / fa ripartire).
+      if (event.key === "Control" && !event.repeat && !event.target.matches("input,textarea,select") && step >= 0 && !launching) {
+        if (mode === 15 && !brInSetup && !atFinished()) { event.preventDefault(); atTogglePause(); return; }
+        if (mode === 16 && sb && (sb.phase === "play" || sb.phase === "pause")) { event.preventDefault(); sbTogglePause(); return; }
+        if (mode === 13 && ppScreen === "play" && ppState) {
+          if (ppState.phase === "play") { event.preventDefault(); ppHold(); return; }
+          if (ppState.phase === "pause") { event.preventDefault(); ppResume(); return; }
+        }
       }
       if (launching || step < 0 || event.altKey || event.ctrlKey || event.metaKey || event.target.matches("input,textarea,select")) return;
       if (mode === 3 && g3Busy() && event.key !== "Escape") return;
@@ -4958,7 +5240,6 @@
       if (mode === 16 && sb) {
         const k = event.key;
         if (sb.phase === "play" && (k === "ArrowLeft" || k === "ArrowRight")) { event.preventDefault(); sbPick(k === "ArrowLeft" ? "L" : "R"); return; }
-        if ((sb.phase === "play" || sb.phase === "pause") && k === " ") { event.preventDefault(); sbTogglePause(); return; }
         if ((k === "f" || k === "F") && sbCanFreeze()) { event.preventDefault(); sbFreeze(); return; }
         if (sb.phase === "setup" && k === "Enter") { event.preventDefault(); sbStart(); return; }
         if (k === "ArrowLeft" || k === "ArrowRight" || k === " ") { event.preventDefault(); return; }
@@ -4972,7 +5253,7 @@
       if (mode === 13 && ppScreen === "play" && pp && ppState) {
         const ph = ppState.phase;
         if (ph === "play") {
-          const act = {" ": () => ppMark("pass"), ArrowUp: () => ppMark("ok"), ArrowDown: () => ppMark("ko"), p: ppHold, P: ppHold, r: () => { ppState.peek = !ppState.peek; ppRender(); }, R: () => { ppState.peek = !ppState.peek; ppRender(); }}[event.key];
+          const act = {" ": () => ppMark("pass"), ArrowUp: () => ppMark("ok"), ArrowDown: () => ppMark("ko"), r: () => { ppState.peek = !ppState.peek; ppRender(); }, R: () => { ppState.peek = !ppState.peek; ppRender(); }}[event.key];
           if (act) { event.preventDefault(); act(); return; }
         } else if ((ph === "pause" || ph === "end") && (event.key === " " || event.key === "Enter")) { event.preventDefault(); ppResume(); return; }
         else if (ph === "setup" && (event.key === " " || event.key === "Enter")) { event.preventDefault(); ppStart(); return; }
@@ -5008,7 +5289,7 @@
       }
       if (event.key === "ArrowRight") { event.preventDefault(); navigate(1); }
       if (event.key === "ArrowLeft") { event.preventDefault(); navigate(-1); }
-      if (event.key === "Escape") { event.preventDefault(); if (window.sesMenu?.()) return; backToMenu(); }
+      if (event.key === "Escape") { event.preventDefault(); if (gameBack() || window.sesMenu?.()) return; backToMenu(); }
     });
 
     /* ===== TASTO INDIETRO (browser sul PC, tasto/gesto Indietro sul telefono) =====
@@ -5099,7 +5380,96 @@
       if (!launching) { fruReplaying = true; try { fruBack(); } finally { fruReplaying = false; } fruFwd.push({left, trail: fruTrail.slice()}); }
       setTimeout(() => { if (fruSig() === left) { fruFwd.pop(); setTimeout(fruHistorySync, 0); } else fruHistoryFwd(false); }, 60);
     });
-    for (const type of ["click", "keyup"]) document.addEventListener(type, () => setTimeout(fruHistorySync, 0));
+    // "← Indietro" grigio alla prima domanda (lì non fa nulla).
+    // Scritta del «←» in alto: alcuni giochi ridisegnano solo una parte della schermata.
+    /* ===== PARTITA SALVATA (tutti i giochi tranne Jeopardy, che ha la sua) =====
+       A ogni clic o tasto lo stato del gioco va in localStorage (uno per gioco, quiz veri e test a parte).
+       Riaprendo il gioco compare «▶ Riprendi la partita salvata». I tempi ripartono in pausa. */
+    // Le partite di una sessione hanno un salvataggio a parte (tag della sessione e del gioco): si riprendono solo dalla sessione.
+    const fruGameKey = (m, tag = window.sesSaveTag?.() || "") => "frugames-partita:" + (testMode ? "test:" : "") + tag + m;
+    const BR_VARS = {brPlayers: [() => brPlayers, v => brPlayers = v], brInSetup: [() => brInSetup, v => brInSetup = v], brTurn: [() => brTurn, v => brTurn = v],
+      brKind: [() => brKind, v => brKind = v], brTeams: [() => brSetup.teams, v => brSetup.teams = !!v]};
+    const brDataVar = m => ({data: [() => brData[m], v => brData[m] = v]});
+    const GAME_VARS = {
+      1: {people: [() => people, v => people = v], fileName: [() => fileName, v => fileName = v]},
+      2: {scossa: [() => scossa, v => scossa = v], scStates: [() => scStates, v => scStates = v]},
+      3: {g3Qs: [() => g3Qs, v => g3Qs = v], g3Players: [() => g3Players, v => g3Players = v], g3Scores: [() => g3Scores, v => g3Scores = v],
+        g3States: [() => g3States, v => g3States = v], g3InSetup: [() => g3InSetup, v => g3InSetup = v]},
+      5: {...brDataVar(5), brStates: [() => brStates, v => brStates = v]},
+      7: {...brDataVar(7), brCur: [() => brCur, v => brCur = v], brCatUsed: [() => brCatUsed, v => brCatUsed = v]},
+      8: {ssData: [() => ssData, v => ssData = v], ssCatUsed: [() => ssCatUsed, v => ssCatUsed = v], ssCur: [() => ssCur, v => ssCur = v]},
+      9: {tkData: [() => tkData, v => tkData = v], tkChoice: [() => tkChoice, v => tkChoice = v]},
+      10: {rbData: [() => rbData, v => rbData = v], rbShown: [() => rbShown, v => rbShown = v]},
+      11: {...brDataVar(11), t5Open: [() => t5Open, v => t5Open = v], t5Last: [() => t5Last, v => t5Last = v], t5Vals: [() => t5Vals, v => t5Vals = v], t5Said: [() => t5Said, v => t5Said = v]},
+      12: {lg: [() => lg, v => lg = v], lgState: [() => lgState, v => lgState = v]},
+      13: {pp: [() => pp, v => pp = v], ppState: [() => ppState, v => ppState = v]},
+      14: {tv: [() => tv, v => { tv = v; brData[14] = v.qs; }], tvStates: [() => tvStates, v => tvStates = v]},
+      15: {...brDataVar(15), atSeconds: [() => atSeconds, v => atSeconds = v], atTimes: [() => atTimes, v => atTimes = v], atStatus: [() => atStatus, v => atStatus = v],
+        atCur: [() => atCur, v => atCur = v], atPhase: [() => atPhase, v => atPhase = v], atSince: [() => atSince, v => atSince = v], atPeek: [() => atPeek, v => atPeek = v],
+        atOver: [() => atOver, v => atOver = v], atStarted: [() => atStarted, v => atStarted = v]},
+      16: {sbData: [() => sbData, v => sbData = v], sb: [() => sb, v => sb = v], sbCat: [() => sbCat, v => sbCat = v], sbUsed: [() => sbUsed, v => sbUsed = v]}
+    };
+    const fruGameVars = m => GAME_VARS[m] ? {...(hasPlayers(m) ? BR_VARS : {}), ...GAME_VARS[m]} : null;
+    const fruJson = (k, v) => v instanceof Set ? {$set: [...v]} : v;
+    const fruUnjson = (k, v) => v && typeof v === "object" && Array.isArray(v.$set) && Object.keys(v).length === 1 ? new Set(v.$set) : v;
+    function fruSavedGame(m, tag) { try { const x = JSON.parse(localStorage.getItem(fruGameKey(m, tag)), fruUnjson); return x && x.m === m && x.vars ? x : null; } catch { return null; } }
+    const fruDropGame = (m, tag) => { try { localStorage.removeItem(fruGameKey(m, tag)); } catch {} };
+    function fruSaveGame() {
+      if (area !== "play" || step < 0 || launching || !SERVED) return;
+      const vars = fruGameVars(mode);
+      if (!vars) return;
+      if (activeView?.matches(".finish") || activeView?.querySelector(".finish")) { fruDropGame(mode); return; }   // partita finita
+      if ((mode === 12 && (lgScreen !== "play" || !lg)) || (mode === 13 && (ppScreen !== "play" || !pp)) || (mode === 14 && !tv)) return;
+      // Appena aperto (ancora nella scelta dei giocatori, nessun punto): niente da salvare.
+      if (hasPlayers(mode) && brInSetup && step === 0 && brPlayers.every(p => !p.score)) return;
+      if (mode === 3 && g3InSetup && g3Scores.every(x => !x)) return;
+      const out = {m: mode, step, at: Date.now(), vars: {}};
+      for (const [k, [get]] of Object.entries(vars)) out.vars[k] = get();
+      const extra = window.sesSaveExtra?.();
+      if (extra) out.ses = extra;
+      try { localStorage.setItem(fruGameKey(mode), JSON.stringify(out, fruJson)); } catch {}
+    }
+    addEventListener("pagehide", fruSaveGame);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) fruSaveGame(); });
+    // Testo del pulsante: giocatori e punti, o a che punto era.
+    function fruResumeHtml(m, tag, action = 'data-action="gameresume"') {
+      const x = fruSavedGame(m, tag);
+      if (!x) return "";
+      const pl = x.vars.brPlayers || (x.vars.g3Players || []).map((name, i) => ({name, score: x.vars.g3Scores?.[i] || 0}));
+      const who = pl?.length ? pl.map(p => escapeHtml(p.name) + " " + (Number(p.score) || 0)).join(" · ") : "";
+      const when = new Date(x.at).toLocaleString("it-IT", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+      return `<button class="nav-button nav-button--next pick-resume" type="button" ${action} data-m="${m}">▶ Riprendi la partita salvata${tag ? " di " + escapeHtml(gameTitle(m)) : ""}<small>${when}${who ? " · " + who : ""}</small></button>`;
+    }
+    function fruResumeGame(m, tag) {
+      const x = fruSavedGame(m, tag), vars = fruGameVars(m);
+      if (!x || !vars) return;
+      mode = m; area = "play"; menuPick = null; errorMessage = "";
+      for (const [k, [, set]] of Object.entries(vars)) if (k in x.vars) set(x.vars[k]);
+      // I tempi: riparte da dove erano quando si è salvato, poi in pausa (o, nei turni senza pausa, continua).
+      const d = Date.now() - x.at;
+      if (brCur?.end) brCur.end += d;
+      if (ssCur?.end) ssCur.end += d;
+      if (m === 16 && sb?.since) sb.since += d;
+      if (m === 13 && ppState?.since) ppState.since += d;
+      if (m === 15 && atSince) atSince += d;
+      step = x.step;
+      if (m === 12) { lgScreen = "play"; lgSaved[lg.path] = lgState; }
+      if (m === 13) { ppScreen = "play"; ppSaved[pp.path] = ppState; if (ppState.phase === "play") ppHold(); }
+      if (m === 14) tvScreen = "play";
+      if (m === 15 && atPhase === "play") { atRun(false); atPhase = "pause"; }
+      if (m === 16 && sb?.phase === "play" && !sb.frozen) sbPause();
+      if (m === 7 && brCur?.phase === "play") { brStopTimer(); brTimer = setInterval(brTick, 250); }
+      if (m === 8 && ssCur?.stage === "play") { ssStopTimer(); ssTimer = setInterval(ssTick, 100); }
+      renderFull(1);
+    }
+
+    function backSync() { const b = step >= 0 ? activeView?.querySelector(".game-brand [data-action=\"menu\"]") : null, t = b && gameBackLabel(); if (b && b.textContent !== t) b.textContent = t; }
+    function prevSync(view = activeView) {
+      // Le schermate di preparazione (giocatori, squadre) non hanno questo pulsante: basta la prima domanda.
+      const first = step === 0;
+      view?.querySelectorAll('.nav-button--prev[data-action="back"]').forEach(b => { b.disabled = first; });
+    }
+    for (const type of ["click", "keyup"]) document.addEventListener(type, () => setTimeout(() => { fruHistorySync(); prevSync(); qFit(); backSync(); fruSaveGame(); }, 0));
 
     renderFull(1, false);
     loadGames();

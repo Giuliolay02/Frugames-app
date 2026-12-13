@@ -14,12 +14,12 @@
 /* ---------- Dati ---------- */
 const SES_DIR = () => dataRoot() + "/_sessioni";
 const SES_RUN_KEY = () => "frugames-serata-" + (testMode ? "test" : "veri");
-const SES_FILE_GAMES = [4, 12, 13, 14];                     // si sceglie un file preciso
-const sesHasOrder = m => (SINGLE_FILE_GAMES.includes(m) && m !== 7) || m === 14;
+const SES_FILE_GAMES = [4, 12, 13];                     // si sceglie un file preciso
+const sesHasOrder = m => SINGLE_FILE_GAMES.includes(m) || m === 14;
 const sesTeamDefault = m => [4, 14, 15].includes(m);       // giochi nati a squadre
 const sesGameName = m => gameTitle(m) || "Gioco " + m;
 
-let ses = {view: "home", list: [], edit: null, start: null, sources: {}, err: "", msg: ""};
+let ses = {view: "home", list: [], edit: null, start: null, sources: {}, err: "", msg: "", ask: null};
 let sesRun = null;   // la sessione in corso
 let sesBack = null;  // per tornare al gioco appena lasciato (solo finché la pagina resta aperta)
 
@@ -46,7 +46,7 @@ async function sesSources(m) {
   const rel = p => p.slice(dataRoot().length + 1), show = f => fileShow(f.replace(/\.(txt|html?)$/i, ""));
   let list = [];
   try {
-    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 || m === 16 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: "Gruppo: " + f.name}))];
+    if (SINGLE_FILE_GAMES.includes(m)) list = [{v: "", label: m === 7 || m === 14 || m === 16 ? "Tutte le categorie" : "Tutte le domande"}, ...(await listSelections(m)).map(f => ({v: rel(f.path), label: "Gruppo: " + f.name}))];
     else if (m === 4) { await loadJpList(); list = jpGroups.flatMap(g => g.files.map(i => ({v: rel(jpFiles[i].path), label: (jpGroups.length > 1 ? g.name + " · " : "") + show(jpFiles[i].name)}))); }
     else if (m === 12) { await loadLgList(); list = lgGroups.flatMap(g => g.files.map(i => ({v: rel(lgFiles[i].path), label: (lgGroups.length > 1 ? g.name + " · " : "") + show(lgFiles[i].name)}))); }
     else if (m === 13) { await loadPpList(); list = ppGroups.flatMap(g => g.files.map(i => ({v: rel(ppFiles[i].path), label: (ppGroups.length > 1 ? g.name + " · " : "") + show(ppFiles[i].name)}))); }
@@ -64,8 +64,7 @@ function sesHtml() {
   // Sessione avviata: stessa schermata del menù dei giochi.
   if (SERVED && ((ses.view === "run" && sesRun) || (ses.view === "start" && ses.start))) return sesShell(ses.view === "start" ? sesStartHtml() : sesRunHtml());
   const top = `<div class="game-top">
-      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames"><button class="plain-button" type="button" data-ses="landing">← Giochi</button>
-        ${ses.view !== "home" ? `<button class="plain-button" type="button" data-ses="home">← Sessioni</button>` : ""}</div>
+      <div class="game-brand"><img class="game-logo" src="frugamesLogo.png" alt="Frugames">${ses.view === "home" ? `<button class="plain-button" type="button" data-ses="landing">← Giochi</button>` : `<button class="plain-button" type="button" data-ses="home">← Sessioni</button>`}</div>
       <div class="progress">🎉 Sessioni${testMode ? " · 🧪 cartella test" : ""}</div>
     </div>`;
   let body;
@@ -91,7 +90,9 @@ function sesShell(inner) {
 
 function sesHomeHtml() {
   const r = sesRun, n = r ? r.played.filter(Boolean).length : 0;
-  const run = r ? `<div class="ses-running">
+  const isRun = s => r && edKey(s.name) === edKey(r.name), done = r ? `${n} ${n === 1 ? "gioco fatto" : "giochi fatti"} su ${r.games.length}` : "";
+  // La sessione in corso si riprende dal suo «▶ Avvia»; il riquadro qui sopra resta solo se il suo file non c'è più.
+  const run = r && !ses.list.some(isRun) ? `<div class="ses-running">
       <div><strong>Sessione in corso: ${edEsc(r.name)}</strong><small>${n} ${n === 1 ? "gioco fatto" : "giochi fatti"} su ${r.games.length}${r.points ? " · a punti" : ""}</small></div>
       <button class="plain-button confirm" type="button" data-ses="resume">▶ Riprendi</button>
       <button class="plain-button ed-del" type="button" data-ses="close">Chiudi la sessione</button>
@@ -102,11 +103,15 @@ function sesHomeHtml() {
     <div class="ed-toolbar"><button class="plain-button confirm" type="button" data-ses="new">+ Nuova sessione</button></div>
     <div class="ed-cards">${ses.list.length ? ses.list.map((s, i) => `<div class="ed-card">
         <span class="ed-num">🎉</span>
-        <div class="ed-card-text"><strong>${edEsc(s.name)}</strong><small>${s.broken ? "file non leggibile" : s.games.length ? s.games.map(g => edEsc(sesGameName(g.m))).join(" · ") : "nessun gioco"}</small></div>
+        <div class="ed-card-text"><strong>${edEsc(s.name)}${isRun(s) ? ` <span class="ses-live">▶ in corso · ${done}</span>` : ""}</strong><small>${s.broken ? "file non leggibile" : s.games.length ? s.games.map(g => edEsc(sesGameName(g.m))).join(" · ") : "nessun gioco"}</small></div>
         <div class="ed-card-actions">
           <button class="plain-button confirm" type="button" data-ses="startpick" data-i="${i}" ${s.games.length ? "" : "disabled"}>▶ Avvia</button>
           <button class="plain-button" type="button" data-ses="edit" data-i="${i}">Modifica</button>
           <button class="plain-button ed-del" type="button" data-ses="del" data-i="${i}" aria-label="Elimina">🗑</button></div>
+        ${ses.ask === i && isRun(s) ? `<div class="ses-ask"><strong>Questa sessione è in corso (${done}${r.points ? ", a punti" : ""}). Vuoi continuarla?</strong>
+          <button class="plain-button confirm" type="button" data-ses="resume">▶ Continua</button>
+          <button class="plain-button" type="button" data-ses="startpick" data-i="${i}" data-fresh="1">↺ Ricomincia da capo</button>
+          <button class="plain-button" type="button" data-ses="askno">Annulla</button></div>` : ""}
       </div>`).join("") : `<div class="ed-empty">Nessuna sessione preparata. Inizia con «+ Nuova sessione».</div>`}</div>`;
 }
 
@@ -121,7 +126,7 @@ function sesEditHtml() {
             <label class="ed-field"><span class="ed-lab">Domande</span><select class="g3-input" data-sesf="src" data-i="${i}">${src ? src.map(s => `<option value="${edEsc(s.v)}" ${s.v === (g.src || "") ? "selected" : ""}>${edEsc(s.label)}</option>`).join("") || `<option value="">(nessun file)</option>` : `<option>Carico…</option>`}</select></label>
             <div class="ses-src-actions">
               <button class="plain-button ed-small" type="button" data-ses="srcedit" data-i="${i}" ${src && src.some(s => s.v === (g.src || "")) ? "" : "disabled"}>✎ Modifica questo</button>
-              <button class="plain-button ed-small" type="button" data-ses="srcnew" data-i="${i}">+ ${g.m === 14 ? "Nuovo quiz" : ED_SPECS[g.m]?.kind === "groups" ? "Nuovo (bozza)" : "Nuovo gruppo"}</button>
+              <button class="plain-button ed-small" type="button" data-ses="srcnew" data-i="${i}">+ ${ED_SPECS[g.m]?.kind === "groups" ? "Nuovo (bozza)" : "Nuovo gruppo"}</button>
             </div>
             ${sesHasOrder(g.m) ? `<label class="ed-field ed-narrow"><span class="ed-lab">Ordine delle domande</span><select class="g3-input" data-sesf="order" data-i="${i}"><option value="file" ${g.order !== "random" ? "selected" : ""}>📄 Come nel file</option><option value="random" ${g.order === "random" ? "selected" : ""}>🔀 Casuale</option></select></label>` : ""}
             <label class="ed-field ed-narrow"><span class="ed-lab">A punti si gioca</span><select class="g3-input" data-sesf="teams" data-i="${i}"><option value="0" ${g.teams ? "" : "selected"}>👤 Da soli</option><option value="1" ${g.teams ? "selected" : ""}>👥 A squadre</option></select></label>
@@ -138,7 +143,7 @@ function sesEditHtml() {
     <p class="ed-help">I giochi della sessione, nell'ordine in cui compaiono (durante la sessione si giocano in qualunque ordine). Per ognuno scegli le domande. «Da soli / A squadre» vale quando la sessione si gioca a punti: le squadre si compongono prima di ogni gioco.</p>
     <div class="ed-cards">${rows || `<div class="ed-empty">Ancora nessun gioco: aggiungine uno qui sotto.</div>`}</div>
     <div class="ses-addbox">
-      <label class="ed-field"><span class="ed-lab">Gioco da aggiungere</span><select class="g3-input ses-add" id="ses-add">${ED_ORDER.map(m => `<option value="${m}">${gameIcon(m)} ${edEsc(sesGameName(m))}</option>`).join("")}</select></label>
+      <label class="ed-field"><span class="ed-lab">Gioco da aggiungere</span><select class="g3-input ses-add" id="ses-add">${[...ED_ORDER].sort((a, b) => sesGameName(a).localeCompare(sesGameName(b), "it", {numeric: true})).map(m => `<option value="${m}">${gameIcon(m)} ${edEsc(sesGameName(m))}</option>`).join("")}</select></label>
       <button class="plain-button" type="button" data-ses="gadd">+ Aggiungi alla sessione</button>
     </div>
     <div class="ed-toolbar ses-savebar">
@@ -189,7 +194,9 @@ function sesBarHtml() {
 function sesTilesHtml() {
   const r = sesRun;
   const desc = m => (menuGames.find(g => g.m === m) || DEFAULT_GAMES.find(g => g.m === m))?.desc || "";
+  const resume = r.games.map((g, i) => fruResumeHtml(g.m, sesTag(i), `data-ses="resumegame" data-i="${i}"`)).join("");
   return `${sesBarHtml()}
+    ${resume ? `<div class="ses-resume">${resume}</div>` : ""}
     <div class="tiles ${r.games.length > 8 ? "tiles--many" : ""}" style="--tile-cols: ${Math.min(4, Math.max(1, r.games.length))}">
       ${r.games.map((g, i) => `<button class="tile tile--active ${r.played[i] ? "is-played" : ""}" data-ses="pick" data-i="${i}" type="button">
         ${r.played[i] ? `<span class="ses-done">✔ ${r.played[i] > 1 ? "Giocato " + r.played[i] + " volte" : "Giocato"}</span>` : ""}
@@ -293,10 +300,11 @@ function sesToTiles() {
 function sesPrime(m, names) {
   if (m === 3) g3Players = [...names];
   if (m === 4) jpTeams = names.map(n => ({name: n, score: 0}));
-  if (hasPlayers(m)) { brSwitchKind(m); brPlayers = names.map(n => ({name: n, score: 0})); brSetup.count = names.length; brSetup.names = [...names]; }
+  if (hasPlayers(m)) { brSwitchKind(m); brSetup.teams = !!sesRun?.games[sesRun.cur]?.teams; brPlayers = names.map(n => ({name: n, score: 0})); brSetup.count = names.length; brSetup.names = [...names]; }
 }
 
 async function sesLaunch() {
+  sesPlaying = true;
   const r = sesRun, g = r.games[r.cur], m = g.m;
   const names = r.points ? r.units.map(u => u.name) : null;
   const full = g.src ? dataRoot() + "/" + g.src : "";
@@ -343,6 +351,7 @@ function sesMenu() {
   if (!sesRun || sesRun.phase !== "playing" || area !== "play") return false;
   const r = sesRun, g = r.games[r.cur];
   sesBack = {gi: r.cur, step, mode};
+  fruSaveGame(); sesPlaying = false;
   if (r.points) {
     const cap = sesCapture(g.m);
     r.captured = !!cap?.length;
@@ -353,6 +362,7 @@ function sesMenu() {
     r.phase = "result";
   } else {
     r.played[r.cur] = (r.played[r.cur] || 0) + 1;
+    sesDropSave(r.cur);
     sesToTiles();
   }
   sesSaveRun();
@@ -363,6 +373,13 @@ function sesMenu() {
 window.sesMenu = sesMenu;
 // Si sta giocando un gioco della sessione: «← Menù» riporta alla sessione.
 function sesInGame() { return !!sesRun && sesRun.phase === "playing" && area === "play"; }
+// Partita salvata di un gioco della sessione (index.html, fruSaveGame): chiave a parte, si riprende solo da qui.
+const sesTag = i => "ses:" + edKey(sesRun?.name || "") + ":" + i + ":";
+// sesPlaying: il gioco a schermo è partito dalla sessione (non basta la fase: riaprendo l'app si può andare nel menù).
+let sesPlaying = false;
+window.sesSaveTag = () => sesInGame() && sesPlaying ? sesTag(sesRun.cur) : "";
+window.sesSaveExtra = () => sesInGame() && sesPlaying ? {units: sesRun.units} : null;
+const sesDropSave = i => fruDropGame(sesRun.games[i].m, sesTag(i));
 
 /* ---------- Azioni ---------- */
 function sesRender() {
@@ -380,9 +397,10 @@ async function sesAction(act, ds, el) {
   const r = sesRun;
   try {
     switch (act) {
-      case "open": area = "session"; step = -1; ses.err = ""; ses.msg = ""; sesLoadRun(); if (sesRun && !Array.isArray(sesRun.played)) sesRun = null; ses.view = sesRun ? "run" : "home"; renderFull(1); await sesLoadList(); if (sesRun) for (const m of new Set(sesRun.games.map(g => g.m))) await sesSources(m); sesRender(); break;
+      case "open": area = "session"; step = -1; ses.err = ""; ses.msg = ""; sesLoadRun(); if (sesRun && !Array.isArray(sesRun.played)) sesRun = null; ses.view = "home"; ses.ask = null; renderFull(1); await sesLoadList(); if (sesRun) for (const m of new Set(sesRun.games.map(g => g.m))) await sesSources(m); sesRender(); break;
       case "landing": area = "play"; step = -1; menuPick = null; renderFull(-1); break;
-      case "home": ses.view = "home"; ses.err = ""; ses.msg = ""; await sesLoadList(); sesRender(); break;
+      case "home": ses.view = "home"; ses.err = ""; ses.msg = ""; ses.ask = null; await sesLoadList(); sesRender(); break;
+      case "askno": ses.ask = null; sesRender(); break;
       case "noteclose": ses.err = ""; ses.msg = ""; sesRender(); break;
       case "presenter": prOpen(); break;
       case "new": ses.edit = {name: "", games: [], path: null}; ses.view = "edit"; sesRender(); break;
@@ -446,6 +464,12 @@ async function sesAction(act, ds, el) {
       }
       case "startpick": {
         const s = ses.list[Number(ds.i)];
+        // Avviando quella in corso si chiede se continuarla; «Ricomincia da capo» la chiude e riparte.
+        if (sesRun && edKey(sesRun.name) === edKey(s.name)) {
+          if (!ds.fresh) { ses.ask = Number(ds.i); ses.err = ""; ses.msg = ""; sesRender(); break; }
+          if (sesRun.points && sesRun.phase !== "end" && !confirm(`Ricominciare «${s.name}» da capo? La classifica di adesso si perde.`)) break;
+          sesRun = null; sesBack = null; sesSaveRun(); ses.ask = null;
+        }
         if (sesRun && !confirm(`C'è già la sessione «${sesRun.name}» in corso. Chiuderla e iniziare questa?`)) break;
         const prev = sesRun?.players || [];
         ses.start = {name: s.name, games: edClone(s.games), points: true, count: Math.max(2, prev.length || 4), names: [...prev]};
@@ -474,14 +498,25 @@ async function sesAction(act, ds, el) {
         sesRender();
         break;
       }
-      case "resume": ses.view = "run"; ses.err = ""; ses.msg = ""; for (const m of new Set(r.games.map(g => g.m))) await sesSources(m); sesRender(); break;
+      case "resume": ses.view = "run"; ses.ask = null; ses.err = ""; ses.msg = ""; for (const m of new Set(r.games.map(g => g.m))) await sesSources(m); sesRender(); break;
       case "close":
         if (!r || !confirm(`Chiudere la sessione «${r.name}»?${r.points && r.phase !== "end" ? " La classifica della sessione si perde." : ""}`)) break;
         sesRun = null; sesBack = null; sesSaveRun(); ses.view = "home"; await sesLoadList(); sesRender();
         break;
       case "tiles": ses.err = ""; sesToTiles(); sesRender(); break;
+      case "resumegame": {
+        const i = Number(ds.i), x = fruSavedGame(r.games[i].m, sesTag(i));
+        if (!x) break;
+        r.cur = i; r.phase = "playing"; ses.err = ""; ses.msg = ""; sesBack = null;
+        if (x.ses?.units) r.units = x.ses.units;
+        sesSaveRun();
+        sesPlaying = true;
+        fruResumeGame(r.games[i].m, sesTag(i));
+        break;
+      }
       case "pick": {
         r.cur = Number(ds.i); ses.err = ""; ses.msg = "";
+        sesDropSave(r.cur);
         if (r.points) { sesPrepareGame(); r.phase = "prep"; sesSaveRun(); sesRender(); break; }
         r.units = []; r.phase = "playing"; sesBack = null; sesSaveRun();
         await sesLaunch();
@@ -504,6 +539,7 @@ async function sesAction(act, ds, el) {
       case "unfinish": ses.msg = ""; sesToTiles(); sesRender(); break;
       case "rstep": { const inp = activeView.querySelector(`[data-sesscore="${ds.i}"]`); inp.value = (Number(inp.value) || 0) + Number(ds.d); r.result[Number(ds.i)].score = Number(inp.value); sesSaveRun(); break; }
       case "commit": {
+        sesDropSave(r.cur);
         activeView.querySelectorAll("[data-sesscore]").forEach(i => { r.result[Number(i.dataset.sesscore)].score = Number(i.value) || 0; });
         for (const x of r.result) for (const p of x.members) r.totals[p] = (r.totals[p] || 0) + x.score;
         r.history.push({gi: r.cur, rows: r.result.map(x => ({name: x.name, score: x.score}))});
@@ -513,7 +549,7 @@ async function sesAction(act, ds, el) {
         sesToTiles(); sesRender();
         break;
       }
-      case "nocount": r.played[r.cur] = (r.played[r.cur] || 0) + 1; sesBack = null; sesToTiles(); sesRender(); break;
+      case "nocount": sesDropSave(r.cur); r.played[r.cur] = (r.played[r.cur] || 0) + 1; sesBack = null; sesToTiles(); sesRender(); break;
       case "backgame": {
         if (!sesBack) break;
         const b = sesBack;
@@ -521,6 +557,7 @@ async function sesAction(act, ds, el) {
         if (!r.points && r.played[b.gi]) r.played[b.gi]--;
         r.cur = b.gi; r.phase = "playing"; sesSaveRun();
         area = "play"; mode = b.mode; step = b.step; sesBack = null; ses.msg = "";
+        sesPlaying = true;
         renderFull(1);
         break;
       }
@@ -651,9 +688,15 @@ if (prChan) {
 
 /* ---------- Stile ---------- */
 document.head.insertAdjacentHTML("beforeend", `<style>
+  .ses-resume { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 0 14px; }
+  .ses-resume .pick-resume { margin: 0; }
   .ses-running { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; border-radius: 14px; background: #1f9d5530; border: 1px solid #8ff0b7; }
   .ses-running > div { flex: 1; display: flex; flex-direction: column; }
   .ses-running small { opacity: .8; }
+  .ses-live { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: .78em; background: #1f9d5540; border: 1px solid #8ff0b7; white-space: nowrap; }
+  .ed-card:has(.ses-ask) { flex-wrap: wrap; }
+  .ses-ask { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #1f9d5530; border: 1px solid #8ff0b7; }
+  .ses-ask strong { flex: 1 1 260px; }
   .ses-row { align-items: flex-start; }
   .ses-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .ses-row-opts { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
