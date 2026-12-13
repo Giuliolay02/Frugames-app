@@ -436,9 +436,27 @@ const edUnit = m => ED_SPECS[m].unit || "domanda";
 const edFem = m => /^(domanda|categoria|cella|lettera)/.test(edUnit(m));
 const edNew = m => (edFem(m) ? "Nuova " : "Nuovo ") + edUnit(m);
 
+/* ---------- Finestra di conferma (al posto di confirm/alert del browser) ---------- */
+// Risponde true solo con il pulsante OK; Annulla, Esc, Indietro o tocco fuori = false.
+function fruConfirm(text, {ok = "OK", cancel = "Annulla"} = {}) {
+  const d = document.createElement("dialog");
+  d.className = "fru-ask";
+  d.setAttribute("closedby", "any");
+  d.setAttribute("aria-label", cancel ? "Conferma" : "Avviso");
+  d.innerHTML = `<form method="dialog" class="ed-dialog"><div class="fru-ask-icon" aria-hidden="true">${cancel ? "❓" : "💡"}</div><p class="fru-ask-text"></p>
+    <div class="ed-dialog-actions">${cancel ? `<button class="plain-button" value="" autofocus>${edEsc(cancel)}</button>` : ""}<button class="plain-button confirm" value="ok"${cancel ? "" : " autofocus"}>${edEsc(ok)}</button></div></form>`;
+  d.querySelector(".fru-ask-text").textContent = text;
+  // I tasti premuti nella finestra non arrivano ai giochi o all'editor sotto (Esc chiude solo la finestra).
+  d.addEventListener("keydown", event => event.stopPropagation());
+  document.body.append(d);
+  d.showModal();
+  return new Promise(resolve => d.addEventListener("close", () => { resolve(d.returnValue === "ok"); d.remove(); }));
+}
+const fruAlert = text => fruConfirm(text, {cancel: ""});
+
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.8";
+const FRU_VERSION = "1.9";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -866,7 +884,7 @@ async function edImportFile(file) {
   if (!n) throw new Error("Il file non ha un nome valido.");
   if (!probe.items.length) throw new Error("Nel file non ho trovato domande: segui il modello.");
   const groups = spec.kind === "groups", path = edBase(m) + (groups ? "/" : "/selezioni/") + edFileName(n) + ".txt";
-  if ((groups ? edG.completi : edG.files).some(c => c.path.toLowerCase() === path.toLowerCase()) && !confirm(`C'è già «${n}». Sostituirlo?`)) return;
+  if ((groups ? edG.completi : edG.files).some(c => c.path.toLowerCase() === path.toLowerCase()) && !await fruConfirm(`C'è già «${n}». Sostituirlo?`)) return;
   const doc = {...probe, path, name: n, converted: false, comments: html ? "" : probe.comments, totale: false, dirty: true};
   const prev = ed;
   ed = {view: "doc", m, tab: groups ? "completi" : "quiz", doc};
@@ -1428,7 +1446,7 @@ async function edConfirmBozza(name, group) {
     name = fileShow(file);
     if (!name) throw new Error("Scrivi il nome del file del quiz.");
     const path = base + "/" + (group ? group + "/" : "") + file + ".txt";
-    if (edG.completi.some(c => c.path === path) && !confirm("Esiste già un quiz «" + name + "». Sostituirlo?")) return false;
+    if (edG.completi.some(c => c.path === path) && !await fruConfirm("Esiste già un quiz «" + name + "». Sostituirlo?")) return false;
     const header = {...doc.header, title: doc.header.title || name};
     const text = edDocText(spec, "", header, datas, doc.cats);
     warnings = edCheck(spec, text, file + ".txt");
@@ -1453,7 +1471,7 @@ async function edConfirmCategorie(doc, datas, only) {
   const isReady = d => ready.some(c => edKey(c) === edKey(d.cat));
   const tot = await edReadDoc(ed.m, edTotalePath(ed.m));
   const same = ready.filter(c => tot.cats.some(x => edKey(x) === edKey(c)));
-  if (same.length && !confirm(`Tra le categorie complete c'è già ${same.map(c => "«" + c + "»").join(", ")}. Sostituire?`)) return false;
+  if (same.length && !await fruConfirm(`Tra le categorie complete c'è già ${same.map(c => "«" + c + "»").join(", ")}. Sostituire?`)) return false;
   const keep = tot.items.map(it => it.data).filter(d => !same.some(c => edKey(c) === edKey(d.cat)));
   const add = datas.filter(isReady), all = [...keep, ...add];
   const text = edDocText(spec, tot.comments, {}, all, edCatsOf(tot.cats, all));
@@ -1497,7 +1515,7 @@ async function edSaveDoc() {
     if (doc.type !== "file" || doc.totale || edCatGame(m) || !edTabList(m).some(t => t[0] === "bozze")) throw e;
     const uses = await edSessionsUsing(doc.path);
     const warn = uses.length ? `\n\nAttenzione: è nelle sessioni ${uses.map(n => "«" + n + "»").join(", ")}. Finché non confermi di nuovo la bozza (con lo stesso nome e la stessa categoria, già proposti), lì questo gioco non parte.` : "";
-    if (!confirm(e.message + "\n\nVuoi rimetterlo tra le bozze? Il quiz esce dai completi e lo ritrovi in «Bozze», da finire e poi confermare di nuovo." + warn)) throw e;
+    if (!await fruConfirm(e.message + "\n\nVuoi rimetterlo tra le bozze? Il quiz esce dai completi e lo ritrovi in «Bozze», da finire e poi confermare di nuovo." + warn)) throw e;
     return edDocToBozza(doc, datas);
   }
   // Gruppi: le domande che non sono in «Tutte le domande» vengono aggiunte anche lì.
@@ -2111,7 +2129,7 @@ async function aggAction(act, ds) {
     await aggSave();
     edMsg = x.da ? "Da ora, se il controllo trova una risposta nuova, la cambia da sola (e te lo scrive qui)." : "Da ora la risposta nuova te la propone e decidi tu.";
   }
-  else if (act === "agg-del") { if (!confirm("Togliere questa domanda dall'elenco? La domanda resta nel gioco.")) return; agg.items = agg.items.filter(i => i !== x); await aggSave(); }
+  else if (act === "agg-del") { if (!await fruConfirm("Togliere questa domanda dall'elenco? La domanda resta nel gioco.")) return; agg.items = agg.items.filter(i => i !== x); await aggSave(); }
   else if (act === "agg-open") { aggBack = true; await edGo({view: "game", m: x.m, tab: edTabList(x.m)[0][0], reload: true}); await edRunSearch(x.q); }
   else if (act === "agg-set") {
     const newA = edOne(activeView.querySelector(`[data-agg-new="${CSS.escape(x.id)}"]`)?.value);
@@ -2186,8 +2204,8 @@ async function edOpenDoc(doc, tab) {
   await edGo({view: "doc", m: ed.m, tab, doc});
 }
 
-function edLeaveDoc() {
-  if (ed.view === "doc" && ed.doc.type === "file" && ed.doc.dirty && !confirm("Ci sono modifiche non salvate. Uscire lo stesso?")) return false;
+async function edLeaveDoc() {
+  if (ed.view === "doc" && ed.doc.type === "file" && ed.doc.dirty && !await fruConfirm("Ci sono modifiche non salvate. Uscire lo stesso?")) return false;
   return true;
 }
 
@@ -2310,9 +2328,9 @@ async function edAction(act, ds, el) {
       }
       case "agg-one": case "agg-link": case "agg-list": case "agg-wd": case "agg-ok": case "agg-del": case "agg-open": case "agg-set": case "agg-da": edErr = ""; edMsg = ""; edWarn = []; aggNote = null; await aggAction(act, ds); if (["agg-one", "agg-link", "agg-ok", "agg-set", "agg-da"].includes(act)) aggToCard(ds.id); break;
       case "tpl-down": edErr = ""; await edDownloadTemplate(ed.m); edRender(); break;
-      case "backses": { if (!edLeaveDoc() || !edReturn) break; const back = edReturn; edReturn = null; edForm = null; edModal = null; await back(); break; }
+      case "backses": { if (!await edLeaveDoc() || !edReturn) break; const back = edReturn; edReturn = null; edForm = null; edModal = null; await back(); break; }
       case "area":
-        if (!edLeaveDoc()) break;
+        if (!await edLeaveDoc()) break;
         edReturn = null; aggBack = false;
         area = ds.a || null; menuPick = null; step = -1; errorMessage = "";
         if (area === "write") { ed = {view: "home"}; edForm = null; edModal = null; edErr = ""; edMsg = ""; edWarn = []; }
@@ -2320,11 +2338,11 @@ async function edAction(act, ds, el) {
         if (area === "play") loadGames();
         break;
       case "noteclose": edErr = ""; edMsg = ""; edWarn = []; edRender(); break;
-      case "home": if (edLeaveDoc()) { aggBack = false; await edGo({view: "home"}); } break;
+      case "home": if (await edLeaveDoc()) { aggBack = false; await edGo({view: "home"}); } break;
       case "game": edSel.clear(); await edGo({view: "game", m: Number(ds.m), tab: edTabList(Number(ds.m))[0][0], reload: true}); break;
-      case "backgame": if (edLeaveDoc()) await edGo({view: "game", m: ed.m, tab: ed.tab || "bozze", reload: true}); break;
+      case "backgame": if (await edLeaveDoc()) await edGo({view: "game", m: ed.m, tab: ed.tab || "bozze", reload: true}); break;
       case "tab":
-        if (!edLeaveDoc()) break;
+        if (!await edLeaveDoc()) break;
         if (ds.t === "bozze" && edCatGame(ed.m)) await edOpenDoc(await edReadBozza(edG.bozze[await edCatBozzaIdx()].path), "bozze");
         else if (ds.t === "tutte") { await edOpenDoc(await edReadDoc(ed.m, edTotalePath(ed.m), edCatGame(ed.m) ? "Categorie complete" : "Tutte le domande"), "tutte"); }
         else if (ed.view === "doc") await edGo({view: "game", m: ed.m, tab: ds.t, reload: true});
@@ -2365,7 +2383,7 @@ async function edAction(act, ds, el) {
       }
       case "reg-del": {
         const i = Number(ds.i), c = edG.reg[i], its = edG.sfuse.items.filter(s => edKey(s.data.cat) === edKey(c));
-        if (c === undefined || !confirm(`Eliminare la categoria «${c}» dall'elenco?${its.length ? ` Le sue ${its.length} domande sfuse restano senza categoria.` : ""} Bozze e Jeopardy completi non cambiano.`)) break;
+        if (c === undefined || !await fruConfirm(`Eliminare la categoria «${c}» dall'elenco?${its.length ? ` Le sue ${its.length} domande sfuse restano senza categoria.` : ""} Bozze e Jeopardy completi non cambiano.`)) break;
         for (const s of its) s.data.cat = "";
         if (its.length) await edSaveSfuse();
         edG.reg.splice(i, 1);
@@ -2389,7 +2407,7 @@ async function edAction(act, ds, el) {
       case "sfusa-del": {
         const i = edSfusaIdx(ds.id), s = edG.sfuse.items[i];
         const where = spec.kind === "secche" ? "da tutte le domande" : "dalle sfuse";
-        if (!s || !confirm(`Eliminare «${spec.sum(s.data) || "(vuota)"}» ${where}?${s.used.length ? " Resta comunque dove l'hai già messa." : ""}`)) break;
+        if (!s || !await fruConfirm(`Eliminare «${spec.sum(s.data) || "(vuota)"}» ${where}?${s.used.length ? " Resta comunque dove l'hai già messa." : ""}`)) break;
         edG.sfuse.items.splice(i, 1);
         edSel.delete(s.id);
         await edSaveSfuse();
@@ -2424,7 +2442,7 @@ async function edAction(act, ds, el) {
       case "open-bozza": await edOpenDoc(await edReadBozza(edG.bozze[Number(ds.i)].path), "bozze"); break;
       case "bozza-del": {
         const b = edG.bozze[Number(ds.i)];
-        if (!b || !confirm(`Eliminare la bozza «${b.name}»? Le domande restano nelle sfuse.`)) break;
+        if (!b || !await fruConfirm(`Eliminare la bozza «${b.name}»? Le domande restano nelle sfuse.`)) break;
         const label = edBozzaLabel(b.name);
         for (const s of edG.sfuse.items) s.used = s.used.filter(u => u !== label);
         await edSaveSfuse();
@@ -2437,7 +2455,7 @@ async function edAction(act, ds, el) {
       case "open-file": { const c = edG.completi[Number(ds.i)]; await edOpenDoc(await edReadDoc(ed.m, c.path, c.label), "completi"); break; }
       case "file-del": {
         const c = edG.completi[Number(ds.i)];
-        if (!c || !confirm(`Eliminare definitivamente il quiz «${c.label}»? Non si può annullare.`)) break;
+        if (!c || !await fruConfirm(`Eliminare definitivamente il quiz «${c.label}»? Non si può annullare.`)) break;
         await edDelete(c.path);
         edG.completi.splice(Number(ds.i), 1);
         edMsg = `Quiz «${c.label}» eliminato.`;
@@ -2452,7 +2470,7 @@ async function edAction(act, ds, el) {
       }
       case "qfile-del": {
         const c = edG.files[Number(ds.i)];
-        if (!c || !confirm(`Eliminare definitivamente «${c.label}»? Non si può annullare.${spec.kind === "secche" ? " Le domande restano in tutte le domande." : ""}`)) break;
+        if (!c || !await fruConfirm(`Eliminare definitivamente «${c.label}»? Non si può annullare.${spec.kind === "secche" ? " Le domande restano in tutte le domande." : ""}`)) break;
         await edDelete(c.path);
         edG.files.splice(Number(ds.i), 1);
         if (spec.kind === "secche") await edUsedSecche();
@@ -2481,7 +2499,7 @@ async function edAction(act, ds, el) {
       case "item-del": {
         const doc = ed.doc, i = edIdx(ds), it = doc.items[i];
         const note = doc.type === "bozza" && it?.from ? " Resta nelle sfuse." : spec.kind === "secche" ? " Resta nelle domande secche / categorie." : "";
-        if (!it || !confirm(`Togliere «${spec.sum(it.data) || "(vuota)"}» da qui?${note}`)) break;
+        if (!it || !await fruConfirm(`Togliere «${spec.sum(it.data) || "(vuota)"}» da qui?${note}`)) break;
         doc.items.splice(i, 1);
         if (doc.type === "bozza" && it.from && !doc.items.some(x => x.from === it.from)) { edRemoveUsed(it.from, edBozzaLabel(doc.name)); await edSaveSfuse(); }
         await edDocChanged();
@@ -2505,7 +2523,7 @@ async function edAction(act, ds, el) {
       case "cat-del": {
         const doc = ed.doc, ci = Number(ds.cat), c = doc.cats[ci];
         const its = doc.items.filter(it => edKey(it.data.cat) === edKey(c));
-        if (!confirm(`Togliere la categoria «${c}»${its.length ? ` e le sue ${its.length} domande` : ""} da qui?${doc.type === "bozza" && its.some(it => it.from) ? " Le domande restano nelle sfuse." : ""}`)) break;
+        if (!await fruConfirm(`Togliere la categoria «${c}»${its.length ? ` e le sue ${its.length} domande` : ""} da qui?${doc.type === "bozza" && its.some(it => it.from) ? " Le domande restano nelle sfuse." : ""}`)) break;
         doc.items = doc.items.filter(it => !its.includes(it));
         doc.cats.splice(ci, 1);
         if (doc.type === "bozza") {
@@ -2572,7 +2590,7 @@ async function edAction(act, ds, el) {
       case "doc-save": await edSaveDoc(); edRender(); break;
       case "cat-confirm": {
         const c = ed.doc.cats[Number(ds.cat)];
-        if (c && confirm(`Confermare «${c}»? Va in «Categorie complete» ed esce dalla bozza.`)) await edConfirmCategorie(ed.doc, ed.doc.items.map(it => it.data), c);
+        if (c && await fruConfirm(`Confermare «${c}»? Va in «Categorie complete» ed esce dalla bozza.`)) await edConfirmCategorie(ed.doc, ed.doc.items.map(it => it.data), c);
         edRender();
         break;
       }
@@ -2804,7 +2822,7 @@ document.addEventListener("change", async event => {
     const cur = ta.value.trim(), hasOpts = tpl.text.includes("\n• ");
     if (!cur) ta.value = tpl.text;
     else if (hasOpts && !cur.includes("\n•")) ta.value = cur + "\n• \n• \n• \n• ";
-    else if (confirm("Sostituire il testo della domanda con il modello «" + tpl.label + "»?")) ta.value = tpl.text;
+    else if (await fruConfirm("Sostituire il testo della domanda con il modello «" + tpl.label + "»?")) ta.value = tpl.text;
     ta.rows = Math.min(8, Math.max(2, ta.value.split("\n").length));
     ta.focus();
     const at = ta.value.indexOf("• ");
@@ -2988,7 +3006,7 @@ document.addEventListener("click", async event => {
   if (!b) return;
   const err = t => { const p = document.querySelector(".look-err"); if (p) p.textContent = t; };
   if (b.dataset.look === "open") {
-    if (typeof SERVED === "undefined" || !SERVED) { alert("Per cambiare l'aspetto apri Frugames con Avvia Frugames.bat."); return; }
+    if (typeof SERVED === "undefined" || !SERVED) { fruAlert("Per cambiare l'aspetto apri Frugames con Avvia Frugames.bat."); return; }
     lookOpen(); return;
   }
   if (!lookDraft) return;
@@ -3074,7 +3092,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   @media (max-width: 900px) { .landing-choices { grid-template-columns: 1fr; } }
   .view.ed { gap: 12px; display: flex; flex-direction: column; }
   /* Alta quanto la finestra: scorre il pannello (e le finestre restano al centro dello schermo). */
-  .app:has(.view.ed) { width: calc(100% - 40px); padding: 16px 0; height: 100dvh; min-height: 0; }
+  .app:has(.view.ed:not(.is-leaving)) { width: calc(100% - 40px); padding: 16px 0; height: 100dvh; min-height: 0; }
   .viewport:has(.view.ed), .view.ed { height: 100%; min-height: 0; }
   .ed-panel { flex: 1; min-height: 0; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; gap: 12px !important; padding: 18px clamp(14px, 3vw, 32px) !important; overflow: auto; }
   .ed-title { margin: 0; font-size: clamp(1.4rem, 3vw, 2.2rem); }
@@ -3222,6 +3240,15 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-overlay { position: fixed; inset: 0; z-index: 50; background: #0a0612cc; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .ed-dialog { width: min(100%, 560px); max-height: 92dvh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 18px; background: #2a1a3a; border: 2px solid #a680c4; box-shadow: 0 20px 60px #0008; }
   .ed-dialog--wide { width: min(100%, 900px); }
+  dialog.fru-ask { padding: 0; border: 0; background: none; color: inherit; max-width: calc(100% - 32px); max-height: none; overflow: visible; overscroll-behavior: contain; }
+  dialog.fru-ask::backdrop { background: #0a0612cc; overflow: hidden; overscroll-behavior: contain; }
+  .fru-ask .ed-dialog { width: min(100vw - 32px, 520px); margin: 0; gap: 16px; padding: 24px 26px 22px; text-align: center; }
+  .fru-ask-icon { font-size: 2.6rem; line-height: 1; }
+  .fru-ask-text { white-space: pre-line; font-size: 1.2rem; line-height: 1.45; }
+  .fru-ask .ed-dialog-actions { justify-content: center; margin-top: 4px; }
+  .fru-ask .ed-dialog-actions button { min-width: 8em; }
+  @media (prefers-reduced-motion: no-preference) { dialog.fru-ask[open] { animation: fru-ask-in .18s ease-out; } }
+  @keyframes fru-ask-in { from { opacity: 0; transform: scale(.94); } }
   .ed-dialog h3 { margin: 0; }
   .ed-dialog > .ed-field, .ed-dialog > .ed-check { flex: none; }
   .ed-dialog p { margin: 0; }
@@ -3260,7 +3287,7 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-material">
   html[data-stile="material"] .tile--active .tile-bottom::after { background: var(--mp); border-radius: 999px; }
   html[data-stile="material"] :is(.game-panel, .finish) { background: var(--m1); border: 0; border-radius: 28px; box-shadow: none; }
   html[data-stile="material"] .ed-dialog { background: var(--m3); border: 0; border-radius: 28px; box-shadow: 0 8px 30px #0008; }
-  html[data-stile="material"] .ed-overlay { background: #000000a0; }
+  html[data-stile="material"] .ed-overlay, html[data-stile="material"] dialog.fru-ask::backdrop { background: #000000a0; }
   html[data-stile="material"] .ed-pickrow { background: var(--m2); border-radius: 16px; }
 
   /* Pulsanti: pieno (azione principale), tinto (le altre), a contorno (in alto) */

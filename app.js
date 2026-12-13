@@ -405,7 +405,7 @@
         busy = true;
         try {
           await swReady();
-          if (firstTime && (await listAll()).length && !confirm("Prima sincronizzazione: i quiz di questo dispositivo vengono sostituiti da quelli su GitHub. Continuare?")) { busy = false; return; }
+          if (firstTime && (await listAll()).length && !await fruConfirm("Prima sincronizzazione: i quiz di questo dispositivo vengono sostituiti da quelli su GitHub. Continuare?")) { busy = false; return; }
           let r;
           for (let i = 0; i < 3 && !(r && !r.retry); i++) r = await syncGitHub(conf, t => say(t), firstTime);
           if (r.retry) throw new Error("GitHub è cambiato mentre sincronizzavo: riprova.");
@@ -440,7 +440,7 @@
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file || busy) return;
-      if (!confirm(TABLET ? `Sostituire i quiz del tablet con quelli di "${file.name}"?` : `Copiare sul PC i quiz di "${file.name}"? I file con lo stesso nome vengono sostituiti (le versioni vecchie restano nelle copie di sicurezza).`)) return;
+      if (!await fruConfirm(TABLET ? `Sostituire i quiz del tablet con quelli di "${file.name}"?` : `Copiare sul PC i quiz di "${file.name}"? I file con lo stesso nome vengono sostituiti (le versioni vecchie restano nelle copie di sicurezza).`)) return;
       busy = true;
       try {
         await swReady();

@@ -3,6 +3,12 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.9 — 13 dicembre 2026
+- Le domande di conferma ("Eliminare…?", "Ricominciare…?") ora compaiono in una finestra di
+  Frugames con ❓, Annulla e OK, al posto di quella grigia del browser. Si chiude anche con
+  Esc, con il tasto Indietro o toccando fuori (vale come Annulla).
+- Tornando indietro da Sessioni i giochi non si allargano più per un attimo per poi stringersi.
+
 1.8 — 13 dicembre 2026
 - Sul telefono, nel browser, la pagina e le finestre dell'editor non finiscono più sotto la
   barra dell'indirizzo: l'altezza segue lo schermo che si vede davvero.

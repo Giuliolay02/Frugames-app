@@ -164,10 +164,10 @@
     .tiles--many .tile p { font-size: .84rem; }
     .tiles--many .tile-bottom::after { margin-top: 6px; }
     .menu:has(.tiles--many) .logo-button { width: clamp(140px, min(22vw, 18vh), 260px); }
-    @media (min-height: 900px) { .app:has(.tiles--many) { padding: 24px 0; } }
+    @media (min-height: 900px) { .app:has(.view:not(.is-leaving) .tiles--many) { padding: 24px 0; } }
     /* Schermi bassi (tablet in orizzontale): si stringe ancora un po', così il menù completo non scorre. */
     @media (max-height: 860px) and (min-width: 900px) and (orientation: landscape) {
-      .app:has(.tiles--many) { padding: 10px 0; }
+      .app:has(.view:not(.is-leaving) .tiles--many) { padding: 10px 0; }
       .menu:has(.tiles--many) { gap: 14px; }
       .menu:has(.tiles--many) .play-switch { margin-top: -6px; }   /* sopra restano 8px dal logo */
       .menu:has(.tiles--many) .logo-button { width: clamp(110px, 15vh, 200px); }
@@ -183,7 +183,7 @@
     @media (orientation: landscape) and (min-width: 900px) and (max-width: 1099px) { .tiles.tiles--many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     /* Telefono in orizzontale (circa 873×393): 5 colonne con solo icona e nome, logo piccolo, così il menù sta in una schermata. */
     @media (orientation: landscape) and (max-height: 500px) {
-      .app:has(.tiles--many) { padding: 8px 0; }
+      .app:has(.view:not(.is-leaving) .tiles--many) { padding: 8px 0; }
       .menu:has(.tiles--many) { gap: 8px; }
       .menu:has(.tiles--many) .play-switch { margin-top: 0; }
       .menu:has(.tiles--many) .logo-button { width: 64px; }
@@ -202,7 +202,7 @@
     @media (orientation: portrait) and (min-width: 700px) and (max-width: 1100px) { .tiles.tiles--many { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
     /* ===== Struttura comune dei giochi ===== */
-    .app:has(.game) { width: calc(100% - 40px); padding: 16px 0; height: 100dvh; min-height: 0; }
+    .app:has(.game:not(.is-leaving)) { width: calc(100% - 40px); padding: 16px 0; height: 100dvh; min-height: 0; }
     .viewport:has(.game), .game { height: 100%; min-height: 0; }
     .game { display: flex; flex-direction: column; gap: 10px; }
     .game-top { display: flex; justify-content: space-between; align-items: center; gap: 8px 20px; flex-wrap: wrap; }   /* se non c'è posto il titolo va sotto i pulsanti */
@@ -336,7 +336,7 @@
       .app { width: min(100% - 26px, 650px); padding: 26px 0; }
       .tiles { grid-template-columns: 1fr; }
       .tile { gap: 10px; padding: 20px; }
-      .app:has(.game) { width: calc(100% - 20px); padding: 10px 0; }
+      .app:has(.game:not(.is-leaving)) { width: calc(100% - 20px); padding: 10px 0; }
       .game-panel { padding: 12px; gap: 14px; }
       .nav { grid-template-columns: 1fr 1fr; }
       .nav-button { width: 100%; }
@@ -822,7 +822,7 @@
     @media (max-width: 780px) { .jp-board { gap: 5px; } .jp-cat { min-height: 40px; padding: 4px; } .jp-team { min-width: 0; } }
     /* Telefono in orizzontale (circa 873×393): poca altezza, quindi tutto più basso perché le caselle restino leggibili. */
     @media (orientation: landscape) and (max-height: 500px) {
-      .app:has(.view.jp) { padding: 6px 0; }
+      .app:has(.view.jp:not(.is-leaving)) { padding: 6px 0; }
       .view.jp { gap: 6px; }
       .jp-panel { padding: 6px !important; }
       .jp-board { gap: 4px; }
@@ -1788,7 +1788,7 @@
       if (step < 0) return null;
       const m = mode, prova = typeof edProvaOn !== "undefined" && edProvaOn, inSes = !!window.sesInGame?.();
       const listOk = SERVED && !prova && !inSes;   // in una sessione o in una prova il file è già scelto
-      const ask = text => !text || confirm(text);
+      const ask = async text => !text || await fruConfirm(text);
       if (m === 4) return listOk && jpScreen !== "list" ? ["Tabelloni", jpBackToList] : null;
       if (m === 12) return listOk && lgScreen === "play" ? ["Puzzle", () => { lgScreen = "list"; errorMessage = ""; renderFull(-1); }] : null;
       if (m === 13) return listOk && ppScreen === "play" ? ["Ruote", () => { ppScreen = "list"; errorMessage = ""; renderFull(-1); }] : null;
@@ -1796,15 +1796,17 @@
       if (m === 16 && sb) {
         if (sb.phase === "setup") return sbCat === null ? null : ["Categorie", () => { sbCat = null; renderFull(-1, false); }];
         const playing = sb.phase === "play" || sb.phase === "pause";
-        return ["Categorie", () => { if (!ask(playing && "Interrompere la partita e tornare alle categorie?")) return; sbPrepare(); renderFull(-1, false); }];
+        return ["Categorie", async () => { if (!(await ask(playing && "Interrompere la partita e tornare alle categorie?"))) return; sbPrepare(); renderFull(-1, false); }];
       }
-      if (m === 7 && brCur) return ["Categorie", () => {
+      if (m === 7 && brCur) return ["Categorie", async () => {
         if (brCur.phase === "ready" || brCur.phase === "confirm") { brCatBack(); return; }
-        if (!ask(brCur.phase === "play" && "Fermare il turno? Le risposte date restano, la categoria conta come giocata.")) return;
+        const was = brCur.phase;
+        // Durante la domanda il tempo continua: se il turno è finito da solo, non si chiude due volte.
+        if (!(await ask(was === "play" && "Fermare il turno? Le risposte date restano, la categoria conta come giocata.")) || brCur?.phase !== was) return;
         brCur.phase = "over"; brEndTurn(); }];
-      if (m === 8 && ssCur) return ["Argomenti", () => {
+      if (m === 8 && ssCur) return ["Argomenti", async () => {
         if (ssCur.phase === "confirm") { ssCatBack(); return; }
-        if (!ask("Chiudere questo argomento e tornare alla scelta?")) return;
+        if (!(await ask("Chiudere questo argomento e tornare alla scelta?")) || !ssCur) return;
         ssStopTimer(); ssCatUsed.add(ssCur.c); ssCur = null; ssRefresh(true); }];
       if (hasPlayers(m) && !brInSetup) return [brListLabel(), brOpenSetup];
       return null;
@@ -5088,7 +5090,7 @@
         case "sbcatorder": sbSetup.order = button.dataset.v; renderFull(0, false); break;
         case "sbpick": sbPick(button.dataset.side); break;
         case "sbpause": sbTogglePause(); break;
-        case "sbstop": if (confirm("Terminare la partita?")) sbEnd(false, true); break;
+        case "sbstop": fruConfirm("Terminare la partita?").then(ok => { if (ok && (sb?.phase === "play" || sb?.phase === "pause")) sbEnd(false, true); }); break;
         case "sbagain": sbPrepare(); renderFull(1, false); break;
         case "rbreveal": rbReveal(); break;
         case "t5open": t5Unlock(Number(button.dataset.pos)); break;

@@ -414,13 +414,13 @@ async function sesAction(act, ds, el) {
       }
       case "del": {
         const s = ses.list[Number(ds.i)];
-        if (!s || !confirm(`Eliminare la sessione «${s.name}»? (Resta una copia di sicurezza in _backup.)`)) break;
+        if (!s || !await fruConfirm(`Eliminare la sessione «${s.name}»? (Resta una copia di sicurezza in _backup.)`)) break;
         await edDelete(s.path);
         ses.msg = `Sessione «${s.name}» eliminata.`;
         await sesLoadList(); sesRender();
         break;
       }
-      case "cancel": if (!confirm("Uscire senza salvare? Le modifiche alla sessione si perdono.")) break; ses.view = "home"; ses.err = ""; ses.msg = ""; await sesLoadList(); sesRender(); break;
+      case "cancel": if (!await fruConfirm("Uscire senza salvare? Le modifiche alla sessione si perdono.")) break; ses.view = "home"; ses.err = ""; ses.msg = ""; await sesLoadList(); sesRender(); break;
       // Dal modulo si va nell'editor a modificare il file scelto o a crearne uno nuovo; «← Sessione» riporta qui.
       case "srcedit": case "srcnew": {
         const e = ses.edit, i = Number(ds.i), g = e.games[i];
@@ -454,7 +454,7 @@ async function sesAction(act, ds, el) {
         const bad = e.games.find(g => SES_FILE_GAMES.includes(g.m) && !g.src);
         if (bad) throw new Error(`${sesGameName(bad.m)}: scegli quale file giocare.`);
         const file = edFileName(name), path = SES_DIR() + "/" + file + ".json";
-        if (path !== e.path && ses.list.some(s => s.path.toLowerCase() === path.toLowerCase()) && !confirm(`C'è già una sessione «${fileShow(file)}». Sostituirla?`)) break;
+        if (path !== e.path && ses.list.some(s => s.path.toLowerCase() === path.toLowerCase()) && !await fruConfirm(`C'è già una sessione «${fileShow(file)}». Sostituirla?`)) break;
         await edWrite(path, JSON.stringify({name, games: e.games}, null, 1));
         if (e.path && e.path.toLowerCase() !== path.toLowerCase()) await edDelete(e.path);
         ses.msg = `Sessione «${name}» salvata.`;
@@ -467,10 +467,10 @@ async function sesAction(act, ds, el) {
         // Avviando quella in corso si chiede se continuarla; «Ricomincia da capo» la chiude e riparte.
         if (sesRun && edKey(sesRun.name) === edKey(s.name)) {
           if (!ds.fresh) { ses.ask = Number(ds.i); ses.err = ""; ses.msg = ""; sesRender(); break; }
-          if (sesRun.points && sesRun.phase !== "end" && !confirm(`Ricominciare «${s.name}» da capo? La classifica di adesso si perde.`)) break;
+          if (sesRun.points && sesRun.phase !== "end" && !await fruConfirm(`Ricominciare «${s.name}» da capo? La classifica di adesso si perde.`)) break;
           sesRun = null; sesBack = null; sesSaveRun(); ses.ask = null;
         }
-        if (sesRun && !confirm(`C'è già la sessione «${sesRun.name}» in corso. Chiuderla e iniziare questa?`)) break;
+        if (sesRun && !await fruConfirm(`C'è già la sessione «${sesRun.name}» in corso. Chiuderla e iniziare questa?`)) break;
         const prev = sesRun?.players || [];
         ses.start = {name: s.name, games: edClone(s.games), points: true, count: Math.max(2, prev.length || 4), names: [...prev]};
         ses.view = "start"; ses.err = ""; ses.msg = "";
@@ -500,7 +500,7 @@ async function sesAction(act, ds, el) {
       }
       case "resume": ses.view = "run"; ses.ask = null; ses.err = ""; ses.msg = ""; for (const m of new Set(r.games.map(g => g.m))) await sesSources(m); sesRender(); break;
       case "close":
-        if (!r || !confirm(`Chiudere la sessione «${r.name}»?${r.points && r.phase !== "end" ? " La classifica della sessione si perde." : ""}`)) break;
+        if (!r || !await fruConfirm(`Chiudere la sessione «${r.name}»?${r.points && r.phase !== "end" ? " La classifica della sessione si perde." : ""}`)) break;
         sesRun = null; sesBack = null; sesSaveRun(); ses.view = "home"; await sesLoadList(); sesRender();
         break;
       case "tiles": ses.err = ""; sesToTiles(); sesRender(); break;
@@ -535,7 +535,7 @@ async function sesAction(act, ds, el) {
         await sesLaunch();
         break;
       }
-      case "finish": if (confirm("Finire la sessione e vedere la classifica finale?")) { r.phase = "end"; r.cur = null; ses.msg = ""; ses.err = ""; sesSaveRun(); sesRender(); } break;
+      case "finish": if (await fruConfirm("Finire la sessione e vedere la classifica finale?")) { r.phase = "end"; r.cur = null; ses.msg = ""; ses.err = ""; sesSaveRun(); sesRender(); } break;
       case "unfinish": ses.msg = ""; sesToTiles(); sesRender(); break;
       case "rstep": { const inp = activeView.querySelector(`[data-sesscore="${ds.i}"]`); inp.value = (Number(inp.value) || 0) + Number(ds.d); r.result[Number(ds.i)].score = Number(inp.value); sesSaveRun(); break; }
       case "commit": {
