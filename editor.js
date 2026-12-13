@@ -456,7 +456,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.9";
+const FRU_VERSION = "1.10";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -1180,7 +1180,7 @@ function edFieldHtml(f, val, path, attr) {
     case "number": return `<label class="ed-field ed-narrow">${lab}<input class="g3-input" type="number" ${a} value="${edEsc(v)}"></label>`;
     case "points": return `<div class="ed-field ed-narrow">${lab}<div class="ed-stepper">
         <button class="plain-button" type="button" data-ed="pts-step" data-p="${edEsc(path)}" data-d="-1" aria-label="Meno">−</button>
-        <input class="g3-input" type="text" ${a} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${f.list ? `list="${edEsc(f.list)}"` : ""}>
+        <input class="g3-input" type="text" ${a} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${f.list ? `data-list="${edEsc(f.list)}"` : ""}>
         <button class="plain-button" type="button" data-ed="pts-step" data-p="${edEsc(path)}" data-d="1" aria-label="Più">+</button></div></div>`;
     case "catpick": {
       const inDoc = edForm?.where === "doc" && ed.view === "doc";
@@ -1197,7 +1197,7 @@ function edFieldHtml(f, val, path, attr) {
           ${v ? edPreview(dataRoot() + "/" + f.folder + "/" + v) : ""}
         </div>`;
     }
-    default: return `<label class="ed-field ${f.wide ? "ed-wide" : f.narrow ? "ed-narrow" : ""}">${lab}<input class="g3-input" type="text" ${a} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${typeof f.list === "string" ? `list="${edEsc(f.list)}"` : ""}></label>`;
+    default: return `<label class="ed-field ${f.wide ? "ed-wide" : f.narrow ? "ed-narrow" : ""}">${lab}<input class="g3-input" type="text" ${a} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${typeof f.list === "string" ? `data-list="${edEsc(f.list)}"` : ""}></label>`;
   }
 }
 
@@ -1288,7 +1288,7 @@ function edModalHtml() {
       <div class="ed-choices">${edG.bozze.map((b, i) => `<label class="ed-check"><input type="radio" name="ed-bozza" value="${i}" ${target === String(i) ? "checked" : ""}> ${edEsc(b.name)}</label>`).join("")}
         <label class="ed-check"><input type="radio" name="ed-bozza" value="new" ${target === "new" ? "checked" : ""}> Nuova bozza: <input class="g3-input ed-inline" type="text" id="ed-name" value="${edEsc(md.value || "")}" placeholder="nome della bozza"></label></div>`;
     if (spec.catReg) body += `<div class="ed-field ed-wide"><span class="ed-lab">In quale categoria della bozza?</span>${edCatPickHtml('id="ed-cat"', md.cat, {empty: "Ognuna nella sua categoria", bonanza: true})}</div>`;
-    else if (spec.pool) body += `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria della bozza?</span><input class="g3-input" type="text" id="ed-cat" list="ed-allcats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
+    else if (spec.pool) body += `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria della bozza?</span><input class="g3-input" type="text" id="ed-cat" data-list="ed-allcats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
         ${edDatalist("ed-allcats", edAllCats())}`;
     ok = "Copia";
   } else if (md.kind === "confirm") {
@@ -1312,7 +1312,7 @@ function edModalHtml() {
     body = `<p>Scegli cosa aggiungere ${md.src === "sfuse" ? (false ? "da tutte le domande" : "dalle sfuse") : "da tutte le domande"}:</p>
       <div class="ed-picklist">${spec.pool || false ? edPoolHtml(md.list, o) : edFlatHtml(md.list, o)}</div>
       ${spec.catReg ? `<div class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span>${edCatPickHtml('id="ed-cat"', md.cat, {empty: "Ognuna nella sua categoria", bonanza: true, extra: ed.doc.cats})}</div>`
-        : spec.pool ? `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span><input class="g3-input" type="text" id="ed-cat" list="ed-doccats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
+        : spec.pool ? `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span><input class="g3-input" type="text" id="ed-cat" data-list="ed-doccats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
         ${edDatalist("ed-doccats", ed.doc.cats || [])}` : ""}`;
     ok = `Aggiungi (${md.chosen.size})`;
   } else if (md.kind === "cats") {
@@ -2966,11 +2966,10 @@ function lookOpen() {
       <h3 id="look-title">🎨 Stile e colori</h3>
       <p class="ed-help">Il colore (sfondo, tessere, blocchi, finestre: tutto ciò che ora è viola) e il logo valgono su tutti i dispositivi: arrivano su tablet e telefono con «☁️ Sincronizza con GitHub».</p>
       <div class="ed-field"><span class="ed-lab">Stile</span>
-        <span class="ed-seg look-stile" role="group" aria-label="Stile">${LOOK_STILI.map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
-        <span class="ed-seg look-modo" role="group" aria-label="Chiaro o scuro" ${LOOK_CHIARI.includes(lookDraft.stile) ? "" : "hidden"}>${[[false, "☀️ Chiaro"], [true, "🌙 Scuro"]].map(([v, t]) => `<button type="button" data-look="scuro" data-v="${v ? 1 : ""}" class="${lookDraft.scuro === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
-        <p class="ed-help">Classico: sfumature e bagliori. Material: riquadri piatti, angoli tondi e pulsanti a pillola, come nelle app Android.
-          Quaderno e Nuvola: chiari o scuri; il colore qui sotto cambia il loro blu («Viola (originale)» = il loro blu).
-          Windows 7: vetro azzurro e pulsanti lucidi. Windows 95: grigio, rilievi squadrati e barre blu. Anche loro chiari o scuri, con il colore che cambia il blu.</p></div>
+        <div class="look-hs"><button type="button" class="plain-button look-hs-btn look-hs-l" data-look="hs" data-d="-1" aria-label="Stili precedenti">‹</button>
+          <span class="ed-seg look-stile" role="group" aria-label="Stile">${LOOK_STILI.map(([v, t]) => `<button type="button" data-look="stile" data-s="${v}" class="${lookDraft.stile === v ? "is-on" : ""}">${t}</button>`).join("")}</span>
+          <button type="button" class="plain-button look-hs-btn look-hs-r" data-look="hs" data-d="1" aria-label="Altri stili">›</button></div>
+        <span class="ed-seg look-modo" role="group" aria-label="Chiaro o scuro" ${LOOK_CHIARI.includes(lookDraft.stile) ? "" : "hidden"}>${[[false, "☀️ Chiaro"], [true, "🌙 Scuro"]].map(([v, t]) => `<button type="button" data-look="scuro" data-v="${v ? 1 : ""}" class="${lookDraft.scuro === v ? "is-on" : ""}">${t}</button>`).join("")}</span></div>
       <div class="ed-field look-color"><span class="ed-lab">Colore dell'app</span>
         <div class="look-swatches">${LOOK_SWATCHES.map(([c, n]) => `<button type="button" class="look-sw" data-look="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join("")}
           <label class="look-custom" title="Un altro colore">Altro… <input type="color" data-look-color value="${lookDraft.colore}"></label></div>
@@ -2988,6 +2987,21 @@ function lookOpen() {
     </div>`;
   document.body.append(o);
   lookSameNote(lookDraft.colore);
+  lookHsWatch(o);
+}
+// Riga degli stili che scorre di lato: ‹ › solo se c'è altro da quella parte; la rotella del mouse scorre di lato.
+function lookHsUpdate(w) {
+  const r = w.querySelector(".look-stile"), x = Math.round(r.scrollLeft);
+  w.classList.toggle("can-l", x > 1); w.classList.toggle("can-r", x + r.clientWidth < r.scrollWidth - 1);
+}
+const lookHsRO = new ResizeObserver(es => es.forEach(x => lookHsUpdate(x.target)));
+function lookHsWatch(o) {
+  const w = o.querySelector(".look-hs"), r = w.querySelector(".look-stile");
+  lookHsRO.observe(w); lookHsUpdate(w);
+  r.addEventListener("scroll", () => lookHsUpdate(w));
+  r.addEventListener("wheel", e => { if (r.scrollWidth <= r.clientWidth || !e.deltaY) return; e.preventDefault(); r.scrollLeft += e.deltaY; }, {passive: false});
+  // Lo stile scelto si vede subito, anche se è in fondo alla riga.
+  r.querySelector(".is-on")?.scrollIntoView({block: "nearest", inline: "nearest"});
 }
 // Colori pronti (la tinta è quella che conta).
 const LOOK_SWATCHES = [["#61358b", "Viola (originale)"], ["#2a5fb0", "Blu"], ["#1f8fa8", "Azzurro"], ["#1f8a55", "Verde"], ["#a8323a", "Rosso"], ["#b8611f", "Arancione"], ["#a8327a", "Rosa"], ["#5a5f6b", "Grigio"]];
@@ -3011,6 +3025,7 @@ document.addEventListener("click", async event => {
   }
   if (!lookDraft) return;
   if (b.dataset.look === "close") lookClose();
+  else if (b.dataset.look === "hs") { const r = b.parentElement.querySelector(".look-stile"); r.scrollBy({left: +b.dataset.d * r.clientWidth * .7, behavior: "smooth"}); }
   else if (b.dataset.look === "stile") {
     lookDraft.stile = b.dataset.s;
     dlg.querySelectorAll("[data-look=stile]").forEach(x => x.classList.toggle("is-on", x === b));
@@ -3075,9 +3090,17 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-search { display: flex; gap: 8px; margin: 4px 0 12px; flex-wrap: wrap; }
   .ed-search input { flex: 1; min-width: 220px; }
   .ed-search-btns { display: contents; }
-  .look-modo { margin-left: 8px; }
+  .look-modo { margin-top: 8px; align-self: flex-start; }
+  .look-hs { align-self: flex-start; }
+  .look-hs { position: relative; display: flex; max-width: 100%; }
+  .look-stile { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .look-stile button { flex: none; white-space: nowrap; }
+  .look-hs-btn { position: absolute; top: 50%; translate: 0 -50%; z-index: 1; display: none; min-width: 44px; min-height: 40px; padding: 0 !important; font-size: 1.3rem; line-height: 1; }
+  .look-hs-l { left: 0; } .look-hs-r { right: 0; }
+  .look-hs.can-l .look-hs-l, .look-hs.can-r .look-hs-r { display: block; }
   .look-modo[hidden] { display: none; }
-  .fru-news-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+  .fru-news-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; position: relative; }
+  .fru-news-btn::after { content: ""; position: absolute; inset: -13px -4px; } /* zona da toccare di ~44 px */
   .fru-news-text { max-height: min(60vh, 560px); overflow: auto; white-space: pre-wrap; font: inherit; font-size: .95rem; line-height: 1.45; margin: 0; padding: 12px; border-radius: 10px; background: #00000033; }
   .ed-where { background: #f6c61b26; border-color: #f6c61b88; }
   .ed-catpick { display: flex; flex-direction: column; gap: 6px; }
@@ -3302,8 +3325,9 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-material">
   html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn) { background: transparent; border: 1px solid var(--mout); color: var(--mp); font-weight: 600; }
   html[data-stile="material"] :is(.home-back, .mode-toggle, .pill-btn):hover { background: #d0bcff1f; }
   html[data-stile="material"] .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
-  /* "Tutte le domande": resta oro con le scritte scure (la regola automatica di .pick-file la farebbe grigia). */
-  html[data-stile="material"] .pick-file--all { background: #f6c61b; color: #2a1a05; }
+  /* "Tutte le domande" e "▶ Gioca" nei colori dello stile (prima restavano oro). */
+  html[data-stile="material"] .pick-file--all { background: var(--mp); color: var(--mon); border-color: transparent; }
+  html[data-stile="material"] .pick-go { background: color-mix(in srgb, currentColor 16%, transparent); }
   html[data-stile="material"] .order-pick .is-on { background: var(--mp); color: var(--mon); }
 
   /* Schede e scelte a segmenti */
@@ -3319,6 +3343,12 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-material">
     background: transparent; border: 1px solid var(--mout); border-radius: 12px; color: var(--text); }
   html[data-stile="material"] :is(.g3-input, .ed-input, .ed-field input, .ed-field select, .ed-field textarea, select):focus { outline: 2px solid var(--mp); outline-offset: -1px; border-color: var(--mp); }
   html[data-stile="material"] select option { background: var(--m3); color: var(--text); }
+  html[data-stile="material"] .suggest.suggest { background: var(--m3); color: var(--text); border: 1px solid var(--moutv); border-radius: 12px; box-shadow: 0 8px 30px #0008; }
+  html[data-stile="material"] :is(.suggest button:hover, .suggest button.on, select option:hover, select option:focus-visible) { background: var(--m4); }
+  html[data-stile="material"] select option:checked { color: var(--mp); }
+  @supports (appearance: base-select) {
+    html[data-stile="material"] ::picker(select) { background: var(--m3); color: var(--text); border: 1px solid var(--moutv); border-radius: 12px; box-shadow: 0 8px 30px #0008; }
+  }
   /* Jeopardy: caselle tonde senza cornice */
   html[data-stile="material"] .jp-cell { border-color: transparent; border-radius: 18px; }
   html[data-stile="material"] :is(.jp-cat, .jp-team) { border-radius: 18px; }
@@ -3512,15 +3542,15 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
     --l-line: #3a3a3a; --l-link: #9db4ec;
   }
   html[data-stile="mal"] body { background: var(--bg); }
-  html[data-stile="mal"] .tile { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; box-shadow: none; }
+  html[data-stile="mal"] :is(.tile, .pick-file) { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; box-shadow: none; }
   html[data-stile="mal"] .tile h2 { color: var(--l-link); }
-  html[data-stile="mal"] .tile--active:hover { transform: none; background: var(--l-tint2); border-color: var(--l-acc); }
+  html[data-stile="mal"] :is(.tile--active, .pick-file):hover { transform: none; background: var(--l-tint2); border-color: var(--l-acc); }
   html[data-stile="mal"] .tile--active .tile-bottom { color: var(--l-link); }
   html[data-stile="mal"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 0; }
-  html[data-stile="mal"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 1px solid var(--l-line); border-top: 5px solid var(--l-acc); border-radius: 2px; box-shadow: none; }
+  html[data-stile="mal"] :is(.game-panel, .finish, .ed-dialog, .pick-card) { background: var(--l-panel); border: 1px solid var(--l-line); border-top: 5px solid var(--l-acc); border-radius: 2px; box-shadow: none; }
   html[data-stile="mal"] :is(.nav-button, .plain-button, .ed-tab, .g3-round) { background: var(--l-soft); color: var(--l-link); border: 1px solid var(--l-line); border-radius: 2px; box-shadow: none; text-shadow: none; }
   html[data-stile="mal"] :is(.nav-button, .plain-button, .g3-round):hover { background: var(--l-soft2); color: var(--l-link); }
-  html[data-stile="mal"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); border-color: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="mal"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on, .pick-file--all) { background: var(--l-acc); border-color: var(--l-acc); color: var(--l-onacc); }
   html[data-stile="mal"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
   html[data-stile="mal"] :is(.home-back, .mode-toggle, .pill-btn) { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 2px; color: var(--l-link); box-shadow: none; }
   html[data-stile="mal"] :is(.home-back, .mode-toggle, .pill-btn):hover { background: var(--l-soft); }
@@ -3547,15 +3577,15 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
   }
   html[data-stile="ani"] body { background: var(--bg); }
   html[data-stile="ani"] :is(h1, h2, h3, .tile-bottom) { font-weight: 800; }
-  html[data-stile="ani"] .tile { background: var(--l-card); border: 0; border-radius: 6px; box-shadow: var(--shadow); }
+  html[data-stile="ani"] :is(.tile, .pick-file) { background: var(--l-card); border: 0; border-radius: 6px; box-shadow: var(--shadow); }
   html[data-stile="ani"] .tile h2 { color: var(--text); }
-  html[data-stile="ani"] .tile--active:hover { transform: translateY(-3px); background: var(--l-card); border: 0; box-shadow: var(--l-sh2); }
+  html[data-stile="ani"] :is(.tile--active, .pick-file):hover { transform: translateY(-3px); background: var(--l-card); border: 0; box-shadow: var(--l-sh2); }
   html[data-stile="ani"] .tile--active .tile-bottom { color: var(--l-link); }
   html[data-stile="ani"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 999px; }
-  html[data-stile="ani"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 0; border-radius: 8px; box-shadow: var(--shadow); }
+  html[data-stile="ani"] :is(.game-panel, .finish, .ed-dialog, .pick-card) { background: var(--l-panel); border: 0; border-radius: 8px; box-shadow: var(--shadow); }
   html[data-stile="ani"] :is(.nav-button, .plain-button, .ed-tab, .g3-round) { background: var(--l-card); color: var(--text); border: 0; border-radius: 6px; box-shadow: var(--l-sh); text-shadow: none; }
   html[data-stile="ani"] :is(.nav-button, .plain-button, .g3-round):hover { background: var(--l-tint2); color: var(--l-link); }
-  html[data-stile="ani"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="ani"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on, .pick-file--all) { background: var(--l-acc); color: var(--l-onacc); }
   html[data-stile="ani"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
   html[data-stile="ani"] :is(.home-back, .mode-toggle, .pill-btn) { background: var(--l-card); border: 0; border-radius: 6px; color: var(--text); box-shadow: var(--l-sh); }
   html[data-stile="ani"] :is(.home-back, .mode-toggle, .pill-btn):hover { color: var(--l-link); }
@@ -3582,17 +3612,17 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
     --l-line: #2f5478; --l-link: #8cc4f5;
   }
   html[data-stile="w7"] body { background: linear-gradient(160deg, color-mix(in srgb, var(--bg) 70%, #fff) 0%, var(--bg) 45%, color-mix(in srgb, var(--bg) 70%, #000) 100%) fixed; }
-  html[data-stile="w7"] :is(.game-panel, .finish, .ed-dialog) { background: linear-gradient(180deg, #ffffffcc, #ffffff00 70px), var(--l-panel); border: 1px solid #ffffffb0; outline: 1px solid var(--l-line); border-radius: 7px; box-shadow: var(--shadow); }
-  html[data-stile="w7"] .tile { background: linear-gradient(180deg, #ffffffee, #ffffff00 40%), var(--l-card); border: 1px solid var(--l-line); border-radius: 5px; box-shadow: var(--l-sh); }
+  html[data-stile="w7"] :is(.game-panel, .finish, .ed-dialog, .pick-card) { background: linear-gradient(180deg, #ffffffcc, #ffffff00 70px), var(--l-panel); border: 1px solid #ffffffb0; outline: 1px solid var(--l-line); border-radius: 7px; box-shadow: var(--shadow); }
+  html[data-stile="w7"] :is(.tile, .pick-file) { background: linear-gradient(180deg, #ffffffee, #ffffff00 40%), var(--l-card); border: 1px solid var(--l-line); border-radius: 5px; box-shadow: var(--l-sh); }
   html[data-stile="w7"] .tile h2 { color: var(--l-link); }
-  html[data-stile="w7"] .tile--active:hover { transform: none; background: linear-gradient(180deg, #fafdff, var(--l-tint2)); border-color: var(--l-hi); }
+  html[data-stile="w7"] :is(.tile--active, .pick-file):hover { transform: none; background: linear-gradient(180deg, #fafdff, var(--l-tint2)); border-color: var(--l-hi); }
   html[data-stile="w7"] .tile--active .tile-bottom { color: var(--l-link); }
   html[data-stile="w7"] .tile--active .tile-bottom::after { background: var(--l-hi); border-radius: 2px; }
   html[data-stile="w7"] :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn) {
     background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 45%, #dddddd 50%, #cfcfcf 100%); color: #1e1e1e; border: 1px solid #707070; border-radius: 3px; box-shadow: inset 0 0 0 1px #ffffffaa; text-shadow: none; }
   html[data-stile="w7"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn):hover {
     background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 45%, #bee6fd 50%, #a7d9f5 100%); border-color: #3c7fb1; color: #1e1e1e; }
-  html[data-stile="w7"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) {
+  html[data-stile="w7"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on, .pick-file--all) {
     background: linear-gradient(180deg, color-mix(in srgb, var(--l-acc) 55%, #fff) 0%, var(--l-acc) 50%, color-mix(in srgb, var(--l-acc) 80%, #000) 100%); border-color: color-mix(in srgb, var(--l-acc) 70%, #000); color: #fff; }
   html[data-stile="w7"] :is(.nav-button--next, .plain-button.confirm):hover { filter: brightness(1.1); color: #fff; }
   html[data-stile="w7"] .ed-seg { border: 1px solid #707070; border-radius: 3px; }
@@ -3603,8 +3633,8 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
   html[data-stile="w7"] :is(.jp-cell, .jp-cat, .jp-team) { border-radius: 4px; }
   html[data-stile="w7"].fru-scuro :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-seg button) {
     background: linear-gradient(180deg, #3a4f68, #2b3d53 50%, #22324a); color: var(--text); border-color: #536b86; }
-  html[data-stile="w7"].fru-scuro :is(.game-panel, .finish, .ed-dialog) { background: linear-gradient(180deg, #ffffff1f, #ffffff00 70px), var(--l-panel); border-color: #ffffff30; }
-  html[data-stile="w7"].fru-scuro .tile { background: var(--l-card); }
+  html[data-stile="w7"].fru-scuro :is(.game-panel, .finish, .ed-dialog, .pick-card) { background: linear-gradient(180deg, #ffffff1f, #ffffff00 70px), var(--l-panel); border-color: #ffffff30; }
+  html[data-stile="w7"].fru-scuro :is(.tile, .pick-file:not(.pick-file--all)) { background: var(--l-card); }
 
   /* 💾 Windows 95 (codice "w95"): fondo verde acqua, finestre grigie in rilievo con la barra blu in alto,
      pulsanti squadrati con il bordo chiaro sopra e scuro sotto (premuti: al contrario), niente angoli tondi. */
@@ -3625,19 +3655,19 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
     --w95-down: inset -1px -1px #777, inset 1px 1px #000, inset -2px -2px #555, inset 2px 2px #222;
   }
   html[data-stile="w95"] body { background: var(--bg); }
-  html[data-stile="w95"] :is(.tile, .game-panel, .finish, .ed-dialog, .nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-seg, .ed-seg button, .g3-input, .ed-input, input, select, textarea, .jp-cell, .jp-cat, .jp-team, .ed-card, .t5-row, .br-cat, .ed-note) { border-radius: 0; }
-  html[data-stile="w95"] :is(.game-panel, .finish, .ed-dialog) { background: var(--l-panel); border: 0; border-top: 22px solid var(--l-acc); box-shadow: var(--w95-up); }
-  html[data-stile="w95"] .tile { background: var(--l-card); border: 0; box-shadow: var(--w95-up); }
+  html[data-stile="w95"] :is(.tile, .pick-file, .pick-card, .game-panel, .finish, .ed-dialog, .nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-seg, .ed-seg button, .g3-input, .ed-input, input, select, textarea, .jp-cell, .jp-cat, .jp-team, .ed-card, .t5-row, .br-cat, .ed-note) { border-radius: 0; }
+  html[data-stile="w95"] :is(.game-panel, .finish, .ed-dialog, .pick-card) { background: var(--l-panel); border: 0; border-top: 22px solid var(--l-acc); box-shadow: var(--w95-up); }
+  html[data-stile="w95"] :is(.tile, .pick-file) { background: var(--l-card); border: 0; box-shadow: var(--w95-up); }
   html[data-stile="w95"] .tile h2 { color: var(--text); }
-  html[data-stile="w95"] .tile--active:hover { transform: none; background: var(--l-soft2); }
-  html[data-stile="w95"] .tile--active:active { box-shadow: var(--w95-down); }
+  html[data-stile="w95"] :is(.tile--active, .pick-file):hover { transform: none; background: var(--l-soft2); }
+  html[data-stile="w95"] :is(.tile--active, .pick-file):active { box-shadow: var(--w95-down); }
   html[data-stile="w95"] .tile--active .tile-bottom { color: var(--l-link); }
   html[data-stile="w95"] .tile--active .tile-bottom::after { background: var(--l-hi); }
   html[data-stile="w95"] :is(.nav-button, .plain-button, .ed-tab, .g3-round, .home-back, .mode-toggle, .pill-btn) {
     background: var(--l-card); color: var(--text); border: 0; box-shadow: var(--w95-up); text-shadow: none; font-weight: 700; }
   html[data-stile="w95"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn):hover { background: var(--l-soft2); color: var(--text); }
   html[data-stile="w95"] :is(.nav-button, .plain-button, .g3-round, .home-back, .mode-toggle, .pill-btn, .ed-tab):active { box-shadow: var(--w95-down); }
-  html[data-stile="w95"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on) { background: var(--l-acc); color: var(--l-onacc); }
+  html[data-stile="w95"] :is(.nav-button--next, .plain-button.confirm, .ed-tab.is-on, .pick-file--all) { background: var(--l-acc); color: var(--l-onacc); }
   html[data-stile="w95"] :is(.nav-button--next, .plain-button.confirm):hover { background: var(--l-acc2); color: var(--l-onacc); }
   html[data-stile="w95"] .ed-seg { border: 0; box-shadow: var(--w95-up); }
   html[data-stile="w95"] .ed-seg button { background: var(--l-card); color: var(--text); }
@@ -3652,13 +3682,102 @@ document.head.insertAdjacentHTML("beforeend", `<style id="fru-chiaro">
   /* In comune (chiaro e scuro): campi e scelte leggibili, segno del campo attivo nel colore dello stile. */
   html.fru-chiaro { color-scheme: light; }
   html:is(.fru-chiaro, .fru-scuro) select option { background: var(--l-card); color: var(--text); }
+  html:is(.fru-chiaro, .fru-scuro) .suggest.suggest { background: var(--l-card); color: var(--text); border: 1px solid var(--l-line); box-shadow: var(--shadow, 0 8px 24px #0003); }
+  html:is(.fru-chiaro, .fru-scuro) :is(.suggest button:hover, .suggest button.on, select option:hover, select option:focus-visible) { background: var(--l-soft2); }
+  html:is(.fru-chiaro, .fru-scuro) select option:checked { color: var(--l-acc); }
+  @supports (appearance: base-select) {
+    html:is(.fru-chiaro, .fru-scuro) ::picker(select) { background: var(--l-card); color: var(--text); border: 1px solid var(--l-line); box-shadow: 0 8px 24px #0003; }
+  }
   html:is(.fru-chiaro, .fru-scuro) :is(.g3-input, .ed-input, .ed-field input, .ed-field select, .ed-field textarea, select):focus { outline: 2px solid var(--l-acc); outline-offset: -1px; }
   /* Carriere: il fondo degli indizi viene da una variabile (un colore per giro), la regola automatica non lo vede. */
   html.fru-chiaro :is(.fact-date, .fact-text) { color: #fff; }
   html:is(.fru-chiaro, .fru-scuro) .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
+  html:is(.fru-chiaro, .fru-scuro) .pick-go { background: color-mix(in srgb, currentColor 14%, transparent); }
+  html:is([data-stile="mal"], [data-stile="w7"], [data-stile="w95"]) .pick-go { border-radius: 2px; }
   html:is(.fru-chiaro, .fru-scuro) .order-pick .is-on { background: var(--l-acc); color: var(--l-onacc); }
   /* Modalità scura: le regole automatiche dello stile Material (fondi viola → superfici piatte) usano
      queste variabili; qui prendono i colori dello stile. */
   html.fru-scuro { --m1: var(--l-panel); --m2: var(--l-card); --m3: var(--l-card); --m4: var(--l-soft2); --msec: var(--l-soft); --monsec: var(--text);
     --mp: var(--l-link); --mon: var(--bg); --mout: var(--l-line); --moutv: var(--l-line); }
 </style>`);
+
+/* Suggerimenti dei campi di testo (data-list="id di un <datalist>"): il menù del browser non si può colorare,
+   quindi lo disegna l'app nel suo stile. Frecce ↑↓, Invio per scegliere, Esc per chiudere. Un list="…" diventa data-list da solo. */
+const sug = Object.assign(document.createElement("div"), { className: "suggest", popover: "manual", role: "listbox" });
+let sugIn = null, sugAt = -1, sugPicking = false;
+const sugOpen = () => sug.matches(":popover-open");
+function sugHide() { if (sugOpen()) sug.hidePopover(); sugIn = null; sugAt = -1; }
+function sugShow(inp) {
+  const v = inp.value.trim().toLowerCase(), dl = document.getElementById(inp.dataset.list);
+  const opts = dl ? [...new Set([...dl.options].map((o) => o.value))].filter((o) => o && o.toLowerCase() !== v && (!v || o.toLowerCase().includes(v))).slice(0, 8) : [];
+  if (!opts.length) return sugHide();
+  sugIn = inp; sugAt = -1;
+  sug.innerHTML = opts.map((o, i) => `<button type="button" role="option" tabindex="-1" data-i="${i}">${edEsc(o)}</button>`).join("");
+  const host = inp.closest("dialog[open]") ?? document.body; // dentro la finestra aperta, se no non si può toccare
+  if (sug.parentElement !== host) { if (sugOpen()) sug.hidePopover(); host.append(sug); }
+  if (!sugOpen()) sug.showPopover();
+  const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom >= sug.offsetHeight + 8 || r.top < sug.offsetHeight + 8;
+  sug.style.minWidth = r.width + "px";
+  sug.style.left = Math.max(8, Math.min(r.left, innerWidth - sug.offsetWidth - 8)) + "px";
+  sug.style.top = (below ? r.bottom + 4 : r.top - sug.offsetHeight - 4) + "px";
+}
+function sugPick(i) {
+  const b = sug.children[i], inp = sugIn;
+  if (!b || !inp) return;
+  inp.value = b.textContent; sugHide();
+  sugPicking = true; // l'evento "input" del valore scelto non riapre i suggerimenti
+  inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
+  sugPicking = false;
+}
+sug.addEventListener("pointerdown", (e) => e.preventDefault()); // il fuoco resta nel campo
+sug.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) sugPick(+b.dataset.i); });
+document.addEventListener("focusin", (e) => {
+  const t = e.target;
+  if (t.matches?.("input[list]")) { t.dataset.list = t.getAttribute("list"); t.removeAttribute("list"); }
+  if (t.dataset?.list) { t.setAttribute("aria-autocomplete", "list"); sugShow(t); }
+});
+document.addEventListener("focusout", (e) => { if (e.target === sugIn) sugHide(); });
+document.addEventListener("input", (e) => { if (e.target.dataset?.list && !sugPicking) sugShow(e.target); });
+document.addEventListener("keydown", (e) => {
+  if (e.target !== sugIn || !sugOpen()) return;
+  const n = sug.children.length;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sugAt = (sugAt + (e.key === "ArrowDown" ? 1 : n - 1 + (sugAt < 0))) % n; }
+  else if (e.key === "Enter" && sugAt >= 0) { e.preventDefault(); return sugPick(sugAt); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return sugHide(); }
+  else return;
+  [...sug.children].forEach((b, i) => { b.classList.toggle("on", i === sugAt); b.setAttribute("aria-selected", i === sugAt); });
+  sug.children[sugAt]?.scrollIntoView({ block: "nearest" });
+}, true);
+addEventListener("scroll", () => sugIn && sugShow(sugIn), true);
+addEventListener("resize", () => sugIn && sugShow(sugIn));
+
+/* Regola fissa: ogni finestra (.ed-overlay) si chiude con Esc, col tasto Indietro del telefono e toccando fuori,
+   come il suo pulsante Annulla/Chiudi (che sa già se in quel momento si può). Se ci hai scritto qualcosa chiede prima. */
+const OV_CLOSE = '[data-ed="form-cancel"], [data-ed="modal-cancel"], [data-look="close"], [data-app="close"], [data-fru-news-close]';
+let ovDirty = false, ovWatch = null, ovAsking = false;
+const ovTop = () => [...document.querySelectorAll(".ed-overlay")].pop();
+async function ovClose(o) {
+  const b = o?.querySelector(OV_CLOSE);
+  if (!b || b.disabled || ovAsking) return;
+  if (ovDirty) {
+    ovAsking = true;
+    const ok = await fruConfirm("Chiudere senza salvare? Quello che hai scritto si perde.", {ok: "Chiudi"});
+    ovAsking = false;
+    if (!ok) return ovSync();
+  }
+  b.click();
+  ovSync();
+}
+function ovSync() {
+  if (!ovTop()) { ovDirty = false; ovWatch?.destroy(); ovWatch = null; return; }
+  if (ovWatch || !("CloseWatcher" in window)) return; // senza CloseWatcher (Firefox): restano Esc e il tocco fuori
+  ovWatch = new CloseWatcher();
+  ovWatch.onclose = () => { ovWatch = null; ovClose(ovTop()); };
+}
+new MutationObserver(ovSync).observe(document.body, {childList: true, subtree: true});
+document.addEventListener("input", e => { if (e.target.closest?.(".ed-overlay") && !e.target.closest(".suggest")) ovDirty = true; }, true);
+document.addEventListener("click", e => { if (e.target.classList?.contains("ed-overlay")) { e.stopImmediatePropagation(); ovClose(e.target); } }, true);
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]") || !ovTop()) return;
+  e.preventDefault(); e.stopImmediatePropagation(); ovClose(ovTop());
+}, true);

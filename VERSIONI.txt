@@ -3,6 +3,21 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.10 — 13 dicembre 2026
+- 🎨 Stile e colori: tolta la descrizione degli stili; se gli stili non stanno tutti, compaiono le frecce ‹ › per
+  scorrerli (sul PC anche con la rotella del mouse) e la riga parte dallo stile scelto.
+- I pulsanti "🧪 Modalità test" e "📺 Presentatore" nel menù dei giochi sono larghi uguali.
+- La scelta delle domande ("Tutte le domande", i gruppi, "▶ Gioca") ora ha i colori e le forme
+  dello stile scelto, non più l'oro e il viola fissi.
+- I suggerimenti sotto i campi (categorie, punti…) e i menù a tendina dell'editor e delle
+  sessioni ora sono nei colori dello stile scelto, non più nel riquadro grigio del browser.
+  Nei suggerimenti: frecce ↑↓ e Invio per scegliere, Esc per chiuderli.
+- Tutte le finestre (Stile e colori, Trasferisci quiz, Novità, moduli dell'editor) si chiudono
+  allo stesso modo: toccando fuori, con Esc o con il tasto Indietro del telefono/tablet. Se avevi
+  scritto qualcosa senza salvare, prima chiede "Chiudere senza salvare?".
+- "Novità delle versioni" si tocca meglio col dito.
+- Il peso del pacchetto in "Trasferisci quiz" si scrive all'italiana (1,5 MB).
+
 1.9 — 13 dicembre 2026
 - Le domande di conferma ("Eliminare…?", "Ricominciare…?") ora compaiono in una finestra di
   Frugames con ❓, Annulla e OK, al posto di quella grigia del browser. Si chiude anche con

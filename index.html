@@ -73,6 +73,9 @@
     .home-back { left: 14px; }
     .home-back:hover, .pill-btn:hover { background: #ffffff22; }
     .mode-toggle { right: 14px; }
+    /* Modalità test e Presentatore uno sotto l'altro, larghi uguali. */
+    .mode-box { position: absolute; top: 14px; right: 14px; z-index: 5; display: grid; gap: 8px; }
+    .mode-box .mode-toggle { position: static; }
     .mode-toggle:hover { background: #ffffff24; }
     .mode-toggle.is-test { background: #f6c61b; border-color: #f6c61b; color: #2a1a05; }
 
@@ -187,7 +190,9 @@
       .menu:has(.tiles--many) { gap: 8px; }
       .menu:has(.tiles--many) .play-switch { margin-top: 0; }
       .menu:has(.tiles--many) .logo-button { width: 64px; }
-      .menu:has(.tiles--many) .mode-toggle[data-ses="presenter"] { top: 14px !important; right: auto; left: 110px; }
+      .menu:has(.tiles--many) .mode-box { display: contents; }
+      .menu:has(.tiles--many) .mode-box .mode-toggle { position: absolute; }
+      .menu:has(.tiles--many) .mode-toggle[data-ses="presenter"] { right: auto; left: 110px; }
       .tiles.tiles--many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
       .tiles--many .tile { padding: 8px 10px; gap: 0; border-radius: 14px; min-height: 60px; justify-content: center; }
       .tiles--many .tile-icon { top: 6px; right: 8px; font-size: 1.3rem; }
@@ -894,6 +899,20 @@
     }
     /* Tablet in verticale: la ruota del Passaparola usa tutta la larghezza. */
     @media (orientation: portrait) { .pp-wheel { --pp-size: min(58vh, 86vw); } }
+    /* Suggerimenti dei campi (al posto del menù del browser) e menù dei <select>: sempre nello stile dell'app (editor.js: suggest) */
+    .suggest { position: fixed; inset: auto; margin: 0; padding: 6px; border: 2px solid #9876b2; border-radius: 14px; max-height: 50vh; overflow: auto;
+      background: #2a1840; color: #fff; box-shadow: 0 12px 30px #000a; font-size: 1.05rem; }
+    .suggest button { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; font-weight: 700;
+      padding: 10px 14px; border-radius: 10px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+    .suggest button:hover, .suggest button.on { background: #ffffff1f; }
+    @supports (appearance: base-select) {
+      select, ::picker(select) { appearance: base-select; }
+      select { align-items: center; }
+      ::picker(select) { margin-top: 4px; padding: 6px; border: 2px solid #9876b2; border-radius: 14px; background: #2a1840; color: #fff; box-shadow: 0 12px 30px #000a; max-height: 60vh; }
+      select option { padding: 10px 14px; border-radius: 10px; background: transparent; }
+      select option:hover, select option:focus-visible { background: #ffffff1f; outline: none; }
+      select option:checked { font-weight: 800; }
+    }
   </style>
 </head>
 <body>
@@ -4525,9 +4544,8 @@
             <div class="eyebrow">Sessione giochi</div>
             <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
           </header>
-          ${SERVED ? `<button class="mode-toggle ${testMode ? "is-test" : ""}" type="button" data-action="startmode" data-test="${testMode ? 0 : 1}" title="${testMode ? "Torna ai quiz veri" : "Passa ai quiz di esempio"}">${testMode ? "🧪 Modalità test · torna ai quiz veri" : "🧪 Modalità test"}</button>` : ""}
+          ${SERVED ? `<div class="mode-box"><button class="mode-toggle ${testMode ? "is-test" : ""}" type="button" data-action="startmode" data-test="${testMode ? 0 : 1}" title="${testMode ? "Torna ai quiz veri" : "Passa ai quiz di esempio"}">${testMode ? "🧪 Modalità test · torna ai quiz veri" : "🧪 Modalità test"}</button><button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button></div>` : ""}
           ${menuPick ? `<button class="home-back" type="button" data-action="pickcancel">← Giochi</button>` : `<button class="home-back" type="button" data-ed="area" data-a="">← Menù</button>`}
-          ${SERVED ? `<button class="mode-toggle" style="top: 54px" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>` : ""}
           ${menuPick ? "" : `<div class="play-switch ed-seg" role="group" aria-label="Come giocare"><button type="button" class="is-on" aria-pressed="true">🎮 Tutti i giochi</button><button type="button" data-ses="open" aria-pressed="false">🎉 Sessioni</button></div>`}
           ${menuPick ? menuPickHtml() : `<div class="tiles ${menuGames.length > 8 ? "tiles--many" : ""} ${menuGames.length > 15 ? "tiles--six" : ""}" style="--tile-cols: ${Math.min(4, Math.max(1, menuGames.length))}; --many-cols: ${menuGames.length > 15 ? 6 : 5}">
             ${menuGames.map(g => {

@@ -425,7 +425,7 @@
         try {
           const {file, count: n} = await buildPack(t => say(t));
           overlay.packFile = file;
-          say(`Pacchetto pronto: <b>${n} file</b>, ${(file.size / 1048576).toFixed(1)} MB. <button class="plain-button app-main-btn" type="button" data-app="save">💾 Salva il pacchetto</button>`, "ok");
+          say(`Pacchetto pronto: <b>${n} file</b>, ${(file.size / 1048576).toLocaleString("it-IT", {maximumFractionDigits: 1})} MB. <button class="plain-button app-main-btn" type="button" data-app="save">💾 Salva il pacchetto</button>`, "ok");
         } catch (error) { say("Non riuscito: " + esc(error.message), "error"); }
         busy = false;
         return;
