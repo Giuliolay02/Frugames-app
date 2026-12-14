@@ -3,6 +3,29 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.11 — 14 dicembre 2026
+- Risposte dinamiche: i numeri sono all'italiana, con i punti delle migliaia (21700 → 21.700);
+  dalle pagine inglesi i decimali si leggono giusti (9.11 → 9,11, prima solo 9).
+- Risposte dinamiche, ⚙ Opzioni: "Modello del numero" (es. «{numero} milioni» → 686 milioni)
+  ed "Escludi le righe che contengono" (es. † per saltare gli account dei marchi).
+- Top 5: i numeri della classifica si vedono con i punti (21.700).
+- Risposte dinamiche: se la pagina dà la stessa risposta ma scritta in modo diverso (es. con il numero
+  o con un modello nuovo) puoi usarla lo stesso: «⬇ Usa questa risposta» nel modulo, «Cambia» nell'elenco.
+- Top 5: nelle ⚙ Opzioni non c'è più "Righe" (i pari merito li gestisce già da sola).
+- Nei modelli, se il titolo della colonna non c'è basta la prima parola: {Autore/1} trova "Autore/i".
+- Tabelle con i titoli su due righe (es. "Est. costs" sopra "Unadjusted" e "2025 inflation"):
+  in "Colonna del numero" puoi scrivere il titolo di sotto (Unadjusted).
+- Risposte dinamiche, ⚙ Opzioni: "Ordine" per numero, dal più grande o dal più piccolo, quando la tabella
+  della pagina non è in ordine (conta anche billion/million: 930 million viene dopo 1 billion).
+- Il numero si prende senza la parola accanto e senza zeri inutili: "3.070 billion" → 3,07.
+- "Numero in" (mila, milioni, miliardi o per intero): tiene conto di million/billion e mette tutti i
+  numeri nella stessa unità (in milioni: 3.07 billion → 3.070, 930 million → 930).
+- Nel "Modello del numero" la colonna del numero dà solo il numero (senza billion/million), e se
+  "Colonna del numero" è vuota vale quella scritta nel modello.
+- "Scrivi i quiz": i giochi sono nello stesso ordine del menù "Gioca" (anche dopo averli spostati);
+  tolta la tessera vuota in fondo.
+- "Scrivi i quiz": le tessere dei giochi sono grandi come quelle di "Gioca" (5 per riga sul PC e sulla TV).
+
 1.10 — 13 dicembre 2026
 - 🎨 Stile e colori: tolta la descrizione degli stili; se gli stili non stanno tutti, compaiono le frecce ‹ › per
   scorrerli (sul PC anche con la rotella del mouse) e la riga parte dallo stile scelto.

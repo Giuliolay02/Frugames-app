@@ -400,6 +400,9 @@ const ED_SPECS = {
     check: text => { parseSbaglia(text); }}
 };
 const ED_ORDER = [14, 15, 2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16];
+// Lo stesso ordine del menù «Gioca» (quiz/giochi.txt, tessere spostate); i giochi nascosti lì vanno in fondo.
+const edGameOrder = () => { const menu = (typeof menuGames !== "undefined" ? menuGames : []).map(g => g.m).filter(m => ED_ORDER.includes(m));
+  return [...menu, ...ED_ORDER.filter(m => !menu.includes(m) && gameTitle(m))]; };   // senza nome = Anime, ora dentro Cose descritte male
 // Nomi di righe o colonne del Logic puzzle: "a | b | c" (senza i vuoti in fondo).
 function edLgNames(s) {
   const list = String(s || "").split("|").map(x => edOne(x));
@@ -456,7 +459,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.10";
+const FRU_VERSION = "1.11";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -693,8 +696,8 @@ function edHomeHtml() {
   const desc = m => false ? "Domande secche, categorie e quiz" : edCatGame(m) ? "Sfuse, bozze, quiz completi e gruppi"
     : ED_SPECS[m].kind === "single" ? "Sfuse, tutte le domande e gruppi" : "Sfuse, bozze e quiz completi";
   return `${aggButtonHtml()}<h2 class="ed-title">Quale gioco vuoi scrivere?</h2>
-    <div class="tiles ed-tiles">${ED_ORDER.map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
-        <span class="tile-icon" aria-hidden="true">${gameIcon(m)}</span><h2>${edEsc(gameTitle(m))}</h2><p>${edEsc(desc(m))}</p><span class="tile-bottom">Apri ↗</span></button>`).join("")}</div>`;
+    <div class="tiles tiles--many ed-tiles" style="--tile-cols: 4; --many-cols: 5">${edGameOrder().map(m => `<button class="tile tile--active" type="button" data-ed="game" data-m="${m}">
+        <span class="tile-icon" aria-hidden="true">${gameIcon(m)}</span><h2>${edEsc(gameTitle(m))}</h2><p class="ed-tile-desc"><span>${edEsc(desc(m))}</span><span class="ed-tile-ghost" aria-hidden="true">${edEsc((typeof menuGames !== "undefined" && menuGames.find(g => g.m === m)?.desc) || "")}</span></p><span class="tile-bottom">Apri ↗</span></button>`).join("")}</div>`;
 }
 
 /* ---------- Ricerca in tutte le domande del gioco (sfuse, bozze, quiz) ---------- */
@@ -1643,11 +1646,14 @@ const aggSparql = wd => { const t = String(wd || "").trim(), i = t.indexOf("#");
 const aggOpt = o => {
   const r = {};
   if (["pari", "tutte", "ultima"].includes(o?.righe)) r.righe = o.righe;
+  if (["giu", "su"].includes(o?.ordina)) r.ordina = o.ordina;
+  if (AGG_UNITA[o?.unita]) r.unita = o.unita;
   if (o?.bandiera) r.bandiera = true;
   if (o?.grassetto) r.grassetto = true;
   if (o?.valore) r.valore = true;
-  for (const k of ["nome", "colonna", "cerca"]) if (edOne(o?.[k])) r[k] = edOne(o[k]).slice(0, 80);
+  for (const k of ["nome", "colonna", "cerca", "escludi"]) if (edOne(o?.[k])) r[k] = edOne(o[k]).slice(0, 80);
   if (edOne(o?.modello).includes("{")) r.modello = edOne(o.modello).slice(0, 200);
+  if (edOne(o?.modnum).includes("{")) r.modnum = edOne(o.modnum).slice(0, 200);
   const posti = [...new Set(String(o?.posti || "").match(/[1-5]/g) || [])].sort().join(",");
   if (posti && posti !== "1,2,3,4,5") r.posti = posti;
   return r;
@@ -1655,6 +1661,31 @@ const aggOpt = o => {
 const aggOptSame = (a, b) => JSON.stringify(aggOpt(a)) === JSON.stringify(aggOpt(b));
 // Il primo numero: "1.487" / "1 487" = 1487, "3,5" resta 3,5, ma "1968, 1984" = 1968 (due numeri, non uno).
 const aggNum = t => (String(t).replace(/(\d)[\s.\u00a0](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:,\d+)?/) || [""])[0];
+// Il numero all'italiana: "21700" → "21.700", "1,234.5" (dot = pagina col punto per i decimali, es. inglese) → "1.234,5",
+// "9.11" inglese → "9,11". Gli anni (4 cifre senza separatore) restano come sono: 2026, non 2.026.
+const aggFmt = (t, dot) => {
+  const tok = (String(t ?? "").replace(/(\d)[\s\u00a0\u202f](?=\d{3}(?!\d))/g, "$1").match(/\d+(?:[.,]\d+)*/) || [""])[0];
+  if (!tok) return "";
+  const dec = dot ? "." : ",", th = dot ? "," : ".";
+  let [int, frac = ""] = tok.split(dec);
+  // Un separatore delle migliaia non seguito da 3 cifre è in realtà quello dei decimali ("1.5").
+  const k = int.lastIndexOf(th);
+  if (!frac && k >= 0 && !/^\d{3}$/.test(int.slice(k + 1))) [int, frac] = [int.slice(0, k), int.slice(k + 1)];
+  int = int.split(th).join("");
+  const sp = /\d[\s\u00a0\u202f]\d{3}(?!\d)/.test(String(t ?? ""));   // "1 487": c'era un separatore delle migliaia
+  frac = frac.replace(/0+$/, "");   // "3.070 billion" → 3,07
+  return (sp || tok.includes(th) || int.length > 4 ? int.replace(/\B(?=(\d{3})+$)/g, ".") : int) + (frac ? "," + frac : "");
+};
+// Il valore vero per ordinare: "3.07 billion" = 3,07 miliardi, "800 million" = 800 milioni (il numero all'italiana × la parola).
+const AGG_UNITA = {mila: 1e3, milioni: 1e6, miliardi: 1e9, intero: 1};
+const aggAmount = (t, dot) => {
+  const v = parseFloat(aggFmt(t, dot).replace(/\./g, "").replace(",", "."));
+  if (isNaN(v)) return null;
+  const w = String(t).toLowerCase();
+  return v * (/\b(billion|bn|miliard[oi]|mld)\b/.test(w) ? 1e9 : /\b(million|mln|milion[ei])\b/.test(w) ? 1e6 : /\b(thousand|mila)\b/.test(w) ? 1e3 : 1);
+};
+// Wikipedia in queste lingue scrive i decimali col punto (9.11), le altre con la virgola.
+const aggDot = lang => /^(en|simple|ja|zh|ko|he|hi|th)$/.test(lang);
 const aggClean = t => String(t || "").replace(/\u00a0/g, " ").replace(/[†‡✝]/g, "").replace(/\s+/g, " ").trim();
 const AGG_HIDE = '[style*="display:none"], [style*="display: none"], sup, .sortkey, .mw-editsection';
 // Dalle righe trovate alla risposta, secondo le opzioni.
@@ -1662,7 +1693,8 @@ const AGG_HIDE = '[style*="display:none"], [style*="display: none"], sup, .sortk
 function aggFill(tpl, r) {
   const cols = r.cols || {};
   const col = k => { const key = edKey(k); if (key === "nome") return r.name; if (key === "numero") return r.value;
-    const h = Object.keys(cols).find(c => c === key) ?? Object.keys(cols).find(c => c.includes(key)); return h === undefined ? "" : cols[h]; };
+    // Se il titolo non c'è, basta la prima parola: {Autore/1} trova "Autore/i".
+    const h = Object.keys(cols).find(c => c === key) ?? Object.keys(cols).find(c => c.includes(key)) ?? Object.keys(cols).find(c => c.split(" ")[0] === key.split(" ")[0]); return h === undefined ? "" : cols[h]; };
   // "Neymar (1)": il numero tra parentesi in fondo alla cella è una nota della pagina, non fa parte del nome.
   return aggClean(tpl.replace(/\{([^{}]+)\}/g, (_, k) => String(col(k) || "").replace(/\s*\(\d+\)$/, "")));
 }
@@ -1671,15 +1703,26 @@ function aggPick(rows, o, raw) {
   const want = o.cerca ? edKey(o.cerca) : "";
   if (want) rows = rows.filter(r => r.text.includes(want));
   if (o.grassetto) rows = rows.filter(r => r.bold);
+  // Escludi: anche i segni che il testo pulito non ha più ("†" = account di un marchio).
+  if (o.escludi) rows = rows.filter(r => !String(r.all ?? r.text).toLowerCase().includes(o.escludi.toLowerCase()));
   if (!rows.length) return raw ? [] : "";
+  // Ordina per numero (la pagina non è sempre in ordine): senza numero vanno in fondo.
+  if (o.ordina) {
+    const k = r => r.n ?? aggAmount(r.value, false) ?? (o.ordina === "giu" ? -Infinity : Infinity);
+    rows = [...rows].sort((a, b) => o.ordina === "giu" ? k(b) - k(a) : k(a) - k(b));
+  }
   const pick = o.righe === "tutte" ? rows : o.righe === "pari" ? rows.filter(r => r.value === rows[0].value) : o.righe === "ultima" ? rows.slice(-1) : rows.slice(0, 1);
-  const named = pick.map(r => ({name: o.modello ? aggFill(o.modello, r) : o.valore && r.value && !raw ? r.name + " (" + r.value + ")" : r.name, value: r.value}));
+  // Modello del numero: "{numero} milioni" → "686 milioni" (vale anche per {numero} nel modello della risposta).
+  // Unità: tutti i numeri nella stessa unità ("3.07 billion" e "930 million" in milioni → 3070 e 930).
+  const unit = r => { const n = r.n ?? aggAmount(r.value, false); return n === null ? r.value : (n / AGG_UNITA[o.unita]).toLocaleString("it-IT", {maximumFractionDigits: 3, useGrouping: "always"}); };
+  const named = pick.map(r => { const u = o.unita && r.value ? unit(r) : r.value, value = o.modnum && u ? aggFill(o.modnum, {...r, value: u, cols: r.vcol ? {...r.cols, [r.vcol]: u} : r.cols}) : u; r = {...r, value};
+    return {name: o.modello ? aggFill(o.modello, r) : (o.valore || o.modnum) && value && !raw ? r.name + " (" + value + ")" : r.name, value}; });
   return raw ? named : [...new Set(named.map(r => r.name))].join(", ");
 }
 // Link di Wikipedia (meglio con "#sezione"): la prima tabella della sezione (con "cerca": quella che contiene il testo)
 // oppure, se non ci sono tabelle, gli elenchi puntati. Da ogni riga: il nome (prima cella con lettere) e il numero.
 async function aggWikipedia(link, o = {}, raw) {
-  const u = new URL(link), lang = u.hostname.split(".")[0], page = decodeURIComponent(u.pathname.replace(/^\/wiki\//, ""));
+  const u = new URL(link), lang = u.hostname.split(".")[0], page = decodeURIComponent(u.pathname.replace(/^\/wiki\//, "")), dot = aggDot(lang);
   const res = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text&page=${encodeURIComponent(page)}`);
   if (!res.ok) throw new Error();
   const j = await res.json();
@@ -1696,7 +1739,13 @@ async function aggWikipedia(link, o = {}, raw) {
   // Prima le tabelle con almeno due colonne di titolo (le legende tipo "Key / † = …" no), poi quelle senza titoli.
   // Titolo di colonna: testo, o il nome dell'immagine (le medaglie "Oro / Totale" sono figure).
   const headKey = c => edKey(c.textContent + " " + [...c.querySelectorAll("img[alt]")].map(i => i.alt).join(" "));
-  const headsOf = t => { const r = [...t.rows].find(r => !r.querySelector("td")); return r ? [...r.cells].map(headKey) : []; };
+  // Titoli su più righe ("Est. costs" sopra "Unadjusted | 2025 inflation"): ogni colonna li unisce tutti.
+  const headsOf = t => {
+    const hr = [];
+    for (const r of t.rows) { if (r.querySelector("td")) break; hr.push(r); }
+    const g = aggGrid(hr), n = Math.max(0, ...g.map(r => r.length));
+    return Array.from({length: n}, (_, i) => [...new Set(g.map(r => r[i]).filter(Boolean))].map(headKey).join(" ").trim());
+  };
   const all = [...doc.querySelectorAll("table")].filter(t => !t.parentElement.closest("table") && t.querySelector("td") && inSec(t));
   const tables = [...all.filter(t => headsOf(t).length >= 2), ...all.filter(t => headsOf(t).length === 0)];
   const hasCols = t => [o.nome, o.colonna].filter(Boolean).every(c => headsOf(t).some(h => h.includes(edKey(c))));
@@ -1704,8 +1753,7 @@ async function aggWikipedia(link, o = {}, raw) {
   const rows = [];
   if (table) {
     table.querySelectorAll(AGG_HIDE).forEach(e => e.remove());
-    const trs = [...table.rows], headRow = trs.find(r => !r.querySelector("td"));
-    const heads = headRow ? aggGrid([headRow])[0].map(headKey) : [];
+    const trs = [...table.rows], heads = headsOf(table);
     const grid = aggGrid(trs);
     for (const [ri, r] of trs.entries()) {
       if (!r.querySelector("td")) continue;
@@ -1713,14 +1761,16 @@ async function aggWikipedia(link, o = {}, raw) {
       const nc = o.nome ? heads.findIndex(h => h.includes(edKey(o.nome))) : -1;
       const ni = nc >= 0 && /\p{L}/u.test(texts[nc] || "") ? nc : texts.findIndex(t => /\p{L}{2}/u.test(t));
       if (ni < 0) continue;
-      let vi = o.colonna ? heads.findIndex(h => h.includes(edKey(o.colonna))) : -1;
+      // Senza «Colonna del numero» vale la colonna scritta nel modello del numero ({Monthly active users} milioni).
+      const vc = o.colonna || [...String(o.modnum || "").matchAll(/\{([^{}]+)\}/g)].map(x => x[1]).find(k => !/^(numero|nome)$/i.test(k.trim()));
+      let vi = vc ? heads.findIndex(h => h.includes(edKey(vc))) : -1;
       if (vi < 0) vi = texts.findIndex((t, i) => i > ni && /^[\d.,\s]+(\(.*\))?$/.test(t));
       // Bandiera: "Emirati Arabi Uniti (bandiera)" / "Flag of Italy" → il paese.
       const flag = o.bandiera ? [...(cells[ni]?.querySelectorAll("img[alt]") || [])].map(i => aggClean(i.alt.replace(/\(bandiera\)|^bandiera (d[ei]ll?[ae']?|d[ei])\s*|^flag of (the )?/gi, ""))).find(Boolean) : "";
       if (o.bandiera && !flag) continue;
       const cols = {};
-      heads.forEach((h, i) => { if (h && !(h in cols)) cols[h] = texts[i] || ""; });
-      rows.push({name: flag || texts[ni], bold: !!cells[ni]?.querySelector("b, strong"), value: vi >= 0 ? aggNum(texts[vi]) : "", text: edKey(texts.join(" ")), cols});
+      heads.forEach((h, i) => { if (h && !(h in cols)) cols[h] = /^\d+(?:[.,]\d+)*$/.test(texts[i] || "") ? aggFmt(texts[i], dot) : texts[i] || ""; });
+      rows.push({name: flag || texts[ni], bold: !!cells[ni]?.querySelector("b, strong"), value: vi >= 0 ? aggFmt(texts[vi], dot) : "", n: vi >= 0 ? aggAmount(texts[vi], dot) : null, vcol: vi >= 0 ? heads[vi] : "", text: edKey(texts.join(" ")), all: cells.map(c => c?.textContent || "").join(" "), cols});
     }
   } else {
     const allH = [...doc.querySelectorAll(H)];
@@ -1729,7 +1779,7 @@ async function aggWikipedia(link, o = {}, raw) {
       if (!inSec(li) || li.closest(".toc, #toc, .navbox, .reflist, .references, .mw-references-wrap")) continue;
       li.querySelectorAll(AGG_HIDE).forEach(e => e.remove());
       // Sottotitolo sopra la riga: se inizia con un numero ("13 edizioni") è quello il numero della riga.
-      const sub = allH.filter(h => h.compareDocumentPosition(li) & F).pop(), subNum = sub && /^\d+\s+\p{L}/u.test(aggClean(sub.textContent)) ? aggNum(sub.textContent) : "";
+      const sub = allH.filter(h => h.compareDocumentPosition(li) & F).pop(), subNum = sub && /^\d+\s+\p{L}/u.test(aggClean(sub.textContent)) ? aggFmt(sub.textContent, dot) : "";
       // Riga che inizia con un link ("Pippo Baudo nel 1968, 1984…"): il nome è il testo del link.
       const link = li.querySelector("a"), lt = aggClean(link?.textContent);
       // "Titolo (numero): risposta" → la risposta è dopo i due punti; "9 Juventus (2012-20)" o "Juventus: 9 volte" → il nome.
@@ -1739,10 +1789,10 @@ async function aggWikipedia(link, o = {}, raw) {
       // "Titolo: 13, Sir Alex Ferguson (Manchester United) – 1993…": il nome è il primo link dopo i due punti, il numero quello prima.
       const ci = text.indexOf(":"), after = ci > 1 && ci <= 90 ? text.slice(ci + 1) : "";
       const la = after && [...li.querySelectorAll("a")].map(a => aggClean(a.textContent)).find(t => t.length > 2 && text.indexOf(t) > ci && !text.slice(0, ci).includes(t));
-      if (la && /\p{L}{2}/u.test(la) && !lr) { rows.push({name: la, bold: !!li.querySelector("b, strong"), value: aggNum(after.slice(0, after.indexOf(la))) || subNum, text: edKey(tit + " " + text)}); continue; }
+      if (la && /\p{L}{2}/u.test(la) && !lr) { rows.push({name: la, bold: !!li.querySelector("b, strong"), value: aggFmt(after.slice(0, after.indexOf(la)), dot) || subNum, text: edKey(tit + " " + text), all: li.textContent}); continue; }
       const name = lr ? lr[2].split(/\s*\(/)[0].trim() : lt.length > 2 && text.replace(/^[\d\s.,:)º°ª-]+/, "").startsWith(lt) ? lt : text.replace(/^[\d\s.,:)º°ª-]+/, "").split(/\s*[(:–—]\s*|\s+-\s+/)[0].trim();
-      const value = lr ? aggNum(lr[1].match(/\(([^)]*\d[^)]*)\)/)?.[1] || lr[2]) : subNum || aggNum(text);
-      if (/\p{L}{2}/u.test(name)) rows.push({name, bold: !!li.querySelector("b, strong"), value, text: edKey(tit + " " + text)});
+      const value = lr ? aggFmt(lr[1].match(/\(([^)]*\d[^)]*)\)/)?.[1] || lr[2], dot) : subNum || aggFmt(text, dot);
+      if (/\p{L}{2}/u.test(name)) rows.push({name, bold: !!li.querySelector("b, strong"), value, text: edKey(tit + " " + text), all: li.textContent});
     }
   }
   return aggPick(rows, o, raw);
@@ -1774,7 +1824,7 @@ async function aggFetch(wd, o = {}, raw) {
     const vals = Object.entries(row).filter(([, v]) => !/^https?:\/\/www\.wikidata\.org\/entity\//.test(v.value));
     const name = edOne((row.ans || vals.find(([k]) => /label$/i.test(k))?.[1] || vals[0]?.[1])?.value);
     const num = vals.map(([, v]) => v.value).find(v => /^-?\d+(\.\d+)?$/.test(v)) || "";
-    return {name, bold: true, value: num, text: edKey(name), cols: Object.fromEntries(Object.entries(row).map(([k, v]) => [edKey(k), v.value]))};
+    return {name, bold: true, value: num && (num[0] === "-" ? "-" : "") + aggFmt(num, true), text: edKey(name), cols: Object.fromEntries(Object.entries(row).map(([k, v]) => [edKey(k), v.value]))};
   }).filter(r => r.name);
   return aggPick(rows, {...o, grassetto: false, valore: false}, raw);
 }
@@ -2001,6 +2051,8 @@ function aggHtml() {
   const nWd = agg.items.filter(x => x.wd).length, last = aggLastCheck();
   const card = x => {
     const err = agg.wd[x.id]?.error, due = aggDue(x), one = !!AGG_ANS[x.m], p = x.proposta;
+    // Uguale ma scritta in un altro modo (es. 21700 / 21.700, o con un modello nuovo): si può usare lo stesso.
+    const sv = agg.wd[x.id]?.same && agg.wd[x.id].value !== x.a ? agg.wd[x.id].value : "";
     return `<div class="ed-card agg-card ${p ? "is-new" : due ? "is-due" : ""}" data-find="${edEsc(edKey(x.q + " " + x.a + " " + gameTitle(x.m)))}" ${aggFindOk(x) ? "" : "hidden"}>
       <div class="ed-card-text"><small>${gameIcon(x.m)} ${edEsc(gameTitle(x.m))}${x.wd ? " · 🌐 si controlla da sola" + (x.da || agg.auto[x.m] ? " e si aggiorna da sola" : "") : " · ✋ da controllare a mano"}</small>
         <strong>${edEsc(x.q)}</strong>
@@ -2008,9 +2060,9 @@ function aggHtml() {
         <small>${due ? `<span class="agg-due">⏳ Da ricontrollare</span> · ` : ""}${x.controllata ? "Controllata il " + aggWhen(x.controllata) : "Mai controllata"}</small>
         ${x.cambiata ? `<div class="agg-auto-done">🔄 Cambiata da sola il ${edEsc(aggWhen(x.cambiata.split("|")[0]))} (prima era: <b>${edEsc(x.cambiata.split("|").slice(1).join("|"))}</b>). «✔ Ancora giusta» per toglierlo.</div>` : ""}
         ${aggNote?.id === x.id ? `<small class="agg-note ${aggNote.bad ? "is-bad" : ""}">${edEsc(aggNote.text)}</small>` : ""}
-        ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : agg.wd[x.id]?.same ? `<small class="agg-wd is-same">🌐 Controllata adesso: la pagina dice «${edEsc(agg.wd[x.id].value)}» ✓ uguale alla risposta</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo in corso…</small>` : ""}
+        ${err ? `<small class="agg-wd">🌐 ${edEsc(err)}</small>` : agg.wd[x.id]?.same ? `<small class="agg-wd is-same">🌐 Controllata adesso: la pagina dice «${edEsc(agg.wd[x.id].value)}» ✓ uguale alla risposta${sv && one ? " (scritta in modo diverso: «Cambia» per usare questa)" : ""}</small>` : x.wd && aggWdBusy ? `<small class="agg-wd">🌐 Controllo in corso…</small>` : ""}
         ${p ? `<div class="agg-found">🌐 Nuova risposta trovata: <b>${edEsc(aggShowA(x.m, p))}</b><br><small>Confermala così o correggila e premi «✔ Conferma il cambio».</small></div>` : ""}
-        ${one ? `<span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-new="${x.id}" value="${edEsc(p || "")}" placeholder="Scrivi la nuova risposta" autocomplete="off"><button class="plain-button ${p ? "confirm" : ""}" type="button" data-ed="agg-set" data-id="${x.id}">${p ? "✔ Conferma il cambio" : "Cambia"}</button></span>` : ""}
+        ${one ? `<span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-new="${x.id}" value="${edEsc(p || sv)}" placeholder="Scrivi la nuova risposta" autocomplete="off"><button class="plain-button ${p ? "confirm" : ""}" type="button" data-ed="agg-set" data-id="${x.id}">${p ? "✔ Conferma il cambio" : "Cambia"}</button></span>` : ""}
         <details class="agg-link"><summary>🌐 ${x.wd ? "Cambia il link del controllo automatico" : "Aggiungi un link per il controllo automatico"}</summary>
           <span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-link="${x.id}" value="${edEsc(x.wd)}" placeholder="Link di Wikipedia (con #sezione) o di query.wikidata.org" autocomplete="off">
           <button class="plain-button" type="button" data-ed="agg-link" data-id="${x.id}">💾 Salva e controlla</button></span>
@@ -2052,7 +2104,7 @@ const aggFlagHtml = (m, d, on, wd, test, o) => {
     <div class="agg-wdrow"><span class="agg-new"><input class="g3-input ed-inline" type="text" data-agg-wdlink value="${edEsc(wd)}" placeholder="🌐 Link di Wikipedia o di query.wikidata.org (facoltativo: per il controllo automatico)" autocomplete="off">
       <button class="plain-button" type="button" data-ed="agg-try">🌐 Controlla</button></span>
       ${aggOptHtml(o, m)}
-      ${test ? `<small class="agg-wd ${test.error ? "" : test.same ? "is-same" : "is-diff"}">${test.error ? edEsc(test.error) : `Oggi la risposta è: <b>${edEsc(aggShowA(m, test.value))}</b>${test.same ? " ✓ uguale alla risposta" : " — diversa dalla risposta scritta"}`}</small>${!test.error && !test.same ? ` <button class="plain-button confirm" type="button" data-ed="agg-use">⬇ Usa questa risposta</button>` : ""}` : ""}
+      ${test ? `<small class="agg-wd ${test.error ? "" : test.same ? "is-same" : "is-diff"}">${test.error ? edEsc(test.error) : `Oggi la risposta è: <b>${edEsc(aggShowA(m, test.value))}</b>${test.value === aggA(m, edForm?.data || d) ? " ✓ è già questa la risposta nel modulo" : test.same ? " ✓ uguale alla risposta, ma scritta in modo diverso" : " — diversa dalla risposta scritta"}`}</small>${!test.error && (!test.same || test.value !== aggA(m, edForm?.data || d)) ? ` <button class="plain-button confirm" type="button" data-ed="agg-use">⬇ Usa questa risposta</button>` : ""}` : ""}
       <small class="agg-help">Wikipedia: nell'indice della pagina clicca il titolo della sezione con la tabella (il link nella barra degli indirizzi finisce con «#nome_sezione») e copia il link: la risposta è il nome nella prima riga della tabella (o del primo elenco puntato, se non c'è una tabella; con ⚙ Opzioni scegli altre righe, il grassetto o il numero). Oppure una ricerca di query.wikidata.org (prima riga: colonna <code>?ans</code> o la prima con un nome).</small></div>`;
 };
 
@@ -2079,10 +2131,13 @@ document.addEventListener("change", event => {
 });
 let aggOptOpen = false;   // ⚙ Opzioni chiuse finché non le apri (poi restano aperte quando la pagina si ridisegna)
 document.addEventListener("toggle", ev => { if (ev.target.matches?.(".agg-optbox")) aggOptOpen = ev.target.open; }, true);
-const aggOptHtml = (o = {}, m) => `<details class="agg-optbox" ${aggOptOpen ? "open" : ""}><summary>⚙ Opzioni (righe, colonne, grassetto, numero, modello, testo da cercare)</summary><div class="agg-opts">
+const aggOptHtml = (o = {}, m) => `<details class="agg-optbox" ${aggOptOpen ? "open" : ""}><summary>⚙ Opzioni (ordine, righe, colonne, grassetto, numero, modelli, testo da cercare o da escludere)</summary><div class="agg-opts">
     ${m === 11 ? `<label>Posizioni che si aggiornano <input class="g3-input ed-inline" type="text" data-agg-o="posti" value="${edEsc(o.posti || "")}" placeholder="es. 1, 2, 5 (vuoto = tutta la classifica)" autocomplete="off"></label>
     <small class="agg-help">Top 5: le prime 5 righe della tabella vanno al 1°…5° posto (nome e «Colonna del numero» come valore). Le posizioni non scritte qui restano come sono.</small>` : ""}
-    <label>Righe <select class="g3-input ed-inline" data-agg-o="righe"><option value="">solo la prima</option><option value="pari" ${o.righe === "pari" ? "selected" : ""}>la prima e quelle a pari merito (stesso numero)</option><option value="tutte" ${o.righe === "tutte" ? "selected" : ""}>tutte</option><option value="ultima" ${o.righe === "ultima" ? "selected" : ""}>solo l'ultima</option></select></label>
+    <label>Ordine <select class="g3-input ed-inline" data-agg-o="ordina"><option value="">come nella pagina</option><option value="giu" ${o.ordina === "giu" ? "selected" : ""}>per numero, dal più grande</option><option value="su" ${o.ordina === "su" ? "selected" : ""}>per numero, dal più piccolo</option></select></label>
+    <label>Numero in <select class="g3-input ed-inline" data-agg-o="unita"><option value="">come nella pagina</option>${["mila", "milioni", "miliardi"].map(u => `<option value="${u}" ${o.unita === u ? "selected" : ""}>${u}</option>`).join("")}<option value="intero" ${o.unita === "intero" ? "selected" : ""}>per intero (es. 3.070.000.000)</option></select></label>
+    <small class="agg-help">Numero in: tiene conto di million/billion della pagina e mette tutti i numeri nella stessa unità (es. in milioni: 3.07 billion → 3070, 930 million → 930).</small>
+    ${m === 11 ? "" : `<label>Righe <select class="g3-input ed-inline" data-agg-o="righe"><option value="">solo la prima</option><option value="pari" ${o.righe === "pari" ? "selected" : ""}>la prima e quelle a pari merito (stesso numero)</option><option value="tutte" ${o.righe === "tutte" ? "selected" : ""}>tutte</option><option value="ultima" ${o.righe === "ultima" ? "selected" : ""}>solo l'ultima</option></select></label>`}
     <label class="ed-check"><input type="checkbox" data-agg-o="bandiera" ${o.bandiera ? "checked" : ""}> il nome è il paese della bandiera (nella colonna del nome)</label>
     <label class="ed-check"><input type="checkbox" data-agg-o="grassetto" ${o.grassetto ? "checked" : ""}> solo i nomi in grassetto</label>
     <label class="ed-check"><input type="checkbox" data-agg-o="valore" ${o.valore ? "checked" : ""}> risposta con il numero: «Nome (numero)»</label>
@@ -2090,6 +2145,9 @@ const aggOptHtml = (o = {}, m) => `<details class="agg-optbox" ${aggOptOpen ? "o
     <label>Colonna del numero <input class="g3-input ed-inline" type="text" data-agg-o="colonna" value="${edEsc(o.colonna || "")}" placeholder="es. Totale (vuoto = la prima con numeri)" autocomplete="off"></label>
     <label>Modello della risposta <input class="g3-input ed-inline" type="text" data-agg-o="modello" value="${edEsc(o.modello || "")}" placeholder="es. {Calciatore} ({Da} → {A}, {Anno})" autocomplete="off"></label>
     <small class="agg-help">Modello (facoltativo): scrivi la risposta come la vuoi, con tra graffe il titolo della colonna della tabella (basta una parte del titolo); {nome} = il nome, {numero} = il numero. Con Wikidata: il nome della colonna della ricerca.</small>
+    <label>Modello del numero <input class="g3-input ed-inline" type="text" data-agg-o="modnum" value="${edEsc(o.modnum || "")}" placeholder="es. {numero} milioni" autocomplete="off"></label>
+    <small class="agg-help">Modello del numero (facoltativo): come scrivere il numero, es. «{numero} milioni»; tra graffe anche il titolo di una colonna (quella del numero dà il numero solo, senza million/billion: usa «Numero in»). Se lo scrivi, la risposta diventa «Nome (numero)».</small>
+    <label>Escludi le righe che contengono <input class="g3-input ed-inline" type="text" data-agg-o="escludi" value="${edEsc(o.escludi || "")}" placeholder="es. † (vuoto = nessuna)" autocomplete="off"></label>
     <label>Solo la riga che contiene <input class="g3-input ed-inline" type="text" data-agg-o="cerca" value="${edEsc(o.cerca || "")}" placeholder="es. scudetti (vuoto = qualsiasi)" autocomplete="off"></label>
   </div></details>`;
 const aggOptRead = box => { const o = {}; box?.querySelectorAll("[data-agg-o]").forEach(e => { o[e.dataset.aggO] = e.type === "checkbox" ? e.checked : e.value; }); return aggOpt(o); };
@@ -2134,7 +2192,7 @@ async function aggAction(act, ds) {
   else if (act === "agg-set") {
     const newA = edOne(activeView.querySelector(`[data-agg-new="${CSS.escape(x.id)}"]`)?.value);
     if (!newA) { edErr = "Scrivi la nuova risposta."; edRender(); return; }
-    if (aggSameFor(x.m, newA, x.a)) { x.controllata = aggNow(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata adesso."; }
+    if (newA === x.a) { x.controllata = aggNow(); x.proposta = ""; await aggSave(); edMsg = "È la stessa risposta: segnata come controllata adesso."; }
     else {
       const n = await aggReplace(x, newA);
       if (!n) edWarn = [`Non ho trovato «${x.q}» con la risposta «${x.a}» nei file del gioco: forse è già stata cambiata. Usa «Apri».`];
@@ -3120,7 +3178,14 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-panel { flex: 1; min-height: 0; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; gap: 12px !important; padding: 18px clamp(14px, 3vw, 32px) !important; overflow: auto; }
   .ed-title { margin: 0; font-size: clamp(1.4rem, 3vw, 2.2rem); }
   .ed-help { margin: 0; color: var(--muted); font-size: .95rem; }
-  .ed-tiles { --tile-cols: 4; }
+  /* Tessere grandi come quelle di «Gioca»: stesse classi (tiles--many) e larghe al massimo come il menù. */
+  /* Larghe come il menù: possono allargarsi nel margine del pannello (lasciando 4px), come la griglia di «Gioca». */
+  .ed-tiles { --ed-w: min(calc(100% + 2 * clamp(14px, 3vw, 32px) - 8px), 1150px, 100vw - 48px); width: var(--ed-w); margin-inline: calc((100% - var(--ed-w)) / 2); }
+  /* Alte come quelle di «Gioca»: sotto la descrizione dell'editor c'è, invisibile, quella del menù, che occupa lo stesso spazio. */
+  .ed-tile-desc { display: grid; }
+  .ed-tile-desc > span { grid-area: 1 / 1; }
+  .ed-tile-ghost { visibility: hidden; }
+  @media (min-width: 1400px) { .ed-tiles { --ed-w: min(calc(100% + 2 * clamp(14px, 3vw, 32px) - 8px), max(1640px, 85.4vw), 100vw - 80px); } }
   .ed-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
   .ed-tab { font: inherit; font-weight: 800; padding: 9px 16px; border-radius: 12px; border: 2px solid #a680c4; background: #ffffff10; color: #fff; cursor: pointer; }
   .ed-tab small { opacity: .7; margin-left: 4px; }

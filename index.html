@@ -167,10 +167,10 @@
     .tiles--many .tile p { font-size: .84rem; }
     .tiles--many .tile-bottom::after { margin-top: 6px; }
     .menu:has(.tiles--many) .logo-button { width: clamp(140px, min(22vw, 18vh), 260px); }
-    @media (min-height: 900px) { .app:has(.view:not(.is-leaving) .tiles--many) { padding: 24px 0; } }
+    @media (min-height: 900px) { .app:has(.view:not(.is-leaving) .tiles--many:not(.ed-tiles)) { padding: 24px 0; } }
     /* Schermi bassi (tablet in orizzontale): si stringe ancora un po', così il menù completo non scorre. */
     @media (max-height: 860px) and (min-width: 900px) and (orientation: landscape) {
-      .app:has(.view:not(.is-leaving) .tiles--many) { padding: 10px 0; }
+      .app:has(.view:not(.is-leaving) .tiles--many:not(.ed-tiles)) { padding: 10px 0; }
       .menu:has(.tiles--many) { gap: 14px; }
       .menu:has(.tiles--many) .play-switch { margin-top: -6px; }   /* sopra restano 8px dal logo */
       .menu:has(.tiles--many) .logo-button { width: clamp(110px, 15vh, 200px); }
@@ -186,7 +186,7 @@
     @media (orientation: landscape) and (min-width: 900px) and (max-width: 1099px) { .tiles.tiles--many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     /* Telefono in orizzontale (circa 873×393): 5 colonne con solo icona e nome, logo piccolo, così il menù sta in una schermata. */
     @media (orientation: landscape) and (max-height: 500px) {
-      .app:has(.view:not(.is-leaving) .tiles--many) { padding: 8px 0; }
+      .app:has(.view:not(.is-leaving) .tiles--many:not(.ed-tiles)) { padding: 8px 0; }
       .menu:has(.tiles--many) { gap: 8px; }
       .menu:has(.tiles--many) .play-switch { margin-top: 0; }
       .menu:has(.tiles--many) .logo-button { width: 64px; }
@@ -3326,7 +3326,7 @@
         return `<button class="t5-row ${isOpen ? "is-open" : ""} ${t5Last[step] === pos ? "is-last" : ""}" type="button" data-action="t5open" data-pos="${pos}" ${isOpen ? "disabled" : ""}>
             <span class="t5-pos">${pos}°</span>
             <span class="t5-name">${isOpen ? escapeHtml(t5NameAt(q, i)) : `<span class="t5-lock">🔒</span>`}</span>
-            <span class="t5-value">${isOpen || t5Vals.has(step) ? escapeHtml(it.value) : ""}</span>
+            <span class="t5-value">${isOpen || t5Vals.has(step) ? escapeHtml(t5Dots(it.value)) : ""}</span>
             <span class="t5-pts">${ptsLabel(t5Points(pos))}</span>
           </button>`;
       }).join("") + t5TieHtml(q, open);
@@ -3336,8 +3336,10 @@
       if (open.size < 5) return "";
       const shown = new Set(q.items.map((_, i) => t5NameAt(q, i)));
       const rest = [...q.items, ...(q.tie || [])].filter(it => !shown.has(it.name));
-      return rest.length ? `<div class="t5-tie">🤝 A pari merito anche: ${rest.map(it => escapeHtml(it.name) + (it.value ? ` (${escapeHtml(it.value)})` : "")).join(", ")}</div>` : "";
+      return rest.length ? `<div class="t5-tie">🤝 A pari merito anche: ${rest.map(it => escapeHtml(it.name) + (it.value ? ` (${escapeHtml(t5Dots(it.value))})` : "")).join(", ")}</div>` : "";
     }
+    // Numeri all'italiana: "21700" → "21.700" (da 5 cifre in su: gli anni come 2026 restano così).
+    const t5Dots = v => String(v ?? "").replace(/(?<![\d.,])\d{5,}(?![\d])/g, n => n.replace(/\B(?=(\d{3})+$)/g, "."));
 
     function t5GameHtml() {
       const q = brItems()[step];
