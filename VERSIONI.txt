@@ -3,6 +3,46 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.12 — 18 dicembre 2026
+- Quiz completi (Jeopardy e gli altri): la "⏳ Risposta dinamica" si salva subito con «Salva» della domanda,
+  non più solo quando salvi il quiz intero.
+- Risposte dinamiche dagli elenchi di Wikipedia: le righe "Inter - Roma" si prendono intere (non solo "Inter")
+  e conta il numero scritto sopra l'elenco (es. 5): con "la prima e quelle a pari merito" → Inter - Roma, Juventus - Milan.
+- Risposte dinamiche dalle tabelle di Wikipedia: se due classifiche sono affiancate si legge quella vera (prima
+  usciva tutto il testo della pagina); "1er", "2e" non sono più presi per nomi; "145 M€" vale come numero (prima prendeva l'anno).
+- Risposte dinamiche, ⚙ Opzioni: "Tabella" per scegliere quale tabella della sezione leggere: il numero
+  (2 = la seconda) o una parola del suo titolo (es. départs).
+- Risposte dinamiche, ⚙ Opzioni: "Filtro" come in SQL (es. «Anno >= 2020; Squadra = Juventus»; operatori = != > < >= <=,
+  contiene, non contiene) e "Conta per colonna" (quante volte compare ogni valore, es. i vincitori: «Brazil (5)»).
+- Risposte dinamiche: "Query SQL". Le tabelle della pagina diventano tabelle vere (t1, t2… con la colonna id) e si
+  interrogano con SELECT, WHERE, GROUP BY, COUNT/SUM/AVG/MIN/MAX, ORDER BY, LIMIT (anche WITH TIES), ROW_NUMBER/RANK/
+  DENSE_RANK OVER (PARTITION BY … ORDER BY …), QUALIFY, sottoquery in FROM e || per unire i testi.
+  Pulsante «📋 Mostra le tabelle del link» per vederle. Oltre a Wikipedia e Wikidata, anche i file .json (es. openfootball).
+- Risposte dinamiche: "⚙ Opzioni semplici" ridotte a ordine, quante risposte, modelli della risposta e del numero
+  (con dentro le colonne), bandiera, grassetto, righe da escludere o da tenere: il resto si fa con la query.
+  I pari merito entrano sempre. Le spiegazioni dei campi sono dietro il pulsante ⓘ.
+- Query SQL: funzioni INDEX(testo, 'cerca'), la posizione di un pezzo di testo (0 se non c'è), e SUBSTRING (come SUBSTR).
+- Le finestre non si chiudono più toccando fuori: si chiudono col loro pulsante, con Esc o col tasto Indietro.
+- Risposte dinamiche: nel link si può scrivere {anno} (es. …Forbes#{anno}): usa l'anno in corso e, se la sezione
+  non c'è ancora, quello prima.
+- Risposte dinamiche: «✅ Controllo che la domanda sia ancora valida»: una query e la risposta che ti aspetti; se
+  cambia, la domanda è segnata in rosso «non più valida» (c'è anche il filtro).
+- Risposte dinamiche: «🤖 Si aggiorna da sola» si sceglie anche dal modulo della domanda.
+- Top 5 e Logic puzzle: una risposta scritta con al massimo 1-2 lettere sbagliate (secondo la lunghezza) vale lo stesso.
+- Nota alla risposta: nel modulo di una domanda c'è «📝 Nota»; nei giochi compare sotto la risposta quando la mostri.
+- Top 5: pulsante «🏁 Mostra tutte» per chiudere la domanda scoprendo tutte le risposte.
+- Jeopardy, tabellone dell'editor: tieni premuta una casella e trascinala su un'altra (si scambiano categoria e punti)
+  o tieni premuto il nome di una categoria per spostare la colonna.
+- Jeopardy: il titolo, finché non lo cambi tu, è il nome delle categorie in ordine divise da " - ".
+- Quiz completi con titolo (Jeopardy, Logic, Passaparola): cambiando il titolo cambia anche il nome del file
+  (e le sessioni che lo usano si aggiornano).
+- «🏷️ Categorie» nelle Domande sfuse di tutti i giochi con le categorie: crea, rinomina ed elimina.
+- Quiz completi: «↩ In bozza» per rimettere un quiz completo tra le bozze.
+- Una domanda incompleta (es. solo la risposta) dentro un quiz non si salva più per poi sparire: il modulo resta
+  aperto e dice cosa manca (succedeva in 7 secondi con un argomento senza domande).
+- Logic puzzle: solo Bozze e Completi (niente sfuse); la cella scelta non si cambia mentre scrivi; svuotando
+  risposta e indizio la cella torna vuota.
+
 1.11 — 14 dicembre 2026
 - Risposte dinamiche: i numeri sono all'italiana, con i punti delle migliaia (21700 → 21.700);
   dalle pagine inglesi i decimali si leggono giusti (9.11 → 9,11, prima solo 9).

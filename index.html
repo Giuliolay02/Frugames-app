@@ -561,6 +561,8 @@
     .t5-panel { justify-content: center; gap: calc(clamp(12px, 2.4vh, 22px) * var(--br-k, 1)) !important; overflow: hidden; }
     .t5-q { text-align: center; font-size: calc(clamp(1.4rem, 3.4vw, 2.5rem) * var(--br-k, 1)); font-weight: 900; line-height: 1.2; }
     .t5-list { display: flex; flex-direction: column; gap: calc(clamp(6px, 1.2vh, 12px) * var(--br-k, 1)); width: min(100%, max(980px, 48.6rem)); margin: 0 auto; perspective: 900px; }
+    /* Nota alla risposta (punto 73, scritta nell'editor): sotto la risposta, più piccola e non in grassetto. */
+    .fru-note { margin-top: .4em; font-size: clamp(.85rem, 1.3vw, 1.1rem); font-weight: 600; line-height: 1.3; color: inherit; opacity: .88; text-align: center; flex-basis: 100%; white-space: pre-line; }
     .t5-tie { margin-top: 4px; text-align: center; color: #e7dcf0; font-weight: 700; font-size: clamp(.85rem, 1.4vw, 1.15rem); }
     .t5-row { display: grid; grid-template-columns: 3.2em 1fr auto 4.6em; align-items: center; gap: 14px; padding: calc(clamp(8px, 1.6vh, 14px) * var(--br-k, 1)) 18px; border-radius: 14px; border: 2px solid #8b66a9; background: #2a1840; color: #fff; font: inherit; font-size: calc(clamp(1.1rem, 2.4vw, 1.7rem) * var(--br-k, 1)); text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
     .t5-row:not(:disabled):hover { transform: translateX(4px); border-color: #fff; }
@@ -1128,6 +1130,7 @@
       else if (allFound) text = `<span class="scossa-score is-won">🎉 Tutte giuste, scossa evitata! Fine della domanda: nessun punto perso</span>`;
       else if (st.over) text = `<span class="scossa-score">Risposte rivelate · Punti persi: ${lost}</span>`;
       else text = `<span class="scossa-score"></span>`;
+      if (st.over || st.hit !== null || allFound) text += (typeof fruNoteHtml === "function" ? fruNoteHtml(2, q.question) : "");
       // A fine domanda si sceglie a chi togliere i punti persi (clic di nuovo per annullare).
       const assign = st.over && lost && brPlayers.length ? `<div class="scossa-actions sc-assign"><span>Togli ${lost} a:</span>${brPlayers.map((p, i) =>
         `<button class="plain-button ${st.charged?.p === i ? "is-on" : ""}" type="button" data-action="scassign" data-p="${i}">${escapeHtml(p.name)}${st.charged?.p === i ? " ✓" : ""}</button>`).join("")}</div>` : "";
@@ -1397,7 +1400,7 @@
       // A pari distanza la posizione in classifica è condivisa.
       const pos = i => 1 + dist.filter(d => d < dist[i]).length;
       return `<div class="g3-truth-label">Risposta esatta</div>
-        <div class="g3-truth-value">${escapeHtml(q.answerText)}</div>
+        <div class="g3-truth-value">${escapeHtml(q.answerText)}</div>${(typeof fruNoteHtml === "function" ? fruNoteHtml(3, q.question) : "")}
         <ol class="g3-rank">${rank.map(i => `<li>${pos(i)}. ${escapeHtml(g3Players[i])} — ${formatNum(st.values[i])} (±${formatNum(dist[i])})</li>`).join("")}</ol>`;
     }
 
@@ -2201,7 +2204,7 @@
       return `<div class="jp-q">
           <div class="scossa-cat">${escapeHtml(jp.cats[c].name)} · ${item.points}${item.from ? `<span class="jp-q-from">${escapeHtml(item.from)}</span>` : ""}</div>
           <div class="jp-q-text">${jpFormatQ(item.q)}${jpMediaHtml(item.qm)}</div>
-          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || (item.am ? "" : "—")}${jpMediaHtml(item.am)}` : ""}</div>
+          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
           <div class="jp-q-bar">
             ${revealed ? "" : `<button class="plain-button confirm" type="button" data-action="jpreveal">Mostra risposta<span class="key-hint"> (Ctrl)</span></button>`}
             <button class="plain-button" type="button" data-action="jpclose">← Torna al tabellone (Esc)</button>
@@ -2505,7 +2508,7 @@
         ? `<div class="br-clue ${k === shown - 1 && !st.revealed ? "is-current" : ""}">${mode === 5 ? `<span class="br-badge">${ptsLabel(c.n)}</span>` : ""}<span>${escapeHtml(c.text)}</span></div>`
         : `<div class="br-clue is-hidden"><span class="br-badge">${ptsLabel(c.n)}</span><span>Indizio nascosto</span></div>`).join("");
       return `${clues}
-        <div class="jp-q-answer ${st.revealed ? "is-shown" : ""}">${st.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(item.title)}` : ""}</div>`;
+        <div class="jp-q-answer ${st.revealed ? "is-shown" : ""}">${st.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(item.title)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(mode, item.title) : "")}` : ""}</div>`;
     }
 
     function brBarHtml() {
@@ -2579,7 +2582,7 @@
             ? `<div class="br-review-head">Riepilogo: clic su una risposta per correggerla</div>
                <div class="br-log">${brCur.log.length ? brCur.log.map((e, k) => `<button type="button" class="${e.right ? "is-right" : "is-wrong"}" data-action="brtoggle" data-k="${k}"><b>${e.right ? "✓" : "✗"}</b><span>${escapeHtml(cat.qs[e.q].q)}<br><small>${escapeHtml(cat.qs[e.q].a)}</small></span></button>`).join("") : "<p>Nessuna risposta data.</p>"}</div>`
             : `<div class="jp-q-text">${escapeHtml(q.q)}</div>
-               <div class="jp-q-answer ${brCur.revealed ? "is-shown" : ""}">${brCur.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}` : ""}</div>`}
+               <div class="jp-q-answer ${brCur.revealed ? "is-shown" : ""}">${brCur.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(7, q.q) : "")}` : ""}</div>`}
           <div class="jp-q-bar">
             ${over
               ? `<span class="br-timeup">${brCur.done ? "✔ Categoria completata" : "⏰ Tempo scaduto!"} · ${brCur.got} ${brCur.got === 1 ? "risposta giusta" : "risposte giuste"}</span>
@@ -3254,7 +3257,7 @@
           </div>
           <div class="game-panel scossa-panel rb-panel">
             <div class="rb-frame"><img class="rb-img" src="${escapeHtml(dataRoot() + "/rebus/" + item.img)}" alt="Rebus ${step + 1}"></div>
-            <div class="jp-q-answer rb-solution ${shown ? "is-shown" : ""}" id="rb-solution">${shown ? `<div class="jp-q-label">Soluzione</div>${rbSolutionHtml(item)}` : ""}</div>
+            <div class="jp-q-answer rb-solution ${shown ? "is-shown" : ""}" id="rb-solution">${shown ? `<div class="jp-q-label">Soluzione</div>${rbSolutionHtml(item)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(10, item.solution) : "")}` : ""}</div>
             ${shown ? "" : `<button class="plain-button confirm rb-reveal" type="button" data-action="rbreveal">Mostra la soluzione<span class="key-hint"> (Spazio)</span></button>`}
           </div>
           ${brTeamsBar()}
@@ -3334,9 +3337,10 @@
     // Scoperte tutte e 5: i pari merito non mostrati compaiono sotto, come curiosità.
     function t5TieHtml(q, open) {
       if (open.size < 5) return "";
+      const note = (typeof fruNoteHtml === "function" ? fruNoteHtml(11, q.q) : "");
       const shown = new Set(q.items.map((_, i) => t5NameAt(q, i)));
       const rest = [...q.items, ...(q.tie || [])].filter(it => !shown.has(it.name));
-      return rest.length ? `<div class="t5-tie">🤝 A pari merito anche: ${rest.map(it => escapeHtml(it.name) + (it.value ? ` (${escapeHtml(t5Dots(it.value))})` : "")).join(", ")}</div>` : "";
+      return (rest.length ? `<div class="t5-tie">🤝 A pari merito anche: ${rest.map(it => escapeHtml(it.name) + (it.value ? ` (${escapeHtml(t5Dots(it.value))})` : "")).join(", ")}</div>` : "") + note;
     }
     // Numeri all'italiana: "21700" → "21.700" (da 5 cifre in su: gli anni come 2026 restano così).
     const t5Dots = v => String(v ?? "").replace(/(?<![\d.,])\d{5,}(?![\d])/g, n => n.replace(/\B(?=(\d{3})+$)/g, "."));
@@ -3352,6 +3356,7 @@
             <div class="t5-guess">
               <input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
               <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button>
+              <button class="plain-button" type="button" data-action="t5all" id="t5-all" ${t5Open[step]?.size >= 5 ? "hidden" : ""}>🏁 Mostra tutte</button>
               <button class="plain-button" type="button" data-action="t5vals" id="t5-vals">${t5Vals.has(step) ? "🙈 Nascondi i valori" : "👁 Mostra i valori"}</button>
               <div class="t5-msg" id="t5-msg" aria-live="polite"></div>
             </div>
@@ -3379,7 +3384,8 @@
       const hit = n => base(n) === g || lgNorm(n) === g || (g.length >= 4 && base(n).includes(g));
       const q = brItems()[step], open = t5Open[step];
       const all = [...q.items.map((it, i) => ({...it, pos: i + 1})), ...(q.tie || []).map(it => ({...it, pos: 0}))];
-      const it = all.find(x => [x.name, ...(x.alts || [])].some(hit));
+      const near = n => fruNear(base(n), g) || fruNear(lgNorm(n), g);
+      const it = all.find(x => [x.name, ...(x.alts || [])].some(hit)) || all.find(x => [x.name, ...(x.alts || [])].some(near));
       const shownAt = it ? q.items.findIndex((_, i) => open.has(i + 1) && t5NameAt(q, i) === it.name) + 1 : 0;
       // La sua posizione, oppure una libera con lo stesso valore (pari merito).
       const free = !it || shownAt ? 0 : it.pos && !open.has(it.pos) && !Object.values(t5Said[step]).includes(q.items[it.pos - 1].name) ? it.pos
@@ -3404,6 +3410,17 @@
       if (event.key === "Enter" && event.target.matches?.(".t5-input")) { event.preventDefault(); t5Guess(); }
     });
 
+    // Punto 90: chiudere la domanda mostrando tutte le risposte (senza dare punti: quelli si danno col +).
+    function t5ShowAll() {
+      if (mode !== 11 || brInSetup || !t5Open[step]) return;
+      for (let p = 1; p <= brItems()[step].items.length; p++) t5Open[step].add(p);
+      t5Last[step] = 0;
+      const list = activeView?.querySelector("#t5-list");
+      if (list) list.innerHTML = t5ListHtml();
+      activeView?.querySelector("#t5-all")?.setAttribute("hidden", "");
+      brRefreshTeams();
+      brFit();
+    }
     function t5Unlock(pos) {
       if (mode !== 11 || brInSetup || !t5Open[step] || t5Open[step].has(pos)) return;
       t5Open[step].add(pos);
@@ -3411,6 +3428,7 @@
       const list = activeView?.querySelector("#t5-list");
       if (!list) return;
       list.innerHTML = t5ListHtml();
+      if (t5Open[step].size >= 5) activeView.querySelector("#t5-all")?.setAttribute("hidden", "");
       brRefreshTeams();
       brFit();
       if (MOTION) list.querySelector(".is-last")?.animate([{transform: "rotateX(90deg)", opacity: .3}, {transform: "rotateX(0)", opacity: 1}], {duration: 450, easing: "cubic-bezier(.2,.8,.2,1)"});
@@ -3469,6 +3487,20 @@
 
     // Per confrontare le risposte: niente maiuscole, accenti, spazi o punteggiatura.
     const lgNorm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    // Punto 84: risposta giusta anche con al massimo 2 lettere sbagliate, mancanti o in più (già normalizzate con lgNorm).
+    // Parole corte: 1 sola da 4 a 6 lettere ("Mesi" = Messi), nessuna sotto le 4 ("Po" ≠ "Pa").
+    function fruNear(a, b) {
+      if (a === b) return true;
+      const n = Math.min(a.length, b.length), max = n >= 7 ? 2 : n >= 4 ? 1 : 0;
+      if (!max || Math.abs(a.length - b.length) > max) return false;
+      let prev = Array.from({length: b.length + 1}, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] !== b[j - 1]));
+        prev = cur;
+      }
+      return prev[b.length] <= max;
+    }
 
     function lgNewState(p) {
       // max: null = si deve ancora scegliere quante vite, Infinity = senza limite di errori.
@@ -3695,7 +3727,7 @@
       const s = lgState, id = s.sel, cell = lg.cells[id];
       const guess = lgNorm(text || "");
       if (!cell || s.open.has(id) || !guess) return;
-      if (cell.answers.includes(guess)) {
+      if (cell.answers.includes(guess) || cell.answers.some(a => fruNear(a, guess))) {
         s.open.add(id);
         lgRefresh(false);
         const el = activeView.querySelector(`.lg-cell[data-id="${id}"]`);
@@ -4168,7 +4200,7 @@
     function tvBarHtml() {
       const st = tvStates[step];
       if (st.over) {
-        const text = st.winner === null ? `<span class="scossa-score">Risposta rivelata</span>` : `<span class="scossa-score"></span>`;
+        const text = (st.winner === null ? `<span class="scossa-score">Risposta rivelata</span>` : `<span class="scossa-score"></span>`) + (typeof fruNoteHtml === "function" ? fruNoteHtml(14, tv.qs[step].q) : "");
         return text + `<div class="scossa-actions"><button class="plain-button" type="button" data-action="tvreset">Rigioca la domanda</button></div>`;
       }
       return `<span class="scossa-score"></span><div class="scossa-actions">
@@ -4493,7 +4525,7 @@
           <div class="turn-banner">${over ? `⏰ Tempo finito per <strong>${who}</strong>` : `Tocca a <strong>${who}</strong>`}</div>
           ${atTimersHtml(pause)}
           <div class="jp-q-text ${done !== null ? "at-done" : ""}">${escapeHtml(q.q)}</div>
-          <div class="jp-q-answer ${atPeek ? "is-shown" : ""}">${atPeek ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}` : ""}</div>
+          <div class="jp-q-answer ${atPeek ? "is-shown" : ""}">${atPeek ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(15, q.q) : "")}` : ""}</div>
           ${pause ? atPauseHtml(done) : ""}
           <div class="jp-q-bar">
             ${pause
@@ -4605,6 +4637,7 @@
         ${img}
       </div>
       <div class="nameplate ${revealed ? "is-revealed" : ""}" id="nameplate" aria-label="${revealed ? "Nome del personaggio" : "Nome ancora nascosto"}">${revealed ? escapeHtml(person.name) : ""}</div>
+      ${revealed && typeof fruNoteHtml === "function" ? fruNoteHtml(1, person.name) : ""}
       <div class="image-warning" id="image-warning"></div>`;
     }
 
@@ -4818,6 +4851,8 @@
     }
 
     function renderFull(direction = 1, animate = true) {
+      // Note alla risposta (editor.js): si leggono una volta per cartella dei dati.
+      if (typeof noteLoad === "function" && typeof fruNotes !== "undefined" && fruNotes?.root !== dataRoot() && !renderFull.notes) { renderFull.notes = true; noteLoad().finally(() => { renderFull.notes = false; }); }
       cancelPreviousAnimations();
       stopG3Timers();
       // In caso di click molto veloci conserviamo soltanto l'ultima schermata valida.
@@ -5115,6 +5150,7 @@
         case "rbreveal": rbReveal(); break;
         case "t5open": t5Unlock(Number(button.dataset.pos)); break;
         case "t5guess": t5Guess(); break;
+        case "t5all": t5ShowAll(); break;
         case "t5vals": t5ToggleVals(); break;
         case "lgfile": fruDropGame(12); lgChooseFile(Number(button.dataset.i)); break;
         case "lglist": if (window.edProvaBack?.()) break; lgScreen = "list"; errorMessage = ""; renderFull(-1); break;

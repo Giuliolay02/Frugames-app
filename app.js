@@ -360,7 +360,6 @@
     syncInfo();
 
     overlay.addEventListener("click", async event => {
-      if (event.target === overlay && !busy) { overlay.remove(); return; }
       const btn = event.target.closest("[data-app]");
       if (!btn || busy) return;
       const act = btn.dataset.app;
