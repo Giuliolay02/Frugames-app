@@ -1382,7 +1382,8 @@
         if (st.phase !== "input" && outSet.has(i)) { cls.push("is-out"); tag = "Eliminato"; }
         if (decided && winners.includes(i)) { cls.push("is-winner"); tag = winners.length > 1 ? "🏆 Pari merito" : "🏆 Vincitore"; }
         if (decided && i === second) { cls.push("is-second"); tag = "Secondo"; }
-        const body = st.phase === "input"
+        const body = st.phase === "input" && st.tel?.[i] && typeof telMark === "function" ? telMark()
+          : st.phase === "input"
           ? `<input class="g3-input" type="text" inputmode="decimal" autocomplete="off" data-ans="${i}" value="${escapeHtml(st.answers[i])}" placeholder="Risposta" ${i === 0 ? "data-focus" : ""} aria-label="Risposta di ${escapeHtml(name)}">`
           : `<span class="pl-ans">${formatNum(st.values[i])}</span>`;
         return `<div class="${cls.join(" ")}" data-p="${i}">
@@ -1409,7 +1410,7 @@
       let text, actions = "";
       if (st.phase === "input") {
         text = message ? `<span class="scossa-score is-lost">${escapeHtml(message)}</span>` : `<span class="scossa-score">Scrivi la risposta di ogni giocatore</span>`;
-        actions = `<button class="plain-button confirm" type="button" data-action="g3start">Via! ▶</button>`;
+        actions = (typeof telBtn === "function" ? telBtn() : "") + `<button class="plain-button confirm" type="button" data-action="g3start">Via! ▶</button>`;
       } else if (st.phase === "running") {
         text = `<span class="scossa-score">⏱ Eliminazioni in corso… restano ${n - st.out}</span>`;
       } else if (st.phase === "final") {
@@ -2303,7 +2304,7 @@
     const brData = {5: [], 6: [], 7: [], 11: [], 14: [], 15: []};
     let brPlayers = [];       // [{name, score}]
     let brInSetup = true;
-    const brSetup = {count: 3, names: [], members: [], teams: false};
+    const brSetup = {count: 3, names: [], members: [], teams: false, tel: false};   // tel: Top 5 con le risposte dai telefoni
     let brStates = [];        // giochi 5-6: per ogni titolo {shown, revealed}
     let brTurn = 0;           // gioco 7: giocatore di turno
     let brCatUsed = new Set();
@@ -2453,6 +2454,9 @@
               ${isTeams(mode) || window.sesInGame?.() ? "" : `<div class="order-pick"><span>Si gioca:</span>
                 <button class="plain-button ${brSetup.teams ? "" : "is-on"}" type="button" data-action="brteams" data-v="">👤 Da soli</button>
                 <button class="plain-button ${brSetup.teams ? "is-on" : ""}" type="button" data-action="brteams" data-v="1">👥 A squadre</button></div>`}
+              ${mode === 11 ? `<div class="order-pick"><span>Risposte:</span>
+                <button class="plain-button ${brSetup.tel ? "" : "is-on"}" type="button" data-action="t5tel" data-v="">✍️ Una casella per tutti</button>
+                <button class="plain-button ${brSetup.tel ? "is-on" : ""}" type="button" data-action="t5tel" data-v="1">📱 Dai telefoni</button></div>` : ""}
               <h2>${brTeamMode() ? "Quante squadre?" : "Quanti giocatori?"}</h2>
               <div class="g3-count">
                 <button class="g3-round" type="button" data-action="brdec" aria-label="Meno">−</button>
@@ -2482,6 +2486,7 @@
       if (mode === 7 || mode === 15) return brTurn;
       if (mode === 14) return tv && tvScreen === "play" && tvStates[step] && !tvStates[step].over ? tvTurn() : -1;
       if (mode === 8) return ssCur?.phase === "turn" ? ssCur.p : -1;
+      if (mode === 11) return brSetup.tel ? brTurn % brPlayers.length : -1;   // Top 5 coi telefoni: si va a turni
       return -1;
     }
 
@@ -3354,8 +3359,8 @@
             <div class="t5-q">${escapeHtml(q.q)}</div>
             <div class="t5-list" id="t5-list">${t5ListHtml()}</div>
             <div class="t5-guess">
-              <input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
-              <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button>
+              ${brSetup.tel && typeof telBtn === "function" ? telBtn() + `<button class="plain-button" type="button" data-action="t5pass">⏭ Passa il turno</button>` : `<input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
+              <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button>`}
               <button class="plain-button" type="button" data-action="t5all" id="t5-all" ${t5Open[step]?.size >= 5 ? "hidden" : ""}>🏁 Mostra tutte</button>
               <button class="plain-button" type="button" data-action="t5vals" id="t5-vals">${t5Vals.has(step) ? "🙈 Nascondi i valori" : "👁 Mostra i valori"}</button>
               <div class="t5-msg" id="t5-msg" aria-live="polite"></div>
@@ -3375,11 +3380,18 @@
       return step >= brItems().length ? brFinishHtml() : t5GameHtml();
     }
 
-    // Risposta scritta: se è una delle 5 (anche solo il cognome, senza accenti) si sblocca quella riga.
+    // Risposta scritta nella casella: se è una delle 5 (anche solo il cognome, senza accenti) si sblocca quella riga.
     function t5Guess() {
-      const input = activeView?.querySelector(".t5-input"), msg = activeView?.querySelector("#t5-msg");
-      const said = (input?.value || "").trim(), g = lgNorm(said);
-      if (!input || !g) return;
+      const input = activeView?.querySelector(".t5-input");
+      if (!input || !lgNorm(input.value || "")) return;
+      t5Check(input.value);
+      input.value = "";
+    }
+    // Controlla una risposta (dalla casella o da un telefono: who = nome). Restituisce la posizione sbloccata (0 = no) e il messaggio.
+    function t5Check(text, who = "") {
+      const msg = activeView?.querySelector("#t5-msg") || {};
+      const said = String(text || "").trim(), g = lgNorm(said);
+      if (!g) return {pos: 0, text: "Scrivi la risposta"};
       const base = name => lgNorm(name.replace(/\(.*$/, ""));
       const hit = n => base(n) === g || lgNorm(n) === g || (g.length >= 4 && base(n).includes(g));
       const q = brItems()[step], open = t5Open[step];
@@ -3397,7 +3409,14 @@
         if (it.name !== q.items[free - 1].name) t5Said[step][free] = it.name;
         t5Unlock(free); msg.textContent = `Giusto! «${it.name}» è al ${free}° posto${it.pos === free ? "" : " (pari merito)"}.`; msg.className = "t5-msg is-ok";
       }
-      input.value = "";
+      if (who && msg.textContent) msg.textContent = who + ": " + msg.textContent;
+      return {pos: it && !shownAt ? free : 0, text: String(msg.textContent || "").replace(who + ": ", "")};
+    }
+    // Top 5 coi telefoni: dopo ogni risposta (o col pulsante) tocca al giocatore dopo.
+    function t5Pass() {
+      if (mode !== 11 || brInSetup || !brPlayers.length) return;
+      brTurn = (brTurn + 1) % brPlayers.length;
+      brRefreshTeams();
     }
     function t5ToggleVals() {
       if (t5Vals.has(step)) t5Vals.delete(step); else t5Vals.add(step);
@@ -5110,6 +5129,7 @@
         case "jpscore": jpScore(Number(button.dataset.t), Number(button.dataset.sign)); break;
         case "brinc": brSetCount(1); break;
         case "brteams": brSetup.teams = !!button.dataset.v; renderFull(0, false); break;
+        case "t5tel": brSetup.tel = !!button.dataset.v; renderFull(0, false); break;
         case "brdec": brSetCount(-1); break;
         case "brbegin": brBegin(); break;
         case "brsetup": brOpenSetup(); break;
@@ -5151,6 +5171,7 @@
         case "t5open": t5Unlock(Number(button.dataset.pos)); break;
         case "t5guess": t5Guess(); break;
         case "t5all": t5ShowAll(); break;
+        case "t5pass": t5Pass(); break;
         case "t5vals": t5ToggleVals(); break;
         case "lgfile": fruDropGame(12); lgChooseFile(Number(button.dataset.i)); break;
         case "lglist": if (window.edProvaBack?.()) break; lgScreen = "list"; errorMessage = ""; renderFull(-1); break;
@@ -5189,7 +5210,7 @@
         case "g3begin": g3Begin(); break;
         case "g3setup": g3OpenSetup(); break;
         case "g3start": g3Start(); break;
-        case "g3reset": g3Unaward(g3States[step]); g3RefreshTeams(); g3States[step] = {...newG3State(g3Players.length), answers: [...g3States[step].answers]}; refreshG3(); activeView.querySelector("[data-ans]")?.focus(); break;
+        case "g3reset": g3Unaward(g3States[step]); g3RefreshTeams(); g3States[step] = {...newG3State(g3Players.length), answers: [...g3States[step].answers], tel: g3States[step].tel}; refreshG3(); activeView.querySelector("[data-ans]")?.focus(); break;
         case "gameresume": fruResumeGame(Number(button.dataset.m)); break;
         case "gamesrc": fruDropGame(Number(button.dataset.m)); openGame(Number(button.dataset.m), button.dataset.src || dataRoot() + "/" + QUIZ_FILES[Number(button.dataset.m)]); break;
         case "pickcancel": menuPick = null; renderFull(-1, false); break;
@@ -5446,7 +5467,7 @@
     // Le partite di una sessione hanno un salvataggio a parte (tag della sessione e del gioco): si riprendono solo dalla sessione.
     const fruGameKey = (m, tag = window.sesSaveTag?.() || "") => "frugames-partita:" + (testMode ? "test:" : "") + tag + m;
     const BR_VARS = {brPlayers: [() => brPlayers, v => brPlayers = v], brInSetup: [() => brInSetup, v => brInSetup = v], brTurn: [() => brTurn, v => brTurn = v],
-      brKind: [() => brKind, v => brKind = v], brTeams: [() => brSetup.teams, v => brSetup.teams = !!v]};
+      brKind: [() => brKind, v => brKind = v], brTeams: [() => brSetup.teams, v => brSetup.teams = !!v], brTel: [() => brSetup.tel, v => brSetup.tel = !!v]};
     const brDataVar = m => ({data: [() => brData[m], v => brData[m] = v]});
     const GAME_VARS = {
       1: {people: [() => people, v => people = v], fileName: [() => fileName, v => fileName = v]},
@@ -5534,5 +5555,6 @@
   </script>
   <script src="sessione.js"></script>
   <script src="app.js"></script>
+  <script src="telefoni.js"></script>
 </body>
 </html>

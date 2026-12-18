@@ -3,6 +3,15 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.13 — 18 dicembre 2026
+- 📱 Risposte dai telefoni: in «Il più vicino» ogni giocatore può scrivere la risposta dal suo telefono.
+  Sotto la domanda tocca «📱 Telefoni»: il tablet mostra un QR, il telefono lo inquadra e si apre la pagina
+  per rispondere; poi il tablet inquadra (📷) il QR del telefono e sono collegati, sulla stessa wifi.
+  Sul telefono si sceglie chi si è e si scrive il numero; sul tablet compare «📱 ✔» senza svelare la risposta.
+- Top 5: prima di iniziare si sceglie «✍️ Una casella per tutti» (come prima) o «📱 Dai telefoni»: si va a turni,
+  risponde dal telefono solo chi è di turno; una risposta giusta sblocca la riga e gli dà i punti da sola,
+  poi (giusta o sbagliata) tocca al prossimo. «⏭ Passa il turno» per chi non sa rispondere.
+
 1.12 — 18 dicembre 2026
 - Quiz completi (Jeopardy e gli altri): la "⏳ Risposta dinamica" si salva subito con «Salva» della domanda,
   non più solo quando salvi il quiz intero.

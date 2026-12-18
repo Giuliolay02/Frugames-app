@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.12";
+const FRU_VERSION = "1.13";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -4539,7 +4539,7 @@ addEventListener("resize", () => sugIn && sugShow(sugIn));
 /* Regola fissa: ogni finestra (.ed-overlay) si chiude col suo pulsante, con Esc e col tasto Indietro del telefono,
    come il suo pulsante Annulla/Chiudi (che sa già se in quel momento si può). Se ci hai scritto qualcosa chiede prima.
    Toccare fuori non fa nulla (punto 85: si chiudevano per sbaglio). */
-const OV_CLOSE = '[data-ed="form-cancel"], [data-ed="modal-cancel"], [data-look="close"], [data-app="close"], [data-fru-news-close]';
+const OV_CLOSE = '[data-ed="form-cancel"], [data-ed="modal-cancel"], [data-look="close"], [data-app="close"], [data-tel="close"], [data-fru-news-close]';
 let ovDirty = false, ovWatch = null, ovAsking = false;
 const ovTop = () => [...document.querySelectorAll(".ed-overlay")].pop();
 async function ovClose(o) {
