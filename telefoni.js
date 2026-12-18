@@ -1,7 +1,7 @@
 /* Frugames — 📱 Risposte dai telefoni (punto 64).
-   Il tablet (o il PC) è il centro: per ogni telefono mostra un QR con l'indirizzo dell'app online e i dati del
-   collegamento; il telefono lo inquadra con la fotocamera, si apre la pagina per rispondere, che mostra a sua volta
-   un QR; il tablet lo inquadra (📷) e i due sono collegati direttamente (WebRTC, sulla stessa wifi, senza server).
+   Il tablet (o il PC) è il centro: mostra un QR unico per la serata (indirizzo dell'app online + stanza + chiave);
+   ogni telefono lo inquadra, si apre la pagina per rispondere e si collega da solo: i dati del collegamento passano
+   una volta via internet (broker MQTT pubblici, cifrati), poi tablet e telefono parlano direttamente (WebRTC, sulla wifi).
    I giochi a risposte scritte si registrano in TEL_GAMES: un gioco nuovo con risposte scritte va aggiunto lì. */
 (() => {
   /* ---------- Codice QR (byte, correzione L, versioni 1-20) ---------- */
@@ -142,7 +142,61 @@
     const t = setTimeout(res, 3000);
     pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
   });
-  const ANS_PREFIX = "FRUTEL1:";
+  // Passaggio dei dati di collegamento via internet: due «broker MQTT» pubblici e gratuiti (se uno è giù va l'altro),
+  // dati cifrati con la chiave che sta solo nel QR: chi non ha il QR non li legge e non può fingersi il tablet.
+  // Serve solo per collegarsi; poi le risposte passano direttamente sulla wifi.
+  const BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
+  const b64u = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const rnd = n => b64u(crypto.getRandomValues(new Uint8Array(n)));
+  const relayKey = k => crypto.subtle.importKey("raw", unb64u(k), "AES-GCM", false, ["encrypt", "decrypt"]);
+  const TE = new TextEncoder(), TD = new TextDecoder();
+  const mStr = s => { const b = TE.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const mPkt = (head, body) => { const len = []; let n = body.length; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; len.push(d); } while (n); return new Uint8Array([head, ...len, ...body]); };
+  // Un collegamento MQTT 3.1.1 minimo (solo QoS 0) che si riapre da solo.
+  function mqttConn(url, topic, onText, onState) {
+    let ws, ping, closed = false, ok = false;
+    const open = () => {
+      if (closed) return;
+      try { ws = new WebSocket(url, "mqtt"); } catch { setTimeout(open, 8000); return; }
+      ws.binaryType = "arraybuffer";
+      ws.onopen = () => ws.send(mPkt(0x10, [...mStr("MQTT"), 4, 2, 0, 60, ...mStr("fru" + rnd(9).replace(/[-_]/g, "x"))]));
+      ws.onmessage = e => {
+        const b = new Uint8Array(e.data);
+        for (let i = 0; i < b.length;) {
+          const type = b[i] & 0xF0; let j = i + 1, len = 0, mul = 1;
+          do { len += (b[j] & 127) * mul; mul *= 128; } while (b[j++] & 128);
+          if (type === 0x20 && b[j + 1] === 0) {
+            ok = true; ws.send(mPkt(0x82, [0, 1, ...mStr(topic), 0]));
+            ping = setInterval(() => { try { ws.send(new Uint8Array([0xC0, 0])); } catch {} }, 30000);
+            onState();
+          } else if (type === 0x30) { const tl = (b[j] << 8) | b[j + 1]; onText(TD.decode(b.slice(j + 2 + tl, j + len))); }
+          i = j + len;
+        }
+      };
+      ws.onclose = () => { ok = false; clearInterval(ping); onState(); if (!closed) setTimeout(open, 5000); };
+    };
+    open();
+    return {get ok() { return ok; }, send: t => { if (ok) ws.send(mPkt(0x30, [...mStr(topic), ...TE.encode(t)])); }, close() { closed = true; clearInterval(ping); try { ws.close(); } catch {} }};
+  }
+  // Stanza: ascolta su tutti i broker; send() scrive su tutti quelli collegati (i doppioni si scartano con oid).
+  function relayOpen(roomId, key, onMsg, onState) {
+    const topic = "frugames/" + roomId;
+    const conns = BROKERS.map(u => mqttConn(u, topic, async text => {
+      try { const all = unb64u(text); onMsg(JSON.parse(TD.decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: all.slice(0, 12)}, key, all.slice(12))))); }
+      catch {}   // messaggi non nostri o rovinati: ignorati
+    }, () => onState?.(conns.some(c => c.ok))));
+    return {
+      get ok() { return conns.some(c => c.ok); },
+      async send(obj) {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, TE.encode(JSON.stringify(obj))));
+        const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+        const t = b64u(all); conns.forEach(c => c.send(t));
+      },
+      close() { conns.forEach(c => c.close()); }
+    };
+  }
   const send = (dc, msg) => { try { if (dc?.readyState === "open") dc.send(JSON.stringify(msg)); } catch {} };
   const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
   const ONLINE_URL = "https://giuliolay02.github.io/Frugames-app/";
@@ -189,8 +243,12 @@
   const curGame = () => area === "play" && step >= 0 ? TEL_GAMES[mode] : null;
 
   /* ---------- Tablet: telefoni collegati ---------- */
-  const phones = [];   // {pc, dc, n, who, state: "attesa" | "collegato" | "scollegato"}
-  let phoneN = 0, hostLast = "", pending = null, scanStop = null;
+  // Il tablet tiene una «stanza» (id + chiave nel QR) per tutta la serata, anche se l'app si riapre:
+  // i telefoni che l'hanno inquadrata si ricollegano da soli.
+  const ROOM_KEY = "frugames-tel-stanza";
+  const phones = [];   // {id, pc, dc, n, who, state: "attesa" | "collegato" | "scollegato"}
+  let phoneN = 0, hostLast = "", room = null, roomK = null, relay = null, relayOk = null;
+  const seen = new Set();   // offerte già servite (arrivano doppie, una per broker)
   function hostState() {
     const g = curGame();
     if (!g) return {t: "st", game: area === "play" && step >= 0 ? gameTitle(mode) : "", open: false, players: [], key: ""};
@@ -206,7 +264,7 @@
   }, 400);
   function onPhoneMsg(p, e) {
     let m; try { m = JSON.parse(e.data); } catch { return; }
-    if (m.t === "hello") { hostLast = ""; return; }
+    if (m.t === "hello" || m.t === "who") { if (m.who) p.who = String(m.who).slice(0, 60); hostLast = ""; telRefresh(); return; }
     if (m.t !== "ans") return;
     const g = curGame(), st = hostState();
     if (!g || !st.open || m.key !== st.key) return send(p.dc, {t: "no", key: m.key, msg: "Troppo tardi: la domanda è cambiata"});
@@ -217,115 +275,95 @@
     send(p.dc, r.err ? {t: "no", key: m.key, msg: r.err} : {t: "ok", key: m.key, msg: r.ok || ""});
     telRefresh();
   }
-  function wire(p) {
-    p.dc.onopen = () => { p.state = "collegato"; hostLast = ""; if (pending === p) pending = null; sayText = `✔ Telefono ${p.n} collegato.`; sayKind = "ok"; telRefresh(); };
-    p.dc.onclose = () => { p.state = "scollegato"; telRefresh(); };
-    p.dc.onmessage = e => onPhoneMsg(p, e);
-    p.pc.onconnectionstatechange = () => { if (["failed", "closed"].includes(p.pc.connectionState)) { p.state = "scollegato"; telRefresh(); } };
-  }
-  async function newOffer() {
-    if (pending) { try { pending.pc.close(); } catch {} phones.splice(phones.indexOf(pending), 1); }
-    const p = {pc: newPc(), n: ++phoneN, who: "", state: "attesa", code: ""};
-    p.dc = p.pc.createDataChannel("frugames");
-    wire(p);
-    phones.push(p); pending = p;
-    telRefresh();
-    await p.pc.setLocalDescription(await p.pc.createOffer());
-    await gathered(p.pc);
-    p.code = sdpPack(p.pc.localDescription.sdp);
-    telRefresh();
-  }
-  async function takeAnswer(text) {
-    const s = String(text || "").trim();
-    const code = s.startsWith(ANS_PREFIX) ? s.slice(ANS_PREFIX.length) : s;
-    if (!pending || pending.pc.signalingState !== "have-local-offer") { telSay("Prima tocca «➕ Collega un telefono».", "err"); return; }
-    try {
-      await pending.pc.setRemoteDescription({type: "answer", sdp: sdpUnpack(code, "active")});
-      telSay("Collegamento in corso…");
-    } catch { telSay("Questo non è il codice di un telefono di Frugames.", "err"); }
-  }
-  async function scan() {
-    const box = document.querySelector(".tel-dlg [data-tel-cam]");
-    if (!box) return;
-    if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) { telSay("Qui la fotocamera non legge i QR: copia il codice dal telefono e incollalo qui sotto.", "err"); return; }
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}}); }
-    catch { telSay("Fotocamera non disponibile (permesso negato?).", "err"); return; }
-    const video = document.createElement("video");
-    video.playsInline = true; video.muted = true; video.srcObject = stream;
-    box.replaceChildren(video); box.hidden = false;
-    await video.play().catch(() => {});
-    const det = new BarcodeDetector({formats: ["qr_code"]});
-    let on = true;
-    scanStop = () => { on = false; stream.getTracks().forEach(t => t.stop()); box.hidden = true; box.replaceChildren(); scanStop = null; telRefresh(); };
-    telRefresh();
-    while (on) {
-      try {
-        const found = (await det.detect(video)).map(c => c.rawValue).find(v => v.startsWith(ANS_PREFIX));
-        if (found) { scanStop(); await takeAnswer(found); return; }
-      } catch {}
-      await new Promise(r => setTimeout(r, 250));
+  function roomGet(fresh) {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem(ROOM_KEY)); } catch {}
+    if (fresh || !r?.id || !r?.k || Date.now() - r.t > 18 * 3600e3) {
+      r = {id: rnd(12), k: rnd(16), t: Date.now()};
+      localStorage.setItem(ROOM_KEY, JSON.stringify(r));
     }
+    return r;
   }
+  async function hostStart(fresh = false) {
+    relay?.close();
+    room = roomGet(fresh);
+    roomK = await relayKey(room.k);
+    relay = relayOpen(room.id, roomK, onRelay, ok => { relayOk = ok; telRefresh(); });
+    telRefresh();
+  }
+  async function onRelay(m) {
+    if (m.t !== "offer" || typeof m.from !== "string" || !m.sdp || seen.has(m.oid)) return;
+    seen.add(m.oid);
+    let p = phones.find(x => x.id === m.from);
+    if (p) { try { p.pc.close(); } catch {} } else { p = {id: m.from, n: ++phoneN, who: ""}; phones.push(p); }
+    if (m.who) p.who = String(m.who).slice(0, 60);
+    const pc = p.pc = newPc();
+    p.state = "attesa"; p.dc = null;
+    pc.ondatachannel = e => {
+      const dc = e.channel;
+      p.dc = dc;
+      dc.onopen = () => { if (p.pc !== pc) return; p.state = "collegato"; hostLast = ""; telRefresh(); };
+      dc.onclose = () => { if (p.pc !== pc) return; p.state = "scollegato"; telRefresh(); };
+      dc.onmessage = e2 => onPhoneMsg(p, e2);
+    };
+    pc.onconnectionstatechange = () => { if (p.pc === pc && ["failed", "closed"].includes(pc.connectionState)) { p.state = "scollegato"; telRefresh(); } };
+    telRefresh();
+    try {
+      await pc.setRemoteDescription({type: "offer", sdp: sdpUnpack(m.sdp, "actpass")});
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered(pc);
+      await relay.send({t: "answer", to: m.from, oid: m.oid, sdp: sdpPack(pc.localDescription.sdp)});
+    } catch { p.state = "scollegato"; telRefresh(); }
+  }
+  // Chrome nasconde l'indirizzo vero dell'apparecchio sulla wifi (mette un nome «….local» che spesso il telefono
+  // non trova) finché la pagina non ha il permesso della fotocamera: sul tablet lo chiedo una volta. Non la usa.
+  async function ensureCam() {
+    if (localStorage.getItem("frugames-tel-cam") || !navigator.mediaDevices?.getUserMedia) return;
+    localStorage.setItem("frugames-tel-cam", "1");
+    try { (await navigator.mediaDevices.getUserMedia({video: true})).getTracks().forEach(t => t.stop()); } catch {}
+  }
+  const roomUrl = () => room ? appUrl() + "#tel=" + room.id + "." + room.k : "";
 
   /* ---------- Finestra «📱 Telefoni» ---------- */
   let sayText = "", sayKind = "";
   const telSay = (t, k = "") => { sayText = t; sayKind = k; telRefresh(); };
   function telPanelHtml() {
-    const list = phones.filter(p => p.state !== "attesa");
-    const url = pending?.code ? appUrl() + "#tel=" + pending.code : "";
+    const url = roomUrl();
     return `<h3>📱 Risposte dai telefoni</h3>
-      <div class="tel-list">${list.length ? list.map(p => `<div class="tel-row is-${p.state}"><span>📱 Telefono ${p.n}${p.who ? " · <b>" + h(p.who) + "</b>" : ""}</span>
-          <span class="tel-state">${p.state === "collegato" ? "✔ collegato" : "✕ scollegato"}</span>
-          ${p.state === "collegato" ? `<button class="plain-button" type="button" data-tel="drop" data-n="${p.n}">Scollega</button>` : `<button class="plain-button" type="button" data-tel="forget" data-n="${p.n}">Togli</button>`}</div>`).join("")
+      <p class="tel-steps">Ogni giocatore inquadra questo QR con la fotocamera del telefono (anche dalla TV) e apre il link.
+        Si collega <b>una volta sola</b> per tutta la serata e per tutti i giochi; se cade, si ricollega da solo.</p>
+      <div class="tel-qrbox">${url ? qrSvg(url) : `<p class="tel-wait">Preparo il codice…</p>`}</div>
+      ${relayOk === false ? `<p class="tel-say is-err">⚠ Non riesco a raggiungere internet: i telefoni non possono collegarsi (internet serve solo per collegarsi, poi le risposte passano dalla wifi).</p>` : ""}
+      <div class="tel-list">${phones.length ? phones.map(p => `<div class="tel-row is-${p.state}"><span>📱 ${p.who ? "<b>" + h(p.who) + "</b>" : "Telefono " + p.n}</span>
+          <span class="tel-state">${{collegato: "✔ collegato", attesa: "… si collega", scollegato: "✕ scollegato"}[p.state]}</span>
+          ${p.state === "scollegato" ? `<button class="plain-button" type="button" data-tel="forget" data-n="${p.n}">Togli</button>` : `<button class="plain-button" type="button" data-tel="drop" data-n="${p.n}">Scollega</button>`}</div>`).join("")
         : `<p class="tel-empty">Nessun telefono collegato.</p>`}</div>
-      ${pending ? `<div class="tel-pair">
-          <ol class="tel-steps"><li>Col telefono (sulla <b>stessa wifi</b>) inquadra questo QR con la fotocamera e apri il link.</li>
-            <li>Sul telefono comparirà un altro QR: tocca <b>📷 Inquadra il telefono</b> e mostralo al tablet.</li></ol>
-          <div class="tel-qrbox">${url ? qrSvg(url) : `<p class="tel-wait">Preparo il codice…</p>`}</div>
-          <div class="tel-cam" data-tel-cam hidden></div>
-          <div class="tel-actions">${scanStop ? `<button class="plain-button" type="button" data-tel="camstop">✕ Ferma la fotocamera</button>`
-            : `<button class="plain-button confirm" type="button" data-tel="scan"${url ? "" : " disabled"}>📷 Inquadra il telefono</button>`}</div>
-          <details class="tel-manual"><summary>Senza fotocamera</summary>
-            <p>Copia il link e aprilo sul telefono, poi incolla qui il codice che il telefono ti dà.</p>
-            <div class="tel-actions"><button class="plain-button" type="button" data-tel="copylink"${url ? "" : " disabled"}>📋 Copia il link</button></div>
-            <textarea class="g3-input tel-paste" rows="2" data-tel-paste placeholder="Codice del telefono (inizia con ${ANS_PREFIX})"></textarea>
-            <div class="tel-actions"><button class="plain-button" type="button" data-tel="paste">✔ Usa il codice</button></div>
-          </details>
-        </div>` : ""}
       <p class="tel-say ${sayKind ? "is-" + sayKind : ""}" aria-live="polite">${h(sayText)}</p>
-      <div class="ed-dialog-actions">${pending ? "" : `<button class="plain-button confirm" type="button" data-tel="add">➕ Collega un telefono</button>`}<button class="plain-button" type="button" data-tel="close">Chiudi</button></div>`;
+      <div class="ed-dialog-actions"><button class="plain-button" type="button" data-tel="copylink"${url ? "" : " disabled"}>📋 Copia il link</button>
+        <button class="plain-button" type="button" data-tel="newroom">🔄 Nuovo QR</button><button class="plain-button" type="button" data-tel="close">Chiudi</button></div>`;
   }
   function telRefresh() {
     document.querySelectorAll("[data-tel-count]").forEach(b => { const n = phones.filter(p => p.state === "collegato").length; b.textContent = n ? ` (${n})` : ""; });
     const d = document.querySelector(".tel-dlg .ed-dialog");
-    if (!d || scanStop && d.querySelector("video")) {   // mentre la fotocamera è accesa aggiorno solo l'elenco
-      if (d) { const l = d.querySelector(".tel-list"), tmp = document.createElement("div"); tmp.innerHTML = telPanelHtml(); l.replaceWith(tmp.querySelector(".tel-list")); d.querySelector(".tel-say").outerHTML = tmp.querySelector(".tel-say").outerHTML; }
-      return;
-    }
-    const paste = d.querySelector("[data-tel-paste]")?.value || "", open = d.querySelector(".tel-manual")?.open;
-    d.innerHTML = telPanelHtml();
-    if (d.querySelector("[data-tel-paste]")) { d.querySelector("[data-tel-paste]").value = paste; d.querySelector(".tel-manual").open = !!open; }
+    if (d) d.innerHTML = telPanelHtml();
   }
-  function telOpen() {
+  async function telOpen() {
     if (document.querySelector(".tel-dlg")) return;
-    if (!("RTCPeerConnection" in window)) { fruAlert("Questo browser non sa collegare i telefoni."); return; }
+    if (!("RTCPeerConnection" in window) || !crypto?.subtle) { fruAlert("Questo browser non sa collegare i telefoni."); return; }
     sayText = "";
     const o = document.createElement("div");
     o.className = "ed-overlay tel-dlg";
     o.innerHTML = `<div class="ed-dialog" role="dialog" aria-modal="true" aria-label="Risposte dai telefoni"></div>`;
     document.body.append(o);
     telRefresh();
-    if (!phones.some(p => p.state === "collegato")) newOffer();
+    await ensureCam();
+    if (!relay) hostStart();
   }
-  function telClose() {
-    scanStop?.();
-    if (pending) { try { pending.pc.close(); } catch {} phones.splice(phones.indexOf(pending), 1); pending = null; }
-    document.querySelector(".tel-dlg")?.remove();
-  }
+  const telClose = () => document.querySelector(".tel-dlg")?.remove();
+  const bye = p => { send(p.dc, {t: "bye"}); setTimeout(() => { try { p.pc.close(); } catch {} }, 300); p.state = "scollegato"; };
   window.telOpen = telOpen;
-  window.FRU_TEL_LINK = () => pending?.code ? appUrl() + "#tel=" + pending.code : "";   // per le prove
-  window.telBtn = () => `<button class="plain-button" type="button" data-tel="open">📱 Telefoni<span data-tel-count>${(n => n ? ` (${n})` : "")(phones.filter(p => p.state === "collegato").length)}</span></button>`;
+  window.FRU_TEL_LINK = roomUrl;   // per le prove
+  window.telBtn = (cls = "plain-button") => `<button class="${cls}" type="button" data-tel="open" title="Collega i telefoni dei giocatori: una volta sola, valgono per tutti i giochi" aria-label="Telefoni">📱<span class="tel-lbl"> Telefoni</span><span data-tel-count>${(n => n ? ` (${n})` : "")(phones.filter(p => p.state === "collegato").length)}</span></button>`;
 
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-tel]");
@@ -334,15 +372,16 @@
     switch (b.dataset.tel) {
       case "open": telOpen(); break;
       case "close": telClose(); break;
-      case "add": sayText = ""; newOffer(); break;
-      case "scan": telSay(""); scan(); break;
-      case "camstop": scanStop?.(); break;
-      case "paste": takeAnswer(document.querySelector("[data-tel-paste]")?.value); break;
-      case "copylink": try { await navigator.clipboard.writeText(appUrl() + "#tel=" + pending.code); telSay("Link copiato."); } catch { telSay("Non riesco a copiare.", "err"); } break;
-      case "drop": if (p) { try { p.pc.close(); } catch {} p.state = "scollegato"; telRefresh(); } break;
+      case "copylink": try { await navigator.clipboard.writeText(roomUrl()); telSay("Link copiato."); } catch { telSay("Non riesco a copiare.", "err"); } break;
+      case "drop": if (p) { bye(p); telRefresh(); } break;
       case "forget": if (p) { phones.splice(phones.indexOf(p), 1); telRefresh(); } break;
+      case "newroom":
+        if (!await fruConfirm("Fare un QR nuovo? Tutti i telefoni si scollegano e dovranno inquadrare il QR nuovo.", {ok: "🔄 Nuovo QR"})) return;
+        phones.forEach(bye); phones.length = 0; await hostStart(true); telSay("QR nuovo pronto."); break;
     }
   });
+  // Il tablet riapre la stanza della serata da solo, così i telefoni si ricollegano senza rifare niente.
+  if (!/^#tel=/.test(location.hash)) { try { const r = JSON.parse(localStorage.getItem(ROOM_KEY)); if (r && Date.now() - r.t < 18 * 3600e3 && "RTCPeerConnection" in window) hostStart(); } catch {} }
 
   /* ---------- Telefono: pagina per rispondere (si apre col link del QR) ---------- */
   function phoneMode(code) {
@@ -350,19 +389,20 @@
     const root = document.createElement("div");
     root.className = "tel-phone";
     document.body.append(root);
-    const ME = "frugames-tel-chi";
-    let pc, dc, st = null, sent = "", sentKey = "", msg = "", okMsg = "", answerCode = "", status = "prep";
+    const ME = "frugames-tel-chi", ID = "frugames-tel-id";
+    const [roomId, k] = String(code).split(".");
+    if (!localStorage.getItem(ID)) localStorage.setItem(ID, rnd(9));
+    const myId = localStorage.getItem(ID);
+    let pc, dc, key, conn, oid = "", st = null, sent = "", sentKey = "", msg = "", okMsg = "", status = "prep", tries = 0, retryT = 0, stopped = false;
     const render = () => {
       let body;
-      if (status === "prep") body = `<p class="tel-wait">Preparo il collegamento…</p>`;
+      if (status === "prep" || status === "re") body = `<h2>${status === "re" ? "Ricollegamento…" : "Collegamento…"}</h2><p class="tel-wait">Mi collego al tablet${tries > 2 ? " (provo ancora)" : ""}…</p>
+          ${tries > 2 ? `<p>Controlla che il telefono sia sulla <b>stessa wifi</b> del tablet (o sul suo hotspot), con internet, e che sul tablet Frugames sia aperto.</p>` : ""}`;
       else if (status === "err") body = `<p class="tel-err">${h(msg)}</p>`;
-      else if (status === "pair") body = `<h2>Ultimo passo</h2><p>Sul tablet tocca <b>📷 Inquadra il telefono</b> e mostragli questo codice.</p>
-          <div class="tel-qrbox">${qrSvg(ANS_PREFIX + answerCode)}</div>
-          <div class="tel-actions"><button class="plain-button" type="button" data-tp="copy">📋 Copia il codice</button></div><p class="tel-say">${h(msg)}</p>`;
-      else if (status === "off") body = `<h2>Scollegato</h2><p>Per ricollegarti inquadra di nuovo il QR del tablet (tocca «📱 Telefoni» e «➕ Collega un telefono»).</p>`;
+      else if (status === "bye") body = `<h2>Scollegato</h2><p>Il presentatore ti ha scollegato. Per tornare inquadra di nuovo il QR del tablet.</p>`;
       else {
         const who = localStorage.getItem(ME) || "";
-        if (!st?.game) body = `<h2>✔ Collegato</h2><p>Aspetta che il presentatore apra un gioco con le risposte scritte.</p>`;
+        if (!st?.game) body = `<h2>✔ Collegato</h2><p>Resti collegato per tutta la serata: tieni aperta questa pagina. Quando un gioco con le risposte scritte comincia, qui compare la domanda.</p>`;
         else if (!st.players.length) body = `<h2>${h(st.game)}</h2><p>Per ora non si risponde dal telefono: aspetta il presentatore.</p>`;
         else {
           const chips = st.players.map(n => `<button class="tel-chip ${n === who ? "is-on" : ""}" type="button" data-tp="who" data-who="${h(n)}">${h(n)}</button>`).join("");
@@ -382,41 +422,56 @@
       const ni = root.querySelector("[data-tp-in]");
       if (ni && keep !== null) ni.value = keep;
     };
-    const fail = t => { status = "err"; msg = t; render(); };
+    // Schermo sempre acceso: se il telefono si spegne il collegamento può cadere (poi si ricollega da solo).
+    let lock = null;
+    const keepAwake = async () => { try { if (!lock && document.visibilityState === "visible" && status === "on") { lock = await navigator.wakeLock?.request("screen"); lock?.addEventListener("release", () => { lock = null; }); } } catch {} };
     const clearIfMulti = () => { const i = root.querySelector("[data-tp-in]"); if (st?.multi && i) i.value = ""; };
+    const later = ms => { clearTimeout(retryT); if (!stopped) retryT = setTimeout(connect, ms); };
+    // Il telefono propone il collegamento (via internet, cifrato con la chiave del QR) e riprova finché non riesce.
+    async function connect() {
+      if (stopped || dc?.readyState === "open") return;
+      tries++;
+      if (status !== "on") render();
+      try { pc?.close(); } catch {}
+      const mine = pc = newPc(), ch = mine.createDataChannel("frugames");
+      ch.onopen = () => { if (pc !== mine) return; dc = ch; clearTimeout(retryT); tries = 0; status = "on"; msg = ""; render(); send(dc, {t: "hello", who: localStorage.getItem(ME) || ""}); keepAwake(); };
+      ch.onclose = () => { if (pc !== mine || stopped) return; status = "re"; render(); later(1500); };
+      ch.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch { return; }
+        if (m.t === "st") {
+          const changed = m.key !== st?.key;
+          st = m;
+          if (changed) { msg = ""; if (root.querySelector("[data-tp-in]")) root.querySelector("[data-tp-in]").value = ""; }
+          render();
+        } else if (m.t === "ok" && m.key === st?.key) { sentKey = m.key; msg = ""; okMsg = m.msg || ""; clearIfMulti(); render(); }
+        else if (m.t === "no") { msg = m.msg || "Non accettata"; sentKey = ""; clearIfMulti(); render(); }
+        else if (m.t === "bye") { stopped = true; clearTimeout(retryT); status = "bye"; render(); }
+      };
+      mine.onconnectionstatechange = () => { if (pc === mine && mine.connectionState === "failed" && status !== "on") later(1000); };
+      try {
+        await mine.setLocalDescription(await mine.createOffer());
+        await gathered(mine);
+        if (pc !== mine) return;
+        oid = rnd(6);
+        await conn.send({t: "offer", from: myId, oid, who: localStorage.getItem(ME) || "", sdp: sdpPack(mine.localDescription.sdp)});
+      } catch {}
+      later(Math.min(20000, 8000 + tries * 2000));   // nessuna risposta in tempo: si riprova
+    }
     render();
     (async () => {
-      try {
-        pc = newPc();
-        pc.ondatachannel = e => {
-          dc = e.channel;
-          dc.onopen = () => { status = "on"; msg = ""; render(); send(dc, {t: "hello"}); };
-          dc.onclose = () => { status = "off"; render(); };
-          dc.onmessage = ev => {
-            let m; try { m = JSON.parse(ev.data); } catch { return; }
-            if (m.t === "st") {
-              const changed = m.key !== st?.key;
-              st = m;
-              if (changed) { msg = ""; if (root.querySelector("[data-tp-in]")) root.querySelector("[data-tp-in]").value = ""; }
-              render();
-            } else if (m.t === "ok" && m.key === st?.key) { sentKey = m.key; msg = ""; okMsg = m.msg || ""; clearIfMulti(); render(); }
-            else if (m.t === "no") { msg = m.msg || "Non accettata"; sentKey = ""; clearIfMulti(); render(); }
-          };
-        };
-        pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") fail("Collegamento non riuscito: il telefono e il tablet sono sulla stessa wifi?"); };
-        await pc.setRemoteDescription({type: "offer", sdp: sdpUnpack(code, "actpass")});
-        await pc.setLocalDescription(await pc.createAnswer());
-        await gathered(pc);
-        answerCode = sdpPack(pc.localDescription.sdp);
-        window.FRU_TEL_ANSWER = ANS_PREFIX + answerCode;   // per le prove
-        status = "pair"; render();
-      } catch { fail("Questo QR non è valido: sul tablet tocca di nuovo «➕ Collega un telefono»."); }
+      try { key = await relayKey(k); } catch { status = "err"; msg = "Questo QR non è valido: inquadra di nuovo quello sul tablet."; render(); return; }
+      let started = false;
+      conn = relayOpen(roomId, key, async m => {
+        if (m.t !== "answer" || m.to !== myId || m.oid !== oid || pc?.signalingState !== "have-local-offer") return;
+        try { await pc.setRemoteDescription({type: "answer", sdp: sdpUnpack(m.sdp, "active")}); } catch {}
+      }, ok => { if (ok && !started) { started = true; connect(); } });
+      setTimeout(() => { if (!started) { started = true; connect(); } }, 8000);
     })();
+    document.addEventListener("visibilitychange", () => { keepAwake(); if (document.visibilityState === "visible" && status === "re") connect(); });
     root.addEventListener("click", async e => {
       const b = e.target.closest("[data-tp]");
       if (!b || b.disabled) return;
-      if (b.dataset.tp === "copy") { try { await navigator.clipboard.writeText(ANS_PREFIX + answerCode); msg = "Codice copiato."; } catch { msg = "Non riesco a copiare."; } render(); }
-      if (b.dataset.tp === "who") { localStorage.setItem(ME, b.dataset.who); render(); }
+      if (b.dataset.tp === "who") { localStorage.setItem(ME, b.dataset.who); send(dc, {t: "who", who: b.dataset.who}); render(); }
       if (b.dataset.tp === "send") {
         const text = root.querySelector("[data-tp-in]")?.value.trim();
         if (!text) { msg = "Scrivi la risposta"; render(); return; }
@@ -426,6 +481,8 @@
     });
     root.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-tp-in]")) root.querySelector('[data-tp="send"]')?.click(); });
   }
+  // Menù già disegnato prima che questo file fosse caricato: aggiungo il pulsante.
+  document.querySelectorAll(".mode-box").forEach(b => { if (!b.querySelector("[data-tel]")) b.insertAdjacentHTML("beforeend", window.telBtn("mode-toggle")); });
   const telHash = location.hash.match(/^#tel=(.+)$/);
   if (telHash) phoneMode(decodeURIComponent(telHash[1]));
 
@@ -438,14 +495,10 @@
     .tel-row.is-scollegato { opacity: .6; }
     .tel-state { font-weight: 800; }
     .tel-empty, .tel-wait { opacity: .8; text-align: center; }
-    .tel-steps { margin: 6px 0 10px; padding-left: 22px; line-height: 1.4; }
+    .tel-steps { margin: 6px 0 10px; line-height: 1.4; text-align: center; }
     .tel-qrbox { display: flex; justify-content: center; }
     .tel-qr { width: min(320px, 70vw, 50vh); height: auto; border-radius: 10px; }
-    .tel-cam video { display: block; width: min(360px, 100%); margin: 0 auto; border-radius: 12px; }
     .tel-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
-    .tel-manual { margin-top: 6px; }
-    .tel-manual summary { cursor: pointer; font-weight: 700; min-height: 32px; }
-    .tel-paste { width: 100%; box-sizing: border-box; font-size: .9rem; resize: vertical; }
     .tel-say { min-height: 1.2em; margin: 6px 0; text-align: center; font-weight: 700; }
     .tel-say.is-err, .tel-err { color: #ff8f84; }
     .tel-say.is-ok { color: #8ff0b7; }

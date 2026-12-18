@@ -82,7 +82,7 @@ function sesShell(inner) {
         <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
       </header>
       <button class="home-back" type="button" data-ses="home">← Sessioni</button>
-      <button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>
+      <div class="mode-box"><button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>${typeof telBtn === "function" ? telBtn("mode-toggle") : ""}</div>
       ${ses.err || ses.msg ? `<div class="ses-notes">${sesNotes()}</div>` : ""}
       ${inner}
     </section>`;

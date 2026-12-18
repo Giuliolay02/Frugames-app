@@ -193,6 +193,8 @@
       .menu:has(.tiles--many) .mode-box { display: contents; }
       .menu:has(.tiles--many) .mode-box .mode-toggle { position: absolute; }
       .menu:has(.tiles--many) .mode-toggle[data-ses="presenter"] { right: auto; left: 110px; }
+      .menu:has(.tiles--many) .mode-box .mode-toggle[data-tel] { right: auto; left: 286px; }
+      .menu:has(.tiles--many) .mode-box .tel-lbl { display: none; }   /* solo 📱: accanto c'è il logo */
       .tiles.tiles--many { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
       .tiles--many .tile { padding: 8px 10px; gap: 0; border-radius: 14px; min-height: 60px; justify-content: center; }
       .tiles--many .tile-icon { top: 6px; right: 8px; font-size: 1.3rem; }
@@ -353,6 +355,7 @@
       .landing .app-tools { position: static; justify-content: center; max-width: none; }
       .menu:not(.landing) .menu-head { padding-top: 62px; }
       .menu:has(.mode-toggle[data-ses="presenter"]) .menu-head { padding-top: 102px; }
+      .menu:has(.mode-box > :nth-child(3)) .menu-head { padding-top: 168px; }   /* tre pulsanti in colonna */
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; }
@@ -4597,7 +4600,7 @@
             <div class="eyebrow">Sessione giochi</div>
             <h1 class="logo-heading"><button class="logo-button" type="button" aria-label="Frugames: fai girare il logo"><span class="logo-float"><span class="logo-tilt"><span class="logo-spin"><img src="frugamesLogo.png" alt="Frugames" class="home-logo" draggable="false"><span class="logo-gloss" aria-hidden="true"></span></span></span></span></button></h1>
           </header>
-          ${SERVED ? `<div class="mode-box"><button class="mode-toggle ${testMode ? "is-test" : ""}" type="button" data-action="startmode" data-test="${testMode ? 0 : 1}" title="${testMode ? "Torna ai quiz veri" : "Passa ai quiz di esempio"}">${testMode ? "🧪 Modalità test · torna ai quiz veri" : "🧪 Modalità test"}</button><button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button></div>` : ""}
+          ${SERVED ? `<div class="mode-box"><button class="mode-toggle ${testMode ? "is-test" : ""}" type="button" data-action="startmode" data-test="${testMode ? 0 : 1}" title="${testMode ? "Torna ai quiz veri" : "Passa ai quiz di esempio"}">${testMode ? "🧪 Modalità test · torna ai quiz veri" : "🧪 Modalità test"}</button><button class="mode-toggle" type="button" data-ses="presenter" title="Apre una seconda finestra con domande, risposte e comandi">📺 Presentatore</button>${typeof telBtn === "function" ? telBtn("mode-toggle") : ""}</div>` : ""}
           ${menuPick ? `<button class="home-back" type="button" data-action="pickcancel">← Giochi</button>` : `<button class="home-back" type="button" data-ed="area" data-a="">← Menù</button>`}
           ${menuPick ? "" : `<div class="play-switch ed-seg" role="group" aria-label="Come giocare"><button type="button" class="is-on" aria-pressed="true">🎮 Tutti i giochi</button><button type="button" data-ses="open" aria-pressed="false">🎉 Sessioni</button></div>`}
           ${menuPick ? menuPickHtml() : `<div class="tiles ${menuGames.length > 8 ? "tiles--many" : ""} ${menuGames.length > 15 ? "tiles--six" : ""}" style="--tile-cols: ${Math.min(4, Math.max(1, menuGames.length))}; --many-cols: ${menuGames.length > 15 ? 6 : 5}">

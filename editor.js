@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.13";
+const FRU_VERSION = "1.13.1";
 function landingHtml() {
   return `
     <section class="view menu landing">

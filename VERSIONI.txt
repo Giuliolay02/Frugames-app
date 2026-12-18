@@ -3,6 +3,13 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.13.1 — 18 dicembre 2026
+- 📱 Telefoni: basta un QR solo, uguale per tutti (anche sulla TV): ogni telefono lo inquadra e si collega da
+  solo, senza più il QR del telefono da far inquadrare al tablet. Prima a volte restava su "Collegamento in corso".
+- I telefoni si collegano una volta sola a inizio serata e valgono per tutti i giochi; se cade il collegamento,
+  o se riapri l'app sul tablet, si ricollegano da soli. "📱 Telefoni" ora c'è anche nel menù dei giochi e
+  nelle sessioni; sul telefono lo schermo resta acceso.
+
 1.13 — 18 dicembre 2026
 - 📱 Risposte dai telefoni: in «Il più vicino» ogni giocatore può scrivere la risposta dal suo telefono.
   Sotto la domanda tocca «📱 Telefoni»: il tablet mostra un QR, il telefono lo inquadra e si apre la pagina
