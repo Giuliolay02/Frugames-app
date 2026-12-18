@@ -292,7 +292,7 @@
     telRefresh();
   }
   async function onRelay(m) {
-    if (m.t !== "offer" || typeof m.from !== "string" || !m.sdp || seen.has(m.oid)) return;
+    if (m.t !== "offer" || typeof m.from !== "string" || !m.sdp || seen.has(m.oid) || document.documentElement.classList.contains("tel-phone-mode")) return;
     seen.add(m.oid);
     let p = phones.find(x => x.id === m.from);
     if (p) { try { p.pc.close(); } catch {} } else { p = {id: m.from, n: ++phoneN, who: ""}; phones.push(p); }
@@ -359,7 +359,7 @@
     await ensureCam();
     if (!relay) hostStart();
   }
-  const telClose = () => document.querySelector(".tel-dlg")?.remove();
+  const telClose = () => { joinStop?.(); document.querySelector(".tel-dlg")?.remove(); };
   const bye = p => { send(p.dc, {t: "bye"}); setTimeout(() => { try { p.pc.close(); } catch {} }, 300); p.state = "scollegato"; };
   window.telOpen = telOpen;
   window.FRU_TEL_LINK = roomUrl;   // per le prove
@@ -371,6 +371,9 @@
     const p = phones.find(x => String(x.n) === b.dataset.n);
     switch (b.dataset.tel) {
       case "open": telOpen(); break;
+      case "join": telJoin(); break;
+      case "rejoin": joinGo(lastCode()); break;
+      case "pastelink": joinGo(document.querySelector("[data-tel-paste]")?.value); break;
       case "close": telClose(); break;
       case "copylink": try { await navigator.clipboard.writeText(roomUrl()); telSay("Link copiato."); } catch { telSay("Non riesco a copiare.", "err"); } break;
       case "drop": if (p) { bye(p); telRefresh(); } break;
@@ -383,6 +386,53 @@
   // Il tablet riapre la stanza della serata da solo, così i telefoni si ricollegano senza rifare niente.
   if (!/^#tel=/.test(location.hash)) { try { const r = JSON.parse(localStorage.getItem(ROOM_KEY)); if (r && Date.now() - r.t < 18 * 3600e3 && "RTCPeerConnection" in window) hostStart(); } catch {} }
 
+  /* ---------- Giocatore che usa l'app: «📱 Rispondi dal telefono» legge il QR con la fotocamera ---------- */
+  // Inquadrando il QR con la fotocamera del telefono il link si apre nel browser; così invece resta nell'app.
+  const LAST = "frugames-tel-ultimo";
+  const lastCode = () => { try { const r = JSON.parse(localStorage.getItem(LAST)); return r && Date.now() - r.t < 18 * 3600e3 ? r.code : ""; } catch { return ""; } };
+  let joinStop = null;
+  async function telJoin() {
+    if (document.querySelector(".tel-dlg")) return;
+    if (!("RTCPeerConnection" in window) || !crypto?.subtle) { fruAlert("Questo browser non sa collegarsi."); return; }
+    const o = document.createElement("div");
+    o.className = "ed-overlay tel-dlg";
+    o.innerHTML = `<div class="ed-dialog" role="dialog" aria-modal="true" aria-label="Rispondi dal telefono"><h3>📱 Rispondi dal telefono</h3>
+        <p class="tel-steps">Inquadra il QR che il presentatore mostra sul tablet (o sulla TV): ti colleghi per tutta la serata.</p>
+        <div class="tel-cam" data-tel-cam></div>
+        <p class="tel-say" aria-live="polite"></p>
+        ${lastCode() ? `<div class="tel-actions"><button class="plain-button confirm" type="button" data-tel="rejoin">↩ Ricollegati all'ultima partita</button></div>` : ""}
+        <details class="tel-manual"><summary>Senza fotocamera</summary>
+          <input class="g3-input tel-paste" type="text" data-tel-paste autocomplete="off" placeholder="Incolla il link del presentatore">
+          <div class="tel-actions"><button class="plain-button" type="button" data-tel="pastelink">✔ Collegati</button></div></details>
+        <div class="ed-dialog-actions"><button class="plain-button" type="button" data-tel="close">Chiudi</button></div></div>`;
+    document.body.append(o);
+    const say = t => { const p = o.querySelector(".tel-say"); if (p) { p.textContent = t; p.className = "tel-say is-err"; } };
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) { say("Qui la fotocamera non legge i QR: incolla il link del presentatore."); o.querySelector(".tel-manual").open = true; return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}}); }
+    catch { say("Fotocamera non disponibile: dai il permesso, oppure incolla il link del presentatore."); return; }
+    if (!o.isConnected) { stream.getTracks().forEach(t => t.stop()); return; }
+    const video = document.createElement("video");
+    video.playsInline = true; video.muted = true; video.srcObject = stream;
+    o.querySelector("[data-tel-cam]").append(video);
+    await video.play().catch(() => {});
+    const det = new BarcodeDetector({formats: ["qr_code"]});
+    let on = true;
+    joinStop = () => { on = false; stream.getTracks().forEach(t => t.stop()); joinStop = null; };
+    while (on) {
+      try { const v = (await det.detect(video)).map(c => c.rawValue).find(x => /#tel=/.test(x)); if (v) { joinGo(v); return; } } catch {}
+      await new Promise(r => setTimeout(r, 250));
+    }
+  }
+  function joinGo(text) {
+    const m = String(text || "").match(/(?:#tel=)?([\w-]{6,})\.([\w-]{16,})\s*$/);
+    if (!m) { const p = document.querySelector(".tel-dlg .tel-say"); if (p) { p.textContent = "Questo non è il link di una partita di Frugames."; p.className = "tel-say is-err"; } return; }
+    telClose();
+    relay?.close(); relay = null;   // questo apparecchio adesso è un giocatore, non il centro
+    history.replaceState(null, "", location.pathname + location.search + "#tel=" + m[1] + "." + m[2]);
+    phoneMode(m[1] + "." + m[2]);
+  }
+
   /* ---------- Telefono: pagina per rispondere (si apre col link del QR) ---------- */
   function phoneMode(code) {
     document.documentElement.classList.add("tel-phone-mode");
@@ -390,6 +440,7 @@
     root.className = "tel-phone";
     document.body.append(root);
     const ME = "frugames-tel-chi", ID = "frugames-tel-id";
+    localStorage.setItem(LAST, JSON.stringify({code, t: Date.now()}));
     const [roomId, k] = String(code).split(".");
     if (!localStorage.getItem(ID)) localStorage.setItem(ID, rnd(9));
     const myId = localStorage.getItem(ID);
@@ -418,7 +469,8 @@
         }
       }
       const inp = root.querySelector("[data-tp-in]"), keep = inp ? inp.value : null;
-      root.innerHTML = `<div class="tel-phone-card"><img class="tel-logo" src="frugamesLogo.png" alt="Frugames">${body}</div>`;
+      root.innerHTML = `<div class="tel-phone-card"><img class="tel-logo" src="frugamesLogo.png" alt="Frugames">${body}
+        <div class="tel-actions tel-exit"><button class="plain-button" type="button" data-tp="exit">← Esci dalla partita</button></div></div>`;
       const ni = root.querySelector("[data-tp-in]");
       if (ni && keep !== null) ni.value = keep;
     };
@@ -471,6 +523,13 @@
     root.addEventListener("click", async e => {
       const b = e.target.closest("[data-tp]");
       if (!b || b.disabled) return;
+      if (b.dataset.tp === "exit") {
+        if (!await fruConfirm("Uscire dalla partita? Il telefono si scollega dal tablet.", {ok: "Esci"})) return;
+        stopped = true; clearTimeout(retryT); try { pc?.close(); } catch {} conn?.close();
+        localStorage.removeItem(LAST);
+        location.replace(location.pathname + location.search);
+        return;
+      }
       if (b.dataset.tp === "who") { localStorage.setItem(ME, b.dataset.who); send(dc, {t: "who", who: b.dataset.who}); render(); }
       if (b.dataset.tp === "send") {
         const text = root.querySelector("[data-tp-in]")?.value.trim();
@@ -497,6 +556,12 @@
     .tel-empty, .tel-wait { opacity: .8; text-align: center; }
     .tel-steps { margin: 6px 0 10px; line-height: 1.4; text-align: center; }
     .tel-qrbox { display: flex; justify-content: center; }
+    .tel-cam video { display: block; width: min(360px, 100%); max-height: 45vh; object-fit: cover; margin: 0 auto; border-radius: 12px; }
+    .tel-manual summary { cursor: pointer; font-weight: 700; min-height: 40px; }
+    .tel-paste { width: 100%; box-sizing: border-box; margin-top: 6px; }
+    .tel-exit { margin-top: 18px; opacity: .85; }
+    .landing-join { display: flex; justify-content: center; margin-top: 14px; }
+    .landing-join .pill-btn { min-height: 44px; }
     .tel-qr { width: min(320px, 70vw, 50vh); height: auto; border-radius: 10px; }
     .tel-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0; }
     .tel-say { min-height: 1.2em; margin: 6px 0; text-align: center; font-weight: 700; }

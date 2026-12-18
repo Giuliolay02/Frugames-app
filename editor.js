@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.13.1";
+const FRU_VERSION = "1.14";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -481,6 +481,7 @@ function landingHtml() {
         <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="play"><span class="landing-icon">🎮</span><h2>Gioca</h2><p>Tutti i giochi, oppure le sessioni con i giochi scelti e i punti.</p></button>
         <button class="tile tile--active landing-tile" type="button" data-ed="area" data-a="write"><span class="landing-icon">✏️</span><h2>Scrivi i quiz</h2><p>Domande sfuse, bozze e quiz completi di ogni gioco.</p></button>
       </div>
+      <div class="landing-join"><button class="pill-btn" type="button" data-tel="join">📱 Sei un giocatore? Rispondi dal telefono</button></div>
       <footer class="menu-footer">Frugames versione ${FRU_VERSION} · <button class="fru-news-btn" type="button" data-fru-news>📜 Novità delle versioni</button></footer>
     </section>`;
 }

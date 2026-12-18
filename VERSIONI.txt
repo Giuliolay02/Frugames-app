@@ -3,6 +3,12 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.14 — 18 dicembre 2026
+- 📱 I giocatori che hanno Frugames installato si collegano direttamente dall'app: nella schermata d'inizio
+  "📱 Sei un giocatore? Rispondi dal telefono" apre la fotocamera dentro l'app e basta inquadrare il QR del
+  tablet. "↩ Ricollegati all'ultima partita" rientra senza inquadrare di nuovo; "← Esci dalla partita" torna
+  all'app. Senza fotocamera si può incollare il link.
+
 1.13.1 — 18 dicembre 2026
 - 📱 Telefoni: basta un QR solo, uguale per tutti (anche sulla TV): ogni telefono lo inquadra e si collega da
   solo, senza più il QR del telefono da far inquadrare al tablet. Prima a volte restava su "Collegamento in corso".
