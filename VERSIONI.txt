@@ -3,6 +3,13 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.15 — 20 dicembre 2026
+- ⏳ Risposte dinamiche: nuova tendina «Fonte» per vedere solo le domande che si controllano su Wikipedia
+  (italiana, inglese…), su Wikidata, da un file .json oppure quelle da controllare a mano.
+- ⏳ Risposte dinamiche: in «Ordina» la prima scelta si chiama solo «Default».
+- Scrivi i quiz: la ricerca non mostra più due volte la stessa domanda. Una domanda sfusa che hai già messo in
+  una bozza o in un quiz compare solo lì.
+
 1.14 — 18 dicembre 2026
 - 📱 I giocatori che hanno Frugames installato si collegano direttamente dall'app: nella schermata d'inizio
   "📱 Sei un giocatore? Rispondi dal telefono" apre la fotocamera dentro l'app e basta inquadrare il QR del

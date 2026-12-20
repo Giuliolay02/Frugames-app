@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.14";
+const FRU_VERSION = "1.15";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -726,7 +726,8 @@ const edSearchBtns = () => edSearch?.m === ed.m ? `<button class="plain-button" 
 async function edAllItems() {
   const spec = edSpec(), m = ed.m, out = [];
   const where = (label, act, ds) => d => ({d, where: label, act, ds});
-  edG.sfuse.items.forEach(s => out.push({d: s.data, where: spec.kind === "secche" ? (edOne(s.data.cat) ? "Categorie · " + edOne(s.data.cat) : "Domande secche") : "Sfuse", act: "sfusa-edit", ds: {id: s.id}}));
+  // Una sfusa già messa in una bozza o in un quiz si trova lì: non mostrarla due volte (le secche invece sono il quiz stesso).
+  edG.sfuse.items.forEach(s => (spec.kind === "secche" || !s.used?.length) && out.push({d: s.data, where: spec.kind === "secche" ? (edOne(s.data.cat) ? "Categorie · " + edOne(s.data.cat) : "Domande secche") : "Sfuse", act: "sfusa-edit", ds: {id: s.id}}));
   for (const [i, b] of edG.bozze.entries()) {
     try { (await edReadBozza(b.path)).items.forEach(it => out.push(where("Bozza «" + b.name + "»", "open-bozza", {i: String(i)})(it.data))); } catch {}
   }
@@ -2581,17 +2582,23 @@ async function aggAuto() {
 
 // Filtri e ordine dell'elenco. L'elenco si "congela" (quali domande e in che ordine) quando entri nella pagina o cambi
 // filtro/ordine: così "Controlla", "Ancora giusta"… non spostano né fanno sparire la domanda che stai guardando.
-let aggView = {filtro: "", gioco: "", ordine: ""}, aggShown = null;
+let aggView = {filtro: "", gioco: "", ordine: "", fonte: ""}, aggShown = null;
+// Da dove si controlla la risposta: Wikipedia (per lingua), Wikidata, un file .json, oppure a mano.
+const AGG_LINGUE = {it: "italiana", en: "inglese", fr: "francese", es: "spagnola", de: "tedesca", pt: "portoghese", ja: "giapponese"};
+const aggFonte = x => { const w = String(x.wd || "").trim(), wp = w.match(/^https?:\/\/([a-z-]+)(\.m)?\.wikipedia\.org\//i);
+  return !w ? "mano" : wp ? "wp-" + wp[1].toLowerCase() : AGG_JSON.test(w) ? "json" : "wikidata"; };
+const aggFonteNome = f => f === "mano" ? "✋ Nessuna (a mano)" : f === "json" ? "File .json" : f === "wikidata" ? "Wikidata"
+  : "Wikipedia " + (AGG_LINGUE[f.slice(3)] || "(" + f.slice(3) + ")");
 const AGG_FILTRI = [["", "Tutte"], ["due", "Da ricontrollare"], ["nuova", "Con una nuova risposta trovata"], ["cambiata", "Cambiate da sole"],
   ["link", "Si controllano da sole (🌐)"], ["da", "Si aggiornano da sole (🤖)"], ["mano", "Da controllare a mano (✋)"], ["errore", "Con il link che non funziona"], ["nonvalida", "Forse non più valide (⚠)"]];
-const AGG_ORDINI = [["", "Default (ordine in cui sono state segnate)"], ["gioco", "Per gioco"], ["az", "Domanda A→Z"], ["za", "Domanda Z→A"],
+const AGG_ORDINI = [["", "Default"], ["gioco", "Per gioco"], ["az", "Domanda A→Z"], ["za", "Domanda Z→A"],
   ["vecchi", "Controllate da più tempo prima"], ["recenti", "Controllate da poco prima"]];
 const aggFiltroOk = (x, f) => !f || (f === "due" ? aggDue(x) : f === "nuova" ? !!x.proposta : f === "cambiata" ? !!x.cambiata
   : f === "da" ? !!x.wd && !!(x.da || agg.auto[x.m]) : f === "link" ? !!x.wd : f === "mano" ? !x.wd : f === "errore" ? !!agg.wd[x.id]?.error : f === "nonvalida" ? !!x.nonvalida : true);
 function aggList() {
   const key = JSON.stringify(aggView);
   if (!aggShown || aggShown.key !== key) {
-    const list = agg.items.filter(x => aggFiltroOk(x, aggView.filtro) && (!aggView.gioco || x.m === Number(aggView.gioco)));
+    const list = agg.items.filter(x => aggFiltroOk(x, aggView.filtro) && (!aggView.gioco || x.m === Number(aggView.gioco)) && (!aggView.fonte || aggFonte(x) === aggView.fonte));
     const byQ = (a, b) => a.q.localeCompare(b.q, "it", {sensitivity: "base"}), o = aggView.ordine;
     if (o === "gioco") list.sort((a, b) => gameTitle(a.m).localeCompare(gameTitle(b.m), "it") || byQ(a, b));
     else if (o === "az") list.sort(byQ);
@@ -2605,10 +2612,12 @@ function aggList() {
 }
 const aggViewHtml = () => {
   const games = [...new Set(agg.items.map(x => x.m))].sort((a, b) => gameTitle(a).localeCompare(gameTitle(b), "it"));
+  const fonti = [...new Set(agg.items.map(aggFonte))].sort((a, b) => aggFonteNome(a).localeCompare(aggFonteNome(b), "it"));
   const opt = (v, label, cur) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${edEsc(label)}</option>`;
   return `<div class="agg-view">
     <label>Mostra <select class="g3-input ed-inline" data-agg-view="filtro">${AGG_FILTRI.map(([v, l]) => opt(v, `${l} (${agg.items.filter(x => aggFiltroOk(x, v)).length})`, aggView.filtro)).join("")}</select></label>
     <label>Gioco <select class="g3-input ed-inline" data-agg-view="gioco">${opt("", "Tutti i giochi", aggView.gioco)}${games.map(m => opt(m, `${gameTitle(m)} (${agg.items.filter(x => x.m === m).length})`, aggView.gioco)).join("")}</select></label>
+    <label>Fonte <select class="g3-input ed-inline" data-agg-view="fonte">${opt("", "Tutte le fonti", aggView.fonte)}${fonti.map(f => opt(f, `${aggFonteNome(f)} (${agg.items.filter(x => aggFonte(x) === f).length})`, aggView.fonte)).join("")}</select></label>
     <label>Ordina <select class="g3-input ed-inline" data-agg-view="ordine">${AGG_ORDINI.map(([v, l]) => opt(v, l, aggView.ordine)).join("")}</select></label>
   </div>`;
 };
