@@ -342,21 +342,21 @@ const ED_SPECS = {
 
   13: {dir: "passaparola", kind: "groups", unit: "lettera",
     header: [{k: "title", label: "Titolo della ruota"}],
-    fields: [{k: "L", label: "Lettera", ph: "A"}, {k: "ans", label: "Risposta"}, {k: "def", label: "Definizione", type: "area", wide: true}],
+    fields: [{k: "L", label: "Lettera", ph: "A", up: true}, {k: "ans", label: "Risposta", up: true}, {k: "def", label: "Definizione", type: "area", wide: true}],
     blank: () => ({L: "", def: "", ans: ""}),
-    sum: d => `${(d.L || "?").toUpperCase()} · ${d.ans || ""}`, sub: d => d.def,
+    sum: d => `${(d.L || "?").toUpperCase()} · ${(d.ans || "").toUpperCase()}`, sub: d => d.def,
     read: (text, name) => {
       const header = {title: fileShow(name.replace(/\.txt$/i, ""))}, items = [];
       for (const line of edLines(text)) {
         const m = line.match(/^titolo\s*:\s*(.+)$/i);
         if (m) { header.title = m[1].trim(); continue; }
         const [L = "", def = "", ...ans] = line.split("|").map(s => s.trim());
-        items.push({L: L.toUpperCase(), def, ans: ans.join(" | ")});
+        items.push({L: L.toUpperCase(), def, ans: ans.join(" | ").toUpperCase()});
       }
       return {header, items};
     },
     // Le lettere vengono scritte in ordine alfabetico, come nella ruota.
-    write: (h, items) => `TITOLO: ${edOne(h.title)}\n\n` + [...items].sort((a, b) => edOne(a.L).localeCompare(edOne(b.L))).map(d => `${edOne(d.L).toUpperCase().slice(0, 1)} | ${edCell(d.def)} | ${edOne(d.ans)}`).join("\n"),
+    write: (h, items) => `TITOLO: ${edOne(h.title)}\n\n` + [...items].sort((a, b) => edOne(a.L).localeCompare(edOne(b.L))).map(d => `${edOne(d.L).toUpperCase().slice(0, 1)} | ${edCell(d.def)} | ${edOne(d.ans).toUpperCase()}`).join("\n"),
     check: (text, name) => { parsePp(text, name); }},
 
   // Domande secche: come Dinne 20, un file solo diviso per "== Categoria" (squadre.txt) + gruppi in selezioni/.
@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.15";
+const FRU_VERSION = "1.15.1";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -1268,7 +1268,7 @@ function edFieldHtml(f, val, path, attr) {
           ${v ? edPreview(dataRoot() + "/" + f.folder + "/" + v) : ""}
         </div>`;
     }
-    default: return `<label class="ed-field ${f.wide ? "ed-wide" : f.narrow ? "ed-narrow" : ""}">${lab}<input class="g3-input" type="text" ${a} ${f.lock?.() ? "readonly" : ""} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${typeof f.list === "string" ? `data-list="${edEsc(f.list)}"` : ""}></label>`;
+    default: return `<label class="ed-field ${f.wide ? "ed-wide" : f.narrow ? "ed-narrow" : ""}">${lab}<input class="g3-input" type="text" ${a} ${f.lock?.() ? "readonly" : ""} ${f.up ? 'style="text-transform: uppercase"' : ""} value="${edEsc(v)}" placeholder="${edEsc(f.ph || "")}" autocomplete="off" ${typeof f.list === "string" ? `data-list="${edEsc(f.list)}"` : ""}></label>`;
   }
 }
 
@@ -1322,7 +1322,7 @@ function edCollect() {
   if (!edForm || !activeView) return;
   const spec = edSpec(), d = edForm.data;
   const el = p => activeView.querySelector(`.ed-form [data-f="${CSS.escape(p)}"]`);
-  const read = (f, p, cur) => { const e = el(p); return !e ? cur : f.type === "check" ? e.checked : f.type === "catpick" ? edCatRead(e) : e.value; };
+  const read = (f, p, cur) => { const e = el(p); return !e ? cur : f.type === "check" ? e.checked : f.type === "catpick" ? edCatRead(e) : f.up ? e.value.toUpperCase() : e.value; };
   for (const f of spec.fields) {
     if (f.type === "help") continue;
     if (f.type === "list") d[f.k] = (d[f.k] || []).map((r, i) => Object.fromEntries(f.fields.map(sf => [sf.k, read(sf, `${f.k}.${i}.${sf.k}`, r[sf.k])])));

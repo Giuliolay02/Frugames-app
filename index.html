@@ -3838,7 +3838,7 @@
         let m;
         if ((m = line.match(/^titolo\s*:\s*(.+)$/i))) { p.title = m[1].trim(); continue; }
         const [letter = "", def = "", ...rest] = line.split("|").map(s => s.trim());
-        const L = letter.toUpperCase(), ans = rest.join(" | ").trim();
+        const L = letter.toUpperCase(), ans = rest.join(" | ").trim().toUpperCase();  // risposte sempre maiuscole
         if (!/^[A-Z]$/.test(L) || !def || !ans) throw new Error("Riga " + n + ': usa  lettera | definizione | risposta  ("' + line + '").');
         if (found[L]) throw new Error("La lettera " + L + " compare due volte (riga " + n + ").");
         found[L] = {L, def, ans, contains: !lgNorm(ans).startsWith(L.toLowerCase())};
