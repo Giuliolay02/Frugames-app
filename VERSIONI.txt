@@ -3,6 +3,13 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.16 — 22 dicembre 2026
+- Farmaco o Tolkien: il pulsante «Antidepressivo» ora si chiama «💊 Farmaco», e «Farmaco o Tolkien» è il nome del gioco dappertutto.
+- Farmaco o Tolkien: alla fine compaiono le statistiche: risposte giuste e percentuale, quanti farmaci e quanti
+  personaggi di Tolkien riconosciuti, il record di risposte giuste di fila, i nomi saltati e l'elenco di quelli sbagliati.
+- Top 5: «👁 Mostra i valori» ora funziona anche al telefono, dove prima i valori non comparivano mai. Il pulsante
+  non c'è più quando non serve: se la domanda non ha valori o se le risposte sono già tutte scoperte.
+
 1.15.1 — 21 dicembre 2026
 - Passaparola: lettere e risposte sono sempre in maiuscolo, nella ruota e nell'editor dei quiz.
 

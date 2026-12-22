@@ -638,7 +638,7 @@ function prInfo() {
       const c = ssData[ssCur.c];
       return {...info, head: c?.name || "", list: (c?.rows || []).slice(0, brPlayers.length).map((t, i) => `${brPlayers[i]?.name || "Giocatore " + (i + 1)}: ${t}`)};
     }
-    case 9: { const it = tkData[step]; return it ? {...info, head: `${step + 1} di ${tkData.length}`, q: it.name, a: it.kind === "A" ? "💊 Antidepressivo" : "🧝 Personaggio di Tolkien", note: it.desc} : end; }
+    case 9: { const it = tkData[step]; return it ? {...info, head: `${step + 1} di ${tkData.length}`, q: it.name, a: it.kind === "A" ? "💊 Farmaco" : "🧝 Personaggio di Tolkien", note: it.desc} : end; }
     case 10: { const it = rbData[step]; return it ? {...info, head: `Rebus ${step + 1} di ${rbData.length}`, a: it.solution} : end; }
     case 11: {
       if (brInSetup) return {...info, note: "Scelta dei giocatori"};

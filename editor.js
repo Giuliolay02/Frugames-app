@@ -277,7 +277,7 @@ const ED_SPECS = {
     }},
 
   9: {dir: "tolkien", file: "tolkien.txt", kind: "single", unit: "nome",
-    fields: [{k: "name", label: "Nome", ph: "FINARFIN"}, {k: "kind", label: "È un…", type: "select", opts: [["A", "💊 Antidepressivo"], ["T", "🧝 Personaggio di Tolkien"]]},
+    fields: [{k: "name", label: "Nome", ph: "FINARFIN"}, {k: "kind", label: "È un…", type: "select", opts: [["A", "💊 Farmaco"], ["T", "🧝 Personaggio di Tolkien"]]},
       {k: "desc", label: "Descrizione (si vede dopo la risposta)", type: "area", wide: true}],
     blank: () => ({name: "", kind: "T", desc: ""}),
     sum: d => d.name, sub: d => (d.kind === "A" ? "💊 " : "🧝 ") + (d.desc || ""),
@@ -463,7 +463,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.15.1";
+const FRU_VERSION = "1.16";
 function landingHtml() {
   return `
     <section class="view menu landing">
