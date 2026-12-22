@@ -2395,8 +2395,16 @@
     const brItems = () => brData[mode] || [];
     const gameTitle = m => (menuGames.find(g => g.m === m) || DEFAULT_GAMES.find(g => g.m === m))?.name || "";
 
+    // Top 5: con i telefoni già collegati si risponde da lì, se il presentatore non ha scelto lui (telPick).
+    window.t5TelAuto = () => {
+      if (mode !== 11 || !brInSetup || brSetup.telPick !== undefined) return;
+      brSetup.tel = !!window.telCount?.();
+      if (area === "play" && step >= 0) activeView?.querySelectorAll('.order-pick [data-action="t5tel"]').forEach(b => b.classList.toggle("is-on", !!b.dataset.v === brSetup.tel));
+    };
+
     function brPrepare() {
       brInSetup = true;
+      t5TelAuto();
       brSetup.count = brPlayers.length || brSetup.count;
       brSetup.names = brPlayers.map(p => p.name);
       brPlayers.forEach(p => { p.score = 0; });
@@ -3397,8 +3405,8 @@
             <div class="t5-q">${escapeHtml(q.q)}</div>
             <div class="t5-list" id="t5-list">${t5ListHtml()}</div>
             <div class="t5-guess">
-              ${brSetup.tel && typeof telBtn === "function" ? telBtn() + `<button class="plain-button" type="button" data-action="t5pass">⏭ Passa il turno</button>` : `<input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
-              <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button>`}
+              ${brSetup.tel && typeof telBtn === "function" ? telBtn() + `<button class="plain-button" type="button" data-action="t5pass">⏭ Passa il turno</button><button class="plain-button" type="button" data-action="t5tel" data-v="" title="Una casella per tutti: scrive il presentatore">✍️ Casella</button>` : `<input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
+              <button class="plain-button confirm" type="button" data-action="t5guess">Controlla</button><button class="plain-button" type="button" data-action="t5tel" data-v="1">📱 Dai telefoni</button>`}
               <button class="plain-button" type="button" data-action="t5all" id="t5-all" ${t5Open[step]?.size >= 5 ? "hidden" : ""}>🏁 Mostra tutte</button>
               <button class="plain-button" type="button" data-action="t5vals" id="t5-vals" ${t5Open[step]?.size >= 5 || !q.items.some(it => it.value) ? "hidden" : ""}>${t5Vals.has(step) ? "🙈 Nascondi i valori" : "👁 Mostra i valori"}</button>
               <div class="t5-msg" id="t5-msg" aria-live="polite"></div>
@@ -5167,7 +5175,7 @@
         case "jpscore": jpScore(Number(button.dataset.t), Number(button.dataset.sign)); break;
         case "brinc": brSetCount(1); break;
         case "brteams": brSetup.teams = !!button.dataset.v; renderFull(0, false); break;
-        case "t5tel": brSetup.tel = !!button.dataset.v; renderFull(0, false); break;
+        case "t5tel": brSetup.tel = brSetup.telPick = !!button.dataset.v; renderFull(0, false); break;
         case "brdec": brSetCount(-1); break;
         case "brbegin": brBegin(); break;
         case "brsetup": brOpenSetup(); break;

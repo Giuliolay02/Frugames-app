@@ -229,6 +229,7 @@
       question: () => brItems()[step]?.q || "",
       open: () => !brInSetup && brSetup.tel && !!brItems()[step] && t5Open[step]?.size < brItems()[step].items.length,
       turn: () => brPlayers[brTurn % brPlayers.length]?.name || "",
+      note: () => !brInSetup && !brSetup.tel ? "Le risposte le scrive il presentatore. Per usare i telefoni deve toccare «📱 Dai telefoni» sotto la domanda." : "",
       put(i, text) {
         if (i !== brTurn % brPlayers.length) return {err: "Non è il tuo turno"};
         const r = t5Check(text, brPlayers[i].name);
@@ -253,7 +254,7 @@
     const g = curGame();
     if (!g) return {t: "st", game: area === "play" && step >= 0 ? gameTitle(mode) : "", open: false, players: [], key: ""};
     const open = !!g.open();
-    return {t: "st", game: gameTitle(mode), q: g.question(), kind: g.kind, multi: !!g.multi, turn: g.turn?.() || "", open, players: [...g.players()], key: `${mode}:${step}:${open ? 1 : 0}`};
+    return {t: "st", game: gameTitle(mode), q: g.question(), kind: g.kind, multi: !!g.multi, turn: g.turn?.() || "", note: g.note?.() || "", open, players: [...g.players()], key: `${mode}:${step}:${open ? 1 : 0}`};
   }
   setInterval(() => {
     if (!phones.some(p => p.state === "collegato")) return;
@@ -342,8 +343,10 @@
       <div class="ed-dialog-actions"><button class="plain-button" type="button" data-tel="copylink"${url ? "" : " disabled"}>📋 Copia il link</button>
         <button class="plain-button" type="button" data-tel="newroom">🔄 Nuovo QR</button><button class="plain-button" type="button" data-tel="close">Chiudi</button></div>`;
   }
+  const telCount = window.telCount = () => phones.filter(p => p.state === "collegato").length;
   function telRefresh() {
-    document.querySelectorAll("[data-tel-count]").forEach(b => { const n = phones.filter(p => p.state === "collegato").length; b.textContent = n ? ` (${n})` : ""; });
+    window.t5TelAuto?.();
+    document.querySelectorAll("[data-tel-count]").forEach(b => { const n = telCount(); b.textContent = n ? ` (${n})` : ""; });
     const d = document.querySelector(".tel-dlg .ed-dialog");
     if (d) d.innerHTML = telPanelHtml();
   }
@@ -363,7 +366,7 @@
   const bye = p => { send(p.dc, {t: "bye"}); setTimeout(() => { try { p.pc.close(); } catch {} }, 300); p.state = "scollegato"; };
   window.telOpen = telOpen;
   window.FRU_TEL_LINK = roomUrl;   // per le prove
-  window.telBtn = (cls = "plain-button") => `<button class="${cls}" type="button" data-tel="open" title="Collega i telefoni dei giocatori: una volta sola, valgono per tutti i giochi" aria-label="Telefoni">📱<span class="tel-lbl"> Telefoni</span><span data-tel-count>${(n => n ? ` (${n})` : "")(phones.filter(p => p.state === "collegato").length)}</span></button>`;
+  window.telBtn = (cls = "plain-button") => `<button class="${cls}" type="button" data-tel="open" title="Collega i telefoni dei giocatori: una volta sola, valgono per tutti i giochi" aria-label="Telefoni">📱<span class="tel-lbl"> Telefoni</span><span data-tel-count>${(n => n ? ` (${n})` : "")(telCount())}</span></button>`;
 
   document.addEventListener("click", async e => {
     const b = e.target.closest("[data-tel]");
@@ -454,25 +457,30 @@
       else {
         const who = localStorage.getItem(ME) || "";
         if (!st?.game) body = `<h2>✔ Collegato</h2><p>Resti collegato per tutta la serata: tieni aperta questa pagina. Quando un gioco con le risposte scritte comincia, qui compare la domanda.</p>`;
-        else if (!st.players.length) body = `<h2>${h(st.game)}</h2><p>Per ora non si risponde dal telefono: aspetta il presentatore.</p>`;
+        else if (!st.players.length) body = `<h2>${h(st.game)}</h2><p>${h(st.note || "Per ora non si risponde dal telefono: aspetta il presentatore.")}</p>`;
         else {
+          const me = st.players.includes(who), wait = !!st.turn && st.turn !== who;
           const chips = st.players.map(n => `<button class="tel-chip ${n === who ? "is-on" : ""}" type="button" data-tp="who" data-who="${h(n)}">${h(n)}</button>`).join("");
           body = `<h2>${h(st.game)}</h2>
             <div class="tel-lab">Chi sei?</div><div class="tel-chips">${chips}</div>
-            ${st.open && st.turn && st.turn !== who ? `<p class="tel-q">${h(st.q)}</p><p class="tel-wait">Tocca a${/^[aeiouàèéìòù]/i.test(st.turn) ? "d" : ""} <b>${h(st.turn)}</b>…</p>
-              <p class="tel-say ${msg ? "is-err" : sentKey === st.key ? "is-ok" : ""}">${msg ? h(msg) : sentKey === st.key ? h(okMsg) : ""}</p>`
-            : st.open ? `<p class="tel-q">${h(st.q)}</p>${st.turn ? `<p class="tel-turn">👉 Tocca a te!</p>` : ""}
+            ${st.open ? `<p class="tel-q">${h(st.q)}</p>${!me ? `<p class="tel-turn">👆 Tocca il tuo nome qui sopra per rispondere</p>`
+                : wait ? `<p class="tel-wait">Tocca a${/^[aeiouàèéìòù]/i.test(st.turn) ? "d" : ""} <b>${h(st.turn)}</b>… intanto puoi preparare la risposta.</p>`
+                : st.turn ? `<p class="tel-turn">👉 Tocca a te!</p>` : ""}
               <input class="g3-input tel-in" type="text" ${st.kind === "numero" ? 'inputmode="decimal"' : ""} autocomplete="off" data-tp-in placeholder="La tua risposta">
-              <button class="plain-button confirm tel-send" type="button" data-tp="send"${who && st.players.includes(who) ? "" : " disabled"}>Invia ✔</button>
+              <button class="plain-button confirm tel-send" type="button" data-tp="send"${me && !wait ? "" : " disabled"}>Invia ✔</button>
               <p class="tel-say ${msg ? "is-err" : sentKey === st.key ? "is-ok" : ""}">${msg ? h(msg) : sentKey !== st.key ? "" : st.multi ? h(okMsg || "✔ Inviata") : "✔ Inviata: «" + h(sent) + "». Puoi ancora cambiarla."}</p>`
             : `<p class="tel-wait">Aspetta la prossima domanda…</p>`}`;
         }
       }
-      const inp = root.querySelector("[data-tp-in]"), keep = inp ? inp.value : null;
-      root.innerHTML = `<div class="tel-phone-card"><img class="tel-logo" src="frugamesLogo.png" alt="Frugames">${body}
+      const inp = root.querySelector("[data-tp-in]"), fresh = document.createElement("div");
+      fresh.innerHTML = `<div class="tel-phone-card"><img class="tel-logo" src="frugamesLogo.png" alt="Frugames">${body}
         <div class="tel-actions tel-exit"><button class="plain-button" type="button" data-tp="exit">← Esci dalla partita</button></div></div>`;
-      const ni = root.querySelector("[data-tp-in]");
-      if (ni && keep !== null) ni.value = keep;
+      // Il campo in cui si scrive resta lo stesso elemento: così la tastiera del telefono non si chiude.
+      const ni = fresh.querySelector("[data-tp-in]");
+      if (!inp || !ni) { root.replaceChildren(...fresh.children); return; }
+      const kids = [...ni.parentElement.children], at = kids.indexOf(ni);
+      for (const k of [...inp.parentElement.children]) if (k !== inp) k.remove();
+      inp.before(...kids.slice(0, at)); inp.after(...kids.slice(at + 1));
     };
     // Schermo sempre acceso: se il telefono si spegne il collegamento può cadere (poi si ricollega da solo).
     let lock = null;

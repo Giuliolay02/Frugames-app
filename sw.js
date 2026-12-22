@@ -4,7 +4,7 @@
       tablet (IndexedDB) e qui si risponde alle stesse richieste a cui risponde server.ps1 sul PC
       (/__list, /__dirs, /__write, /__delete, /__all e i file dentro quiz/ e test/).
    Va registrato solo fuori dal PC (vedi app.js). Cambia VERSION quando cambi i file dell'app. */
-const VERSION = "frugames-2026-12-22-1542";
+const VERSION = "frugames-2026-12-22-2048";
 const SHELL = ["./", "index.html", "editor.js", "sessione.js", "app.js", "telefoni.js", "presentatore.html", "frugamesLogo.png",
   "manifest.webmanifest", "VERSIONI.txt", "icone/icona-180.png", "icone/icona-192.png", "icone/icona-512.png", "icone/icona-maskable-512.png"];
 const BASE = new URL(self.registration.scope).pathname;

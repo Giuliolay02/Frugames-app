@@ -3,6 +3,20 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.17 — 22 dicembre 2026
+- Cose descritte male: le categorie si distinguono anche dal numero di indizi. Puoi avere «Anime · 1 indizio» e
+  «Anime · 3 indizi» separate: quando crei una categoria scegli quanti indizi ha ogni domanda. Le categorie che hai già
+  prendono il numero da sole; nel gioco si legge sempre solo il nome.
+- 📱 Top 5: se i telefoni sono già collegati, il gioco parte da solo con le risposte «📱 Dai telefoni» (prima restava su
+  «Una casella per tutti» e sui telefoni non compariva niente). Si può cambiare anche a partita iniziata, sotto la domanda.
+- 📱 Top 5: sul telefono il riquadro della risposta c'è sempre: mentre tocca a un altro puoi già scriverla. Se non hai
+  scelto il tuo nome, il telefono te lo ricorda.
+- Scrivi i quiz: se un salvataggio non riesce («Failed to fetch») l'app riprova da sola; se non riesce ancora lo spiega,
+  tiene aperta la domanda e non la inserisce due volte.
+- Scrivi i quiz: nei giochi con le categorie «↪ Sposta» porta una domanda in un'altra categoria, e «↪ Sposta domande»
+  accanto al nome della categoria ne porta tante insieme. Si passa anche dalla Bozza ai Quiz completi e viceversa (nel
+  Jeopardy da una bozza all'altra). Nelle Domande sfuse spunta le domande e premi «↪ Cambia categoria».
+
 1.16 — 22 dicembre 2026
 - Farmaco o Tolkien: il pulsante «Antidepressivo» ora si chiama «💊 Farmaco», e «Farmaco o Tolkien» è il nome del gioco dappertutto.
 - Farmaco o Tolkien: alla fine compaiono le statistiche: risposte giuste e percentuale, quanti farmaci e quanti

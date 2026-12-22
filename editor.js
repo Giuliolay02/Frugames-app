@@ -33,7 +33,11 @@ const edCatCmp = (a, b) => (edKey(b) === "cultura generale") - (edKey(a) === "cu
 const edPts = d => { const n = parseInt(d?.points, 10); return Number.isFinite(n) ? n : null; };
 
 async function edPost(url, body) {
-  const res = await fetch(url, {method: "POST", headers: {"X-Frugames": "1"}, body});
+  const go = () => fetch(url, {method: "POST", headers: {"X-Frugames": "1"}, body});
+  // Il server chiude le connessioni ferme da circa 2 minuti e il salvataggio può trovarne una morta («Failed to fetch»):
+  // si riprova una volta. Riscrivere o eliminare lo stesso file due volte non cambia niente.
+  const res = await go().catch(() => new Promise(r => setTimeout(r, 400)).then(go))
+    .catch(() => { throw new Error("Non riesco a salvare: il server di Frugames non risponde. Controlla che sia aperto e premi di nuovo «Salva»."); });
   if (!res.ok) throw new Error(res.status === 404 || res.status === 405
     ? "Il server di Frugames è una versione vecchia: chiudi la finestrella di Frugames e riaprilo con Avvia Frugames.bat."
     : "Salvataggio non riuscito (errore " + res.status + ").");
@@ -72,6 +76,20 @@ function edCatsOf(cats, datas) {
   (datas || []).forEach(d => add(d.cat));
   return out;
 }
+// Cose descritte male: una categoria è nome + numero di indizi («Anime · 1 indizio» e «Anime · 3 indizi» sono due categorie).
+// Il numero viene dagli indizi delle domande: nel file (e nel gioco) resta solo il nome.
+const DM_RE = /(?:^|\s*·\s*|\s+)(\d+) indiz(?:io|i)$/i;
+const dmBase = c => edOne(c).replace(DM_RE, "");
+const dmN = c => Number(edOne(c).match(DM_RE)?.[1] || 0);
+const dmName = (c, n) => { const b = dmBase(c); return !b || edKey(b) === "senza categoria" ? b : `${b} · ${n} ${n === 1 ? "indizio" : "indizi"}`; };
+const dmNorm = d => { d.cat = dmName(d.cat, d.clues?.length || 3); return d; };
+const dmRows = n => Array.from({length: n || 3}, (_, i) => ({n: String((n || 3) - i), text: ""}));
+// I nomi salvati senza numero (bozze ed elenco di prima) prendono quello delle loro domande, o 3 se non ne hanno.
+const dmCats = (cats, datas) => (cats || []).flatMap(c => {
+  if (dmN(c) || !dmName(c, 3)) return [c];
+  const own = datas.filter(d => edKey(dmBase(d.cat)) === edKey(c)).map(d => d.cat);
+  return own.length ? own : [dmName(c, 3)];
+});
 const edInCat = (datas, c) => datas.filter(d => edKey(d.cat) === edKey(c));
 // In ordine di punti crescenti; quelle senza punti in fondo (o in cima).
 function edSortPts(list, get = x => x.data, emptyFirst = edView.emptyFirst) {
@@ -210,20 +228,23 @@ const ED_SPECS = {
     fields: [
       {k: "cat", label: "Categoria", list: "ed-cats", ph: "Videogiochi"},
       {k: "title", label: "Cosa si deve indovinare", wide: true},
-      {k: "clues", label: "Indizi (i punti: si parte dal più alto, il più difficile)", type: "list", min: 1, max: 6, addLabel: "Aggiungi un indizio",
+      {k: "clues", label: "Indizi", type: "list", min: 1, max: 6, addLabel: "Aggiungi un indizio",
+        fixed: d => dmN(d.cat) === d.clues.length,   // il numero lo decide la categoria
+        info: "Si parte da quello che vale più punti, il più difficile. Il numero di indizi è della categoria, uguale per tutte le sue domande. Per cambiarlo scegli o scrivi un'altra categoria, ad esempio «Anime · 3 indizi».",
         add: () => ({n: "1", text: ""}),
         fields: [{k: "n", label: "Punti", type: "number"}, {k: "text", label: "Indizio", wide: true}]}],
-    blank: () => ({cat: "", title: "", clues: [3, 2, 1].map(n => ({n: String(n), text: ""}))}),
+    blank: () => ({cat: "", title: "", clues: dmRows(3)}),
+    norm: dmNorm,
     sum: d => d.title, sub: d => d.cat,
     // Senza "== Categoria" sopra: nell'editor stanno in "Senza categoria" e nel file restano in cima senza intestazione.
     read: text => {
-      const items = parseDescritti(text).map(it => ({cat: it.cat || "Senza categoria", title: it.title, clues: it.clues.map(c => ({n: String(c.n), text: c.text}))}));
+      const items = parseDescritti(text).map(it => dmNorm({cat: it.cat || "Senza categoria", title: it.title, clues: it.clues.map(c => ({n: String(c.n), text: c.text}))}));
       return {cats: [...new Set(items.map(d => d.cat))], items};
     },
     write: (h, items, cats) => {
       const none = c => edKey(c) === edKey("Senza categoria");
       const all = edCatsOf(cats, items).sort((a, b) => none(b) - none(a));
-      return all.filter(c => edInCat(items, c).length).map(cat => (none(cat) ? "" : `== ${cat}\n\n`) + edInCat(items, cat).map(d =>
+      return all.filter(c => edInCat(items, c).length).map(cat => (none(cat) ? "" : `== ${dmBase(cat)}\n\n`) + edInCat(items, cat).map(d =>
         [edOne(d.title), ...(d.clues || []).filter(c => edOne(c.text)).map(c => `${Number(c.n) || 1}) ${edOne(c.text)}`)].join("\n")).join("\n\n")).join("\n\n");
     },
     check: text => { parseDescritti(text); }},
@@ -463,7 +484,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.16";
+const FRU_VERSION = "1.17";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -520,11 +541,13 @@ async function edLoadGame(m) {
   const sfuse = await edReadJson(edSfusePath(m), {items: []});
   if (fruNotes?.root !== dataRoot()) await noteLoad();
   sfuse.items = (sfuse.items || []).map(s => ({id: edSafeId(s.id), data: s.data || {}, used: s.used || []}));
+  if (spec.norm) sfuse.items.forEach(s => spec.norm(s.data));
   const bozze = [];
   if (edHasBozze(m)) for (const f of await edList(edBozzeDir(m), /\.json$/i)) {
     const path = edBozzeDir(m) + "/" + f;
     try {
       const b = JSON.parse(await fetchText(path)), datas = (b.items || []).map(it => it.data || {});
+      if (spec.norm) { datas.forEach(spec.norm); b.cats = dmCats(b.cats, datas); }
       bozze.push({name: b.name || fileShow(f.replace(/\.json$/i, "")), path, count: datas.length, cats: spec.pool ? edCatsOf(b.cats, datas) : []});
     } catch { bozze.push({name: fileShow(f), path, count: 0, cats: [], broken: true}); }
   }
@@ -557,7 +580,8 @@ const edRegPath = () => edBase(ed.m) + "/_editor/categorie.json";
 // Punto 77: anche gli altri giochi con la categoria hanno il loro elenco (stesso file): le categorie salvate più quelle delle sfuse.
 const edHasCats = m => !!ED_SPECS[m].catReg || ED_SPECS[m].fields.some(f => f.k === "cat");
 async function edLoadCats(m) {
-  const saved = await edReadJson(edRegPath(), null), names = [...(saved?.cats || []), ...edG.sfuse.items.map(s => s.data.cat)];
+  const saved = await edReadJson(edRegPath(), null), datas = edG.sfuse.items.map(s => s.data);
+  const names = [...(ED_SPECS[m].norm ? dmCats(saved?.cats, datas) : saved?.cats || []), ...datas.map(d => d.cat)];
   edG.reg = [];
   for (const n of names) { const c = edOne(n); if (c && edKey(c) && c !== "Senza categoria" && !edRegFind(c)) edG.reg.push(c); }
   edG.reg.sort(edCatCmp);
@@ -936,6 +960,7 @@ function edSfuseHtml() {
       <button class="plain-button confirm" type="button" data-ed="sfusa-new">+ ${edEsc(edNew(m))}</button>
       ${single ? `<button class="plain-button" type="button" data-ed="totutte" ${edSel.size ? "" : "disabled"}>→ Tutte le domande (${edSel.size})</button>`
         : `<button class="plain-button" type="button" data-ed="tobozza" ${edSel.size ? "" : "disabled"}>Copia le selezionate in una bozza (${edSel.size})</button>`}
+      ${spec.pool ? `<button class="plain-button" type="button" data-ed="move" ${edSel.size ? "" : "disabled"}>↪ Cambia categoria (${edSel.size})</button>` : ""}
       ${edSel.size ? `<button class="plain-button" type="button" data-ed="selnone">Deseleziona</button>` : ""}
       ${edHasCats(m) ? `<span class="ed-spacer"></span><button class="plain-button" type="button" data-ed="reg-list">🏷️ Categorie</button>` : ""}
     </div>`;
@@ -1105,6 +1130,7 @@ function edPoolSectionsHtml(doc) {
   const spec = edSpec(), side = !!spec.board;
   if (!doc.cats.length) return `<div class="ed-empty">Ancora vuota: aggiungi una categoria, scrivi una domanda o prendila dalle sfuse.</div>`;
   const actions = x => `<button class="plain-button" type="button" data-ed="item-edit" data-id="${x.id}">Modifica</button>
+      <button class="plain-button" type="button" data-ed="move" data-id="${x.id}">↪ Sposta</button>
       <button class="plain-button ed-del" type="button" data-ed="item-del" data-id="${x.id}" aria-label="Togli">🗑</button>`;
   return doc.cats.map((c, ci) => {
     const its = doc.items.filter(it => edKey(it.data.cat) === edKey(c)), list = spec.points ? edSortPts(its) : its;
@@ -1117,6 +1143,7 @@ function edPoolSectionsHtml(doc) {
           <span class="ed-spacer"></span>
           ${doc.type === "bozza" && edCatGame(ed.m) ? `<button class="plain-button ed-small confirm" type="button" data-ed="cat-confirm" data-cat="${ci}" ${edNeedOk(spec, n) ? "" : `disabled title="Serve ${edNeedTxt(spec)}"`}>✔ Conferma</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="item-new" data-cat="${ci}">+ Domanda</button>
+          ${n ? `<button class="plain-button ed-small" type="button" data-ed="move" data-cat="${ci}">↪ Sposta domande</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="cat-rename" data-cat="${ci}">✎ Rinomina</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-move" data-cat="${ci}" data-d="-1" ${ci ? "" : "disabled"} aria-label="Sposta prima">${side ? "←" : "↑"}</button>
           <button class="plain-button ed-small" type="button" data-ed="cat-move" data-cat="${ci}" data-d="1" ${ci < doc.cats.length - 1 ? "" : "disabled"} aria-label="Sposta dopo">${side ? "→" : "↓"}</button>
@@ -1275,14 +1302,14 @@ function edFieldHtml(f, val, path, attr) {
 const edShown = (f, d, ctx) => !f.when || f.when(d, ctx);
 
 function edListHtml(f, rows, parent, ctx) {
-  const n = rows.length;
-  return `<div class="ed-list ed-wide"><div class="ed-lab">${edEsc(f.label)}</div>
+  const n = rows.length, fixed = typeof f.fixed === "function" ? f.fixed(parent) : f.fixed;
+  return `<div class="ed-list ed-wide">${f.info ? `<div class="ed-lab-row"><span class="ed-lab">${edEsc(f.label)}</span>${aggInfo(edEsc(f.info))}</div>` : `<div class="ed-lab">${edEsc(f.label)}</div>`}
       ${rows.map((r, i) => `<div class="ed-row">
           <span class="ed-rownum">${f.rowLabel ? f.rowLabel(i) : i + 1}</span>
           ${f.fields.filter(sf => edShown(sf, parent, ctx)).map(sf => edFieldHtml(sf, r[sf.k], `${f.k}.${i}.${sf.k}`)).join("")}
-          ${f.fixed ? "" : `<button class="ed-x" type="button" data-ed="row-del" data-k="${f.k}" data-i="${i}" ${n <= (f.min || 0) ? "disabled" : ""} aria-label="Togli la riga">✕</button>`}
+          ${fixed ? "" : `<button class="ed-x" type="button" data-ed="row-del" data-k="${f.k}" data-i="${i}" ${n <= (f.min || 0) ? "disabled" : ""} aria-label="Togli la riga">✕</button>`}
         </div>`).join("")}
-      ${f.fixed || n >= (f.max || 99) ? "" : `<button class="plain-button" type="button" data-ed="row-add" data-k="${f.k}">+ ${edEsc(f.addLabel || "Aggiungi")}</button>`}
+      ${fixed || n >= (f.max || 99) ? "" : `<button class="plain-button" type="button" data-ed="row-add" data-k="${f.k}">+ ${edEsc(f.addLabel || "Aggiungi")}</button>`}
     </div>`;
 }
 
@@ -1353,6 +1380,7 @@ function edModalHtml() {
     ok = md.ok;
   } else if (md.kind === "name") {
     body = `<label class="ed-field ed-wide"><span class="ed-lab">${edEsc(md.label)}</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(md.value || "")}" autocomplete="off" data-focus></label>`;
+    if (spec.norm && /^(cat|reg)-new$/.test(md.purpose)) body += `<label class="ed-field ed-narrow"><span class="ed-lab">Indizi per ogni domanda</span><select class="g3-input" id="ed-ind">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === (md.ind || 3) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
     ok = md.ok || "Crea";
   } else if (md.kind === "tobozza") {
     const target = md.target ?? (edG.bozze.length ? "0" : "new");
@@ -1388,6 +1416,18 @@ function edModalHtml() {
         : spec.pool ? `<label class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span><input class="g3-input" type="text" id="ed-cat" data-list="ed-doccats" value="${edEsc(md.cat || "")}" placeholder="vuoto = ognuna nella sua categoria" autocomplete="off"></label>
         ${edDatalist("ed-doccats", ed.doc.cats || [])}` : ""}`;
     ok = `Aggiungi (${md.chosen.size})`;
+  } else if (md.kind === "move") {
+    wide = md.many;
+    const o = {sel: md.chosen, selKind: "pk"};
+    body = `${md.many ? `<p>Quali domande vuoi spostare?</p>${edAllBtns(o, md.list)}
+        <div class="ed-picklist"><div class="ed-cards">${md.list.map(x => edQCard(x, o, false)).join("")}</div></div>`
+        : `<p>${md.list.length === 1 ? `«${edEsc(spec.sum(md.list[0].data) || "(vuota)")}»` : `${md.list.length} domande`}</p>`}
+      <label class="ed-field ed-wide"><span class="ed-lab">In quale categoria?</span><select class="g3-input" id="ed-move">
+        <option value="" disabled ${md.to ? "" : "selected"}>Scegli la categoria…</option>
+        ${md.dests.map((d, i) => `<option value="${i}" ${md.to === String(i) ? "selected" : ""}>${edEsc(d.cat)}${d.where ? ` (in ${edEsc(d.where)})` : ""}</option>`).join("")}
+        <option value="new" ${md.to === "new" ? "selected" : ""}>➕ Nuova categoria…</option></select></label>
+      ${md.to === "new" ? `<label class="ed-field ed-wide"><span class="ed-lab">Nome della nuova categoria</span><input class="g3-input" type="text" id="ed-name" value="${edEsc(md.value || "")}" autocomplete="off"></label>` : ""}`;
+    ok = `Sposta (${md.chosen.size})`;
   } else if (md.kind === "reglist") {
     wide = true;
     body = edRegHtml();
@@ -1409,7 +1449,9 @@ const edBozzaLabel = name => `Bozza «${name}»`;
 async function edReadBozza(path) {
   const b = JSON.parse(await fetchText(path));
   const doc = {type: "bozza", path, name: b.name, header: b.header || {}, ...(typeof b.orig === "string" ? {orig: b.orig} : {}), items: (b.items || []).map(it => ({id: edSafeId(it.id), from: it.from || null, fromTotale: !!it.fromTotale, data: it.data || {}}))};
-  if (edSpec().pool) doc.cats = edCatsOf(b.cats, doc.items.map(it => it.data));
+  const spec = edSpec(), datas = doc.items.map(it => it.data);
+  if (spec.norm) { datas.forEach(spec.norm); b.cats = dmCats(b.cats, datas); }
+  if (spec.pool) doc.cats = edCatsOf(b.cats, datas);
   return doc;
 }
 const edSaveBozza = doc => edWrite(doc.path, JSON.stringify({name: doc.name, header: doc.header, ...(doc.orig ? {orig: doc.orig} : {}), ...(doc.cats ? {cats: doc.cats} : {}), items: doc.items}, null, 1));
@@ -1462,7 +1504,110 @@ function edIntoCat(data, cat) {
     d.cat = cat;
   }
   if (!edOne(d.cat)) d.cat = "Senza categoria";
-  return d;
+  return spec.norm ? spec.norm(d) : d;
+}
+
+/* ---------- Spostare domande in un'altra categoria ----------
+   Da una bozza o da «Quiz completi»: nelle categorie di lì, e in quelle dell'altra parte (Jeopardy: delle altre bozze).
+   Dalle sfuse: in un'altra categoria delle sfuse. */
+async function edMoveOpen(ds) {
+  const spec = edSpec(), doc = ed.view === "doc" ? ed.doc : null, dests = [];
+  let list;
+  if (!doc) {
+    list = edG.sfuse.items.filter(s => edSel.has(s.id));
+    edReg().forEach(cat => dests.push({cat}));
+  } else {
+    const from = ds.id ? doc.items.find(it => it.id === ds.id)?.data.cat : doc.cats[Number(ds.cat)];
+    list = doc.items.filter(it => ds.id ? it.id === ds.id : edKey(it.data.cat) === edKey(from));
+    doc.cats.filter(c => edKey(c) !== edKey(from)).forEach(cat => dests.push({cat}));
+    if (doc.type === "bozza" || doc.totale) {
+      for (const b of edG.bozze) if (b.path !== doc.path && !b.broken) (b.cats || []).forEach(cat => dests.push({cat, path: b.path, where: edCatGame(ed.m) ? "Bozza" : edBozzaLabel(b.name)}));
+      if (doc.type === "bozza" && edCatGame(ed.m)) (await edReadDoc(ed.m, edTotalePath(ed.m))).cats.forEach(cat => dests.push({cat, path: edTotalePath(ed.m), where: "Quiz completi"}));
+    }
+  }
+  if (!list.length) return;
+  const many = !!doc && !ds.id;
+  edModal = {kind: "move", title: list.length === 1 && !many ? "Sposta la domanda" : "Sposta domande", list: list.map(x => ({id: x.id, data: x.data})), many, chosen: new Set(many ? [] : list.map(x => x.id)), dests, to: ""};
+  edRender();
+}
+
+// La domanda nella categoria nuova. Cose descritte male: gli indizi diventano tanti quanti ne vuole la categoria, senza mai buttarne.
+function edMoved(data, cat) {
+  const spec = edSpec(), n = spec.norm ? dmN(cat) : 0, d = edClone(data);
+  if (spec.bonanza && edIsBonanza(d.cat) && !edIsBonanza(cat)) d.src = "";
+  if (n && d.clues.length !== n) {
+    const full = d.clues.filter(c => edOne(c.text));
+    if (full.length > n) throw new Error(`«${edOne(d.title)}» ha ${full.length} indizi e «${cat}» ne vuole ${n}: togli prima quelli in più.`);
+    d.clues = dmRows(n).map((r, i) => ({...r, text: full[i]?.text || ""}));
+  }
+  return edIntoCat(d, cat);
+}
+
+// Il testo di un quiz completo con queste domande, solo se il gioco le legge tutte.
+function edFileText(doc, datas, moved) {
+  const spec = edSpec();
+  const half = spec.norm && moved.find(d => d.clues.some(c => !edOne(c.text)));
+  if (half) throw new Error(`«${edOne(half.title)}»: nei quiz completi «${half.cat}» vuole tutti gli indizi. Scrivili prima di spostarla.`);
+  const text = edDocText(spec, doc.comments, doc.header, datas, edCatsOf(doc.cats, datas)), name = doc.path.split("/").pop().replace(/\.html?$/i, ".txt");
+  const warnings = edCheck(spec, text, name);
+  if ((spec.read(text, name).items || []).length < datas.length) throw new Error("Una domanda è incompleta e nel gioco sparirebbe: completala prima di spostarla.");
+  return {text, warnings};
+}
+
+async function edMove(md, name) {
+  const spec = edSpec(), doc = ed.view === "doc" ? ed.doc : null, ids = md.chosen;
+  if (!ids.size) throw new Error("Scegli almeno una domanda.");
+  if (!md.to) throw new Error("Scegli la categoria.");
+  const dest = md.to === "new" ? {cat: edOne(name).replace(/[\[\]|]/g, "")} : md.dests[Number(md.to)];
+  if (!edKey(dest.cat)) throw new Error("Scrivi il nome della categoria.");
+  // Scritta a mano ma già esistente (maiuscole a parte): è quella.
+  const cat = md.to === "new" ? (doc ? doc.cats : edReg()).find(c => edKey(c) === edKey(dest.cat)) || (spec.catReg ? edRegName(dest.cat) : dest.cat) : dest.cat;
+  const n = ids.size, msg = c => `${n === 1 ? "Spostata una domanda" : `Spostate ${n} domande`} in «${c}»${dest.where ? ` (${dest.where})` : ""}.`;
+  if (!doc) {
+    const old = new Map(edG.sfuse.items.filter(s => ids.has(s.id)).map(s => [s, s.data])), next = [...old].map(([s, d]) => [s, edMoved(d, cat)]);
+    next.forEach(([s, d]) => { s.data = d; });
+    try { await edSaveSfuse(); } catch (e) { old.forEach((d, s) => { s.data = d; }); throw e; }
+    await edRegAdd(...next.map(([, d]) => d.cat));
+    edSel.clear();
+    edMsg = msg(next[0][1].cat);
+    return;
+  }
+  const moved = doc.items.filter(it => ids.has(it.id)).map(it => ({...it, data: edMoved(it.data, cat)}));
+  const rest = doc.items.filter(it => !ids.has(it.id)), items0 = doc.items, cats0 = [...doc.cats], datas = moved.map(it => it.data);
+  if (!dest.path) {
+    if (doc.type === "file") edFileText(doc, [...rest, ...moved].map(it => it.data), datas);
+    if (spec.catReg) await edRegAdd(cat);
+    doc.items = [...rest, ...moved];
+    edEnsureCats(doc);
+    try { if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc); }
+    catch (e) { doc.items = items0; doc.cats = cats0; throw e; }
+    edView.open.add("d:" + edKey(datas[0].cat));
+    edMsg = msg(datas[0].cat);
+    return;
+  }
+  // In un altro file: prima si scrive lì, poi si toglie da qui. Se il secondo passo non riesce si torna indietro.
+  const old = await fetchText(dest.path), other = dest.path === edTotalePath(ed.m) ? await edReadDoc(ed.m, dest.path) : await edReadBozza(dest.path);
+  other.items.push(...moved.map(it => ({...it, id: edId()})));
+  edEnsureCats(other);
+  let warnings = [];
+  if (other.type === "bozza") await edSaveBozza(other);
+  else { const r = edFileText(other, other.items.map(it => it.data), datas); warnings = r.warnings; await edWrite(other.path, r.text); }
+  doc.items = rest;
+  try { if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc); }
+  catch (e) { doc.items = items0; doc.cats = cats0; await edWrite(dest.path, old); throw e; }
+  // Le sfuse da cui vengono ora puntano al posto nuovo.
+  const label = d => d.type === "bozza" ? edBozzaLabel(d.name) : "Categorie complete";
+  for (const it of moved) if (it.from) {
+    if (!rest.some(x => x.from === it.from)) edRemoveUsed(it.from, label(doc));
+    edAddUsed(edG.sfuse.items.find(s => s.id === it.from), label(other));
+  }
+  if (moved.some(it => it.from)) await edSaveSfuse();
+  for (const d of [doc, other]) {
+    const b = edG.bozze.find(x => x.path === d.path);
+    if (b) { b.count = d.items.length; b.cats = [...d.cats]; } else if (d.totale) edG.total = edCatsOf([], d.items.map(it => it.data)).length;
+  }
+  edWarn = warnings;
+  edMsg = msg(datas[0].cat);
 }
 
 async function edCopyToBozza(ids, target, newName, cat) {
@@ -1546,6 +1691,8 @@ async function edConfirmCategorie(doc, datas, only) {
   const spec = edSpec(), ready = doc.cats.filter(c => (!only || edKey(c) === edKey(only)) && edNeedOk(spec, edInCat(datas, c).length));
   if (!ready.length) throw new Error(only ? `«${only}» deve avere ${edNeedTxt(spec)}.` : `Nessuna categoria ha ${edNeedTxt(spec)}.`);
   const isReady = d => ready.some(c => edKey(c) === edKey(d.cat));
+  const half = spec.norm && datas.find(d => isReady(d) && d.clues.some(c => !edOne(c.text)));
+  if (half) throw new Error(`«${half.title}» (${half.cat}): scrivi tutti gli indizi prima di confermare.`);
   const tot = await edReadDoc(ed.m, edTotalePath(ed.m));
   const same = ready.filter(c => tot.cats.some(x => edKey(x) === edKey(c)));
   if (same.length && !await fruConfirm(`Tra le categorie complete c'è già ${same.map(c => "«" + c + "»").join(", ")}. Sostituire?`)) return false;
@@ -2943,6 +3090,12 @@ async function edFormSave() {
   }
   if (!edOne(spec.sum(f.data)) || (m === 12 && !edOne(f.data.answers))) return fail("Scrivi almeno il testo principale prima di salvare.");
   if (spec.pool && f.where === "doc" && !edOne(f.data.cat)) return fail(spec.catReg ? "Scegli la categoria." : "Scrivi la categoria.");
+  if (spec.norm) {
+    const n = dmN(f.data.cat), rows = f.data.clues.length;
+    if (n && n !== rows) return fail(`«${edOne(f.data.cat)}» vuole ${n} ${n === 1 ? "indizio" : "indizi"} per domanda, qui ce ne sono ${rows}: cambia gli indizi o la categoria (ad esempio «${dmName(f.data.cat, rows)}»).`);
+    spec.norm(f.data);
+    if (f.where === "doc" && ed.doc.type === "file" && f.data.clues.some(c => !edOne(c.text))) return fail("Scrivi tutti gli indizi: il loro numero è quello della categoria.");
+  }
   if (m === 2) {
     const opts = (f.data.options || []).filter(o => edOne(o.name));
     const bad = opts.find(o => !/^(no|\d+)$/i.test(edOne(o.points)));
@@ -2982,6 +3135,9 @@ async function edFormSave() {
     if (dup) { f.dupOk = true; return fail(`Attenzione: una domanda uguale c'è già (${dup}). Premi di nuovo «Salva» per salvarla lo stesso.`); }
   }
   const toSfuse = d => spec.toSfuse ? spec.toSfuse(edClone(d)) : edClone(d);
+  // Se il salvataggio non riesce, una domanda nuova non resta inserita a metà (riprovando sarebbe doppia).
+  const doc0 = f.where === "doc" ? ed.doc : null, sf0 = [...edG.sfuse.items], its0 = doc0 && [...doc0.items], cats0 = doc0?.cats && [...doc0.cats];
+  try {
   if (f.where === "sfuse") {
     if (f.idx === null) edG.sfuse.items.push({id: edId(), data: toSfuse(f.data), used: []});
     else edG.sfuse.items[f.idx].data = toSfuse(f.data);
@@ -3008,7 +3164,7 @@ async function edFormSave() {
       // In una bozza la modifica vale anche per la sfusa da cui viene (la categoria e i punti restano quelli della sfusa).
       if (doc.type === "bozza" && it.from) {
         const s = edG.sfuse.items.find(x => x.id === it.from);
-        if (s) { if (spec.pool) { for (const k in f.data) if (k !== "cat") s.data[k] = f.data[k]; } else s.data = toSfuse(f.data); await edSaveSfuse(); }
+        if (s) { if (spec.pool) { for (const k in f.data) if (k !== "cat") s.data[k] = f.data[k]; spec.norm?.(s.data); } else s.data = toSfuse(f.data); await edSaveSfuse(); }
       } else if (spec.kind === "secche") {
         const s = edG.sfuse.items.find(x => edKey(x.data.q) === edKey(before.q));
         if (s) { s.data = edClone(f.data); await edSaveSfuse(); }
@@ -3017,6 +3173,10 @@ async function edFormSave() {
     edEnsureCats(doc);
     if (spec.pool && edOne(f.data.cat)) edView.open.add("d:" + edKey(f.data.cat));
     if (doc.type === "bozza") await edSaveBozza(doc); else await edDirty(doc);
+  }
+  } catch (e) {
+    if (f.idx === null) { edG.sfuse.items = sf0; if (doc0) { doc0.items = its0; if (cats0) doc0.cats = cats0; } }
+    throw e;
   }
   // La risposta dinamica si salva subito, col «Salva» della domanda (anche in un quiz non ancora salvato:
   // se poi il quiz non si salva, aggPrune la toglie dall'elenco perché la domanda non è in nessun file).
@@ -3122,7 +3282,7 @@ async function edAction(act, ds, el) {
         break;
       case "reg-rename": {
         const i = Number(ds.i);
-        edModal = {kind: "name", title: "Rinomina la categoria", label: "Nuovo nome", purpose: "reg-rename", ri: i, value: edG.reg[i], ok: "Rinomina", back: edModal?.kind === "reglist"};
+        edModal = {kind: "name", title: "Rinomina la categoria", label: "Nuovo nome", purpose: "reg-rename", ri: i, value: spec.norm ? dmBase(edG.reg[i]) : edG.reg[i], ok: "Rinomina", back: edModal?.kind === "reglist"};
         edRender();
         activeView.querySelector("#ed-name")?.select();
         break;
@@ -3240,6 +3400,7 @@ async function edAction(act, ds, el) {
       case "item-new": {
         const d = spec.blank();
         if (spec.pool && ds.cat !== undefined) d.cat = ed.doc.cats[Number(ds.cat)] || "";
+        if (spec.norm) d.clues = dmRows(dmN(d.cat));
         if (ds.pts) d.points = ds.pts;
         if (ds.cell) d.cell = ds.cell;
         await edOpenForm("doc", null, d);
@@ -3262,10 +3423,11 @@ async function edAction(act, ds, el) {
         await edDocChanged();
         break;
       }
+      case "move": await edMoveOpen(ds); break;
       case "cat-new": edModal = {kind: "name", title: "Aggiungi una categoria", label: "Nome della categoria", purpose: "cat-new", ok: "Aggiungi"}; edRender(); activeView.querySelector("#ed-name, #ed-cat")?.focus(); break;
       case "cat-rename": {
         const ci = Number(ds.cat);
-        edModal = {kind: "name", title: "Rinomina la categoria", label: "Nuovo nome", purpose: "cat-rename", ci, value: ed.doc.cats[ci], ok: "Rinomina"};
+        edModal = {kind: "name", title: "Rinomina la categoria", label: "Nuovo nome", purpose: "cat-rename", ci, value: spec.norm ? dmBase(ed.doc.cats[ci]) : ed.doc.cats[ci], ok: "Rinomina"};
         edRender();
         activeView.querySelector("#ed-name")?.select();
         break;
@@ -3405,8 +3567,13 @@ async function edModalOk() {
   const md = edModal, spec = edSpec(), name = activeView.querySelector("#ed-name")?.value ?? md.value ?? "";
   edErr = "";
   if (md.kind === "reglist") { edModal = null; edRender(); return; }
+  if (spec.norm && activeView.querySelector("#ed-ind")) md.ind = Number(activeView.querySelector("#ed-ind").value);
   if (md.pick) md.ri = Number(activeView.querySelector("#ed-regpick")?.value || 0);
-  if (md.kind === "name" && md.purpose === "bozza") {
+  if (md.kind === "move") {
+    await edMove(md, name);
+    edModal = null;
+    edRender();
+  } else if (md.kind === "name" && md.purpose === "bozza") {
     const doc = await edNewBozza(name);
     edModal = null;
     await edGo({view: "doc", m: ed.m, tab: "bozze", doc});
@@ -3427,7 +3594,8 @@ async function edModalOk() {
     edMsg = edCatGame(ed.m) ? "Spunta le categorie, poi salva." : spec.kind === "secche" ? "Aggiungi categorie intere o singole domande, poi salva." : "Aggiungi le domande da «Tutte le domande» o dalle sfuse, poi salva.";
     edRender();
   } else if (md.kind === "name" && (md.purpose === "reg-new" || md.purpose === "reg-rename")) {
-    const c = edOne(name).replace(/[\[\]|]/g, "");
+    let c = edOne(name).replace(/[\[\]|]/g, "");
+    if (spec.norm) c = dmName(c, md.ind || dmN(edG.reg[md.ri]));
     if (!c || !edKey(c)) throw new Error("Scrivi il nome della categoria.");
     if (edIsBonanza(c)) throw new Error("«Bonanza» è una categoria speciale: c'è sempre nelle bozze, non va nell'elenco.");
     const clash = edG.reg.findIndex(x => edKey(x) === edKey(c));
@@ -3439,7 +3607,9 @@ async function edModalOk() {
     edModal = md.back ? {kind: "reglist", title: "🏷️ Categorie"} : null;
     edRender();
   } else if (md.kind === "name" && (md.purpose === "cat-new" || md.purpose === "cat-rename")) {
-    const doc = ed.doc, c = spec.catReg ? await edRegUse(edModalCat()) : edOne(name);
+    const doc = ed.doc, old = doc.cats[md.ci];
+    let c = spec.catReg ? await edRegUse(edModalCat()) : edOne(name);
+    if (spec.norm) c = dmName(c, md.ind || dmN(old) || doc.items.find(it => edKey(it.data.cat) === edKey(old))?.data.clues.length || 3);
     if (!c) throw new Error("Scrivi il nome della categoria.");
     const clash = doc.cats.findIndex(x => edKey(x) === edKey(c));
     if (md.purpose === "cat-new") {
@@ -3447,8 +3617,7 @@ async function edModalOk() {
       doc.cats.push(c);
     } else {
       if (clash >= 0 && clash !== md.ci) throw new Error("C'è già la categoria «" + doc.cats[clash] + "».");
-      const old = doc.cats[md.ci];
-      for (const it of doc.items) if (edKey(it.data.cat) === edKey(old)) it.data.cat = c;
+      for (const it of doc.items) if (edKey(it.data.cat) === edKey(old)) { it.data.cat = c; spec.norm?.(it.data); }
       doc.cats[md.ci] = c;
     }
     edModal = null;
@@ -3543,6 +3712,7 @@ document.addEventListener("change", async event => {
     if (box) { box.hidden = t.value !== "__new__"; if (!box.hidden) box.focus(); }
     if (t.value === "__new__") return;
   }
+  if (t.id === "ed-move" && edModal) { edModal.to = t.value; edRender(); activeView.querySelector(t.value === "new" ? "#ed-name" : "#ed-move")?.focus(); return; }
   // Una sola risposta giusta (Domande secche).
   if (t.matches("[data-one]") && t.checked) activeView.querySelectorAll(`[data-one="${CSS.escape(t.dataset.one)}"]`).forEach(o => { if (o !== t) o.checked = false; });
   // Campi del quiz (titolo, vite, nomi di righe e colonne...): senza ridisegnare, per non perdere il punto in cui si scrive.
@@ -3603,6 +3773,17 @@ document.addEventListener("change", async event => {
     const was = edIsBonanza(edForm.data.cat);
     edCollect();
     if (was !== edIsBonanza(edForm.data.cat)) edRender();
+    return;
+  }
+  // Cose descritte male: scelta una categoria, le righe degli indizi diventano quante ne vuole lei (quelle scritte non si tolgono).
+  if (t.matches('.ed-form [data-f="cat"]') && edForm && edSpec().norm) {
+    edCollect();
+    const n = Math.min(6, dmN(edForm.data.cat)), rows = edForm.data.clues, had = rows.length, locked = !activeView.querySelector('.ed-form [data-ed="row-del"]');
+    if (n) {
+      while (rows.length < n) rows.unshift({n: String(rows.length + 1), text: ""});
+      for (let i = 0; rows.length > n && i < rows.length;) if (!edOne(rows[i].text)) rows.splice(i, 1); else i++;
+    }
+    if (rows.length !== had || (!n && locked)) edRender();
     return;
   }
   if (t.matches(".ed-form select[data-f]") && edForm) {
