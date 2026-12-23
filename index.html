@@ -5418,18 +5418,29 @@
     });
 
     /* ===== TASTO INDIETRO (browser sul PC, tasto/gesto Indietro sul telefono) =====
-       Fuori dalla schermata d'inizio c'è sempre una voce in più nella cronologia: Indietro la consuma
-       e l'app torna alla schermata precedente (come il pulsante "←" più vicino); dalla schermata d'inizio
-       Indietro esce davvero. La voce si rimette dopo ogni tocco (serve un tocco perché il telefono la rispetti). */
-    let fruBackSkip = false;
+       Fuori dalla schermata d'inizio ci sono FRU_STEPS passi in più nella cronologia: ogni Indietro ne consuma uno
+       e l'app torna alla schermata precedente (come il pulsante "←" più vicino); nella schermata d'inizio si tolgono
+       tutti, e Indietro esce davvero. I passi si aggiungono solo quando si tocca lo schermo: quelli aggiunti dopo
+       Indietro, senza un tocco, il telefono li salta e il secondo Indietro di fila chiudeva l'app. */
+    // shortcut: più di 10 Indietro di fila senza toccare lo schermo escono dall'app; alzare se le schermate diventano più profonde.
+    const FRU_STEPS = 10;
+    let fruBackSkip = false, fruAt = 0;
     // Le voci della cronologia portano il segno di questa apertura (fruK): quelle di prima di un ricaricamento non contano.
-    const fruK = Date.now(), fruSt = n => ({fru: n, k: fruK}), fruIs = (st, n) => st?.fru === n && st.k === fruK;
+    const fruK = Date.now(), fruDepth = () => history.state?.k === fruK ? history.state.fru : 0;
+    if (history.state?.fru) {
+      fruBackSkip = true; history.go(-history.state.fru);
+      setTimeout(() => { fruBackSkip = false; }, 1000);   // se quei passi non ci sono più, popstate non arriva
+    }
     const fruAtRoot = () => step < 0 && !area && !document.querySelector(".look-dialog, .app-dialog");
-    function fruHistorySync() {
-      // {fru: 2} = si sta tornando avanti: fruHistoryFwd la sistema, qui non si aggiunge niente.
-      const mine = fruIs(history.state, 1) || fruIs(history.state, 2);
-      if (!fruAtRoot() && !mine) history.pushState(fruSt(1), "");
-      else if (fruAtRoot() && mine) { fruBackSkip = true; history.back(); }
+    function fruHistorySync(tap) {
+      if (fruBackSkip) return;   // si sta già tornando all'inizio: lo rifà popstate
+      const d = fruDepth();
+      if (fruAtRoot()) { if (d) { fruBackSkip = true; history.go(-d); } return; }
+      // Con degli "avanti" in sospeso non si aggiunge niente (si perderebbero), a meno che i passi siano finiti.
+      if (d && !(tap && !fruFwd.length)) return;
+      if (!d) fruFwd = [];
+      for (let i = d + 1; i <= FRU_STEPS; i++) history.pushState({fru: i, k: fruK}, "");
+      fruAt = fruDepth();
     }
     function fruBack() {
       const dlg = document.querySelector(".app-dialog");
@@ -5448,7 +5459,7 @@
     /* ===== TASTO AVANTI =====
        Ogni tocco su un pulsante si ricorda: da quale schermata partiva (fruSig) e dove ha portato. Con Indietro
        la schermata lasciata diventa "avanti"; il tasto Avanti ripreme il pulsante che portava lì.
-       Nella cronologia: la voce {fru: 1} è la schermata attuale, {fru: 2} dopo di lei c'è solo se si può andare avanti. */
+       Nella cronologia i passi consumati da Indietro restano dopo quello attuale: Avanti ci torna sopra. */
     let fruTrail = [], fruFwd = [], fruReplaying = false;
     const fruSig = () => {
       const e = typeof ed !== "undefined" ? ed : null, s = typeof ses !== "undefined" ? ses : null;
@@ -5479,31 +5490,24 @@
       fruReplaying = true;
       try { el.click(); } finally { fruReplaying = false; }
     }
-    // Dopo Indietro (replace = false: si è sulla voce di sotto) o dopo Avanti partendo dalla schermata d'inizio
-    // (replace = true): voce attuale (nessuna nella schermata d'inizio) e, se serve, la voce "avanti".
-    function fruHistoryFwd(replace) {
-      if (!fruAtRoot()) history[replace ? "replaceState" : "pushState"](fruSt(1), "");
-      else if (replace) history.replaceState(null, "");
-      if (fruFwd.length) { history.pushState(fruSt(2), ""); fruBackSkip = true; history.back(); }
-    }
-    window.addEventListener("popstate", event => {
-      if (fruBackSkip) { fruBackSkip = false; return; }
+    window.addEventListener("popstate", () => {
+      const was = fruAt;
+      fruAt = fruDepth();
+      if (fruBackSkip) { fruBackSkip = false; fruHistorySync(); return; }
       fruTrailClose();
       // Avanti: si ripreme il pulsante che portava alla schermata lasciata con Indietro.
-      if (fruIs(event.state, 2)) {
-        const wasRoot = fruAtRoot(), f = fruFwd.pop();
+      if (fruAt > was) {
+        const f = fruFwd.pop();
         if (f && !launching) fruReplay(f);
-        // Dalla schermata d'inizio la voce "avanti" diventa quella attuale; altrimenti si torna sulla voce {fru: 1}
-        // (la voce "avanti" resta dopo: se non c'è più niente da rifare, Avanti non fa nulla).
-        setTimeout(() => { if (wasRoot) fruHistoryFwd(true); else { fruBackSkip = true; history.back(); } }, 60);
+        setTimeout(fruHistorySync, 60);
         return;
       }
-      if (fruAtRoot()) return;
+      if (fruAtRoot()) { fruHistorySync(); return; }
       const left = fruSig();
-      // Mentre un gioco si apre (animazione) non si cambia schermata: la voce si rimette e basta.
+      // Mentre un gioco si apre (animazione) non si cambia schermata.
       // Il "←" premuto da Indietro non conta come tocco nuovo (non cancella gli "avanti").
       if (!launching) { fruReplaying = true; try { fruBack(); } finally { fruReplaying = false; } fruFwd.push({left, trail: fruTrail.slice()}); }
-      setTimeout(() => { if (fruSig() === left) { fruFwd.pop(); setTimeout(fruHistorySync, 0); } else fruHistoryFwd(false); }, 60);
+      setTimeout(() => { if (fruSig() === left) fruFwd.pop(); fruHistorySync(); }, 60);
     });
     // "← Indietro" grigio alla prima domanda (lì non fa nulla).
     // Scritta del «←» in alto: alcuni giochi ridisegnano solo una parte della schermata.
@@ -5594,7 +5598,7 @@
       const first = step === 0;
       view?.querySelectorAll('.nav-button--prev[data-action="back"]').forEach(b => { b.disabled = first; });
     }
-    for (const type of ["click", "keyup"]) document.addEventListener(type, () => setTimeout(() => { fruHistorySync(); prevSync(); qFit(); backSync(); fruSaveGame(); }, 0));
+    for (const type of ["click", "keyup"]) document.addEventListener(type, event => setTimeout(() => { fruHistorySync(event.isTrusted); prevSync(); qFit(); backSync(); fruSaveGame(); }, 0));
 
     renderFull(1, false);
     loadGames();

@@ -3,6 +3,10 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.17.1 — 23 dicembre 2026
+- Tasto Indietro del telefono: premendolo più volte di fila si torna indietro una schermata alla volta. Prima la seconda
+  volta chiudeva l'app. Dalla schermata d'inizio Indietro esce, come sempre.
+
 1.17 — 22 dicembre 2026
 - Cose descritte male: le categorie si distinguono anche dal numero di indizi. Puoi avere «Anime · 1 indizio» e
   «Anime · 3 indizi» separate: quando crei una categoria scegli quanti indizi ha ogni domanda. Le categorie che hai già
