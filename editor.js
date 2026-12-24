@@ -150,7 +150,7 @@ const ED_SPECS = {
       {k: "question", label: "Domanda", type: "area", wide: true},
       {k: "options", label: "Risposte: almeno una deve avere NO (è quella che dà la scossa); le altre valgono i punti che scegli", type: "list", min: 2, max: 20, addLabel: "Aggiungi una risposta",
         add: () => ({name: "", value: "", points: "1"}),
-        fields: [{k: "name", label: "Risposta", wide: true}, {k: "value", label: "Valore (facoltativo)"}, {k: "points", label: "Punti o NO", type: "points", list: "ed-points", ph: "1"}]}],
+        fields: [{k: "name", label: "Risposta", type: "area", rows: 1, wide: true}, {k: "value", label: "Valore (facoltativo)"}, {k: "points", label: "Punti o NO", type: "points", list: "ed-points", ph: "1"}]}],
     blank: () => ({category: "", question: "", options: Array.from({length: 8}, (_, i) => ({name: "", value: "", points: i === 0 ? "NO" : "1"}))}),
     sum: d => d.question, sub: d => d.category,
     read: text => ({items: parseScossa(text).map(q => ({category: q.category, question: q.question,
@@ -163,7 +163,7 @@ const ED_SPECS = {
     check: text => { parseScossa(text); }},
 
   3: {dir: "vicino", file: "vicino.txt", kind: "single",
-    fields: [{k: "question", label: "Domanda", type: "area", wide: true}, {k: "answer", label: "Risposta (con il numero)", ph: "652 km  oppure  10,4 milioni"},
+    fields: [{k: "question", label: "Domanda", type: "area", wide: true}, {k: "answer", label: "Risposta (con il numero)", type: "area", rows: 1, ph: "652 km  oppure  10,4 milioni"},
       {k: "help", type: "help", label: "📏 Legenda: unità di misura e moltiplicatori a parole", html: ED_VICINO_HELP}],
     blank: () => ({question: "", answer: ""}),
     sum: d => d.question, sub: d => d.answer ? "= " + d.answer : "",
@@ -179,10 +179,11 @@ const ED_SPECS = {
       // Nel Bonanza ogni domanda viene da una delle altre categorie del tabellone.
       {k: "src", label: "Dalla categoria", type: "catpick", when: (d, ctx) => ctx === "doc" && edIsBonanza(d.cat)},
       {k: "q", label: "Domanda", type: "area", wide: true, templates: ED_JP_TEMPLATES},
-      {k: "a", label: "Risposta", wide: true},
+      {k: "a", label: "Risposta", type: "area", rows: 1, wide: true},
+      {k: "sub", label: "Sottotitolo (facoltativo)", type: "area", rows: 1, wide: true},
       {k: "qm", label: "Foto, audio o video con la domanda (facoltativo)", type: "image", media: true, folder: "jeopardy/_media"},
       {k: "am", label: "Foto, audio o video con la risposta (facoltativo)", type: "image", media: true, folder: "jeopardy/_media"}],
-    blank: () => ({cat: "", points: "", src: "", q: "", qm: "", a: "", am: ""}),
+    blank: () => ({cat: "", points: "", src: "", q: "", sub: "", qm: "", a: "", am: ""}),
     sum: d => edOne(d.q),
     sub: d => [d.a ? "= " + edOne(d.a) : "", edIsBonanza(d.cat) && edOne(d.src) ? "dalla categoria " + edOne(d.src) : ""].filter(Boolean).join(" · "),
     // Le opzioni delle domande a scelta multipla: nel file " • " in fila, nell'editor una per riga.
@@ -202,9 +203,9 @@ const ED_SPECS = {
         else if ((m = line.match(/^==+\s*(.+?)\s*=*$/))) { cur = m[1]; cats.push(cur); }
         else if (cur !== null && line.includes("|")) {
           const [p, q0 = "", ...a0] = line.split("|").map(s => s.trim());
-          const [q, qm] = jpTakeMedia(q0), [a, am] = jpTakeMedia(a0.join(" | "));
+          const [q1, qm] = jpTakeMedia(q0), [q, sub] = jpTakeSub(q1), [a, am] = jpTakeMedia(a0.join(" | "));
           const from = q.match(/^\[(.+?)\]\s*(.*)$/);
-          items.push({cat: cur, points: p, src: from ? from[1].trim() : "", q: mc(from ? from[2] : q), qm, a, am});
+          items.push({cat: cur, points: p, src: from ? from[1].trim() : "", q: mc(from ? from[2] : q), sub, qm, a, am});
         }
       }
       return {header, cats, items};
@@ -213,7 +214,7 @@ const ED_SPECS = {
       // Senza punti: 100 in più della domanda prima.
       let last = 0;
       const list = edSortPts(edInCat(items, c), d => d, false).map(d => { last = edPts(d) ?? last + 100; return {...d, points: last}; });
-      return list.length ? `== ${edOne(c)}\n` + list.map(d => `${d.points} |${edIsBonanza(c) && edOne(d.src) ? "[" + edCell(d.src).replace(/[\[\]]/g, "") + "] " : ""}${edCell(d.q)}${edMediaTok(d.qm)} | ${edOne(d.a)}${edMediaTok(d.am)}`).join("\n") : "";
+      return list.length ? `== ${edOne(c)}\n` + list.map(d => `${d.points} |${edIsBonanza(c) && edOne(d.src) ? "[" + edCell(d.src).replace(/[\[\]]/g, "") + "] " : ""}${edCell(d.q)}${edSubTok(d.sub)}${edMediaTok(d.qm)} | ${edOne(d.a)}${edMediaTok(d.am)}`).join("\n") : "";
     }).filter(Boolean).join("\n\n"),
     // Il Bonanza non ha domande sue: ognuna viene da una categoria dell'elenco (solo un avviso se manca).
     check: text => {
@@ -258,7 +259,7 @@ const ED_SPECS = {
     check: text => { parseAnime(text); }},
 
   7: {dir: "categorie", file: "categorie.txt", kind: "single", pool: true, need: 20, unit: "domanda", catGame: true,
-    fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Geografia"}, {k: "q", label: "Domanda", wide: true}, {k: "a", label: "Risposta", wide: true}],
+    fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Geografia"}, {k: "q", label: "Domanda", wide: true}, {k: "a", label: "Risposta", type: "area", rows: 1, wide: true}],
     blank: () => ({cat: "", q: "", a: ""}),
     sum: d => edOne(d.q), sub: d => d.a ? "= " + edOne(d.a) : "",
     read: text => {
@@ -307,7 +308,7 @@ const ED_SPECS = {
     check: text => { parseTolkien(text); }},
 
   10: {dir: "rebus", file: "rebus.txt", kind: "single", unit: "rebus",
-    fields: [{k: "img", label: "Immagine del rebus", type: "image", folder: "rebus"}, {k: "solution", label: "Soluzione", wide: true}],
+    fields: [{k: "img", label: "Immagine del rebus", type: "image", folder: "rebus"}, {k: "solution", label: "Soluzione", type: "area", rows: 1, wide: true}],
     blank: () => ({img: "", solution: ""}),
     sum: d => d.solution || "(soluzione da scrivere)", sub: d => d.img,
     read: text => ({items: parseRebus(text).map(it => ({img: it.img, solution: it.solution}))}),
@@ -318,7 +319,7 @@ const ED_SPECS = {
     fields: [
       {k: "q", label: "Domanda (la classifica)", wide: true},
       {k: "answers", label: "Le 5 risposte, dalla 1ª alla 5ª", type: "list", fixed: 5, rowLabel: i => (i + 1) + "°",
-        fields: [{k: "name", label: "Risposta", wide: true}, {k: "value", label: "Valore (facoltativo)"},
+        fields: [{k: "name", label: "Risposta", type: "area", rows: 1, wide: true}, {k: "value", label: "Valore (facoltativo)"},
           {k: "alt", label: "Altre risposte valide", wide: true, ph: "Di Maria / Angel Di Maria"}]},
       {k: "tie", label: "A pari merito oltre il 5° (facoltativo): uno per riga, «Nome = valore». Valgono anche loro per la posizione con lo stesso valore", type: "area", wide: true}],
     blank: () => ({q: "", answers: Array.from({length: 5}, () => ({name: "", value: "", alt: ""})), tie: ""}),
@@ -334,7 +335,7 @@ const ED_SPECS = {
       {k: "rows", label: "Nomi delle righe 1, 2, 3… (separati da |: li vedi solo tu e in modalità test)", wide: true, ph: "Shonen | Seinen | Isekai", list: true},
       {k: "cols", label: "Nomi delle colonne A, B, C… (separati da |)", wide: true, ph: "Protagonista | Cattivo | Spalla", list: true}],
     fields: [{k: "cell", label: "Cella", ph: "A1", when: (d, ctx) => ctx !== "sfuse", lock: () => !!edForm?.cell0},   // punto 87: la cella scelta non si cambia
-      {k: "answers", label: "Risposta (il nome che compare nel gioco)", wide: true, ph: "Naruto Uzumaki"},
+      {k: "answers", label: "Risposta (il nome che compare nel gioco)", type: "area", rows: 1, wide: true, ph: "Naruto Uzumaki"},
       {k: "alt", label: "Altre risposte valide (separate da /)", wide: true, ph: "Naruto / Uzumaki"},
       {k: "clue", label: "Indizio", type: "area", wide: true}],
     blank: () => ({cell: "", answers: "", alt: "", clue: ""}),
@@ -387,7 +388,7 @@ const ED_SPECS = {
       {k: "q", label: "Domanda", type: "area", wide: true},
       {k: "opts", label: "Risposte (spunta quella giusta)", type: "list", min: 2, max: 8, addLabel: "Aggiungi una risposta",
         add: () => ({text: "", ok: false}),
-        fields: [{k: "ok", label: "Giusta", type: "check", one: true}, {k: "text", label: "Risposta", wide: true}]}],
+        fields: [{k: "ok", label: "Giusta", type: "check", one: true}, {k: "text", label: "Risposta", type: "area", rows: 1, wide: true}]}],
     blank: () => ({cat: "", q: "", opts: Array.from({length: 4}, (_, i) => ({text: "", ok: i === 0}))}),
     sum: d => edOne(d.q), sub: d => (d.opts || []).map(o => (o.ok ? "✔ " : "") + o.text).filter(s => s.trim()).join(" · "),
     read: (text, name) => {
@@ -402,7 +403,7 @@ const ED_SPECS = {
     check: (text, name) => { parseTv(text, name || "squadre.txt"); }},
 
   15: {dir: "atempo", file: "atempo.txt", kind: "single",
-    fields: [{k: "q", label: "Domanda", type: "area", wide: true}, {k: "a", label: "Risposta", wide: true}],
+    fields: [{k: "q", label: "Domanda", type: "area", wide: true}, {k: "a", label: "Risposta", type: "area", rows: 1, wide: true}],
     blank: () => ({q: "", a: ""}),
     sum: d => d.q, sub: d => d.a,
     read: text => ({items: parseAtempo(text).map(it => ({q: it.q, a: it.a}))}),
@@ -410,7 +411,7 @@ const ED_SPECS = {
     check: text => { parseAtempo(text); }},
 
   16: {dir: "sbaglia", file: "sbaglia.txt", kind: "single", pool: true, unit: "domanda", catGame: true,
-    fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Calcio"}, {k: "q", label: "Domanda", type: "area", wide: true}, {k: "ok", label: "Risposta giusta", wide: true}, {k: "ko", label: "Risposta sbagliata", wide: true}],
+    fields: [{k: "cat", label: "Categoria", list: "ed-cats", ph: "Calcio"}, {k: "q", label: "Domanda", type: "area", wide: true}, {k: "ok", label: "Risposta giusta", type: "area", rows: 1, wide: true}, {k: "ko", label: "Risposta sbagliata", type: "area", rows: 1, wide: true}],
     blank: () => ({cat: "", q: "", ok: "", ko: ""}),
     sum: d => d.q, sub: d => `✓ ${d.ok || ""} · ✗ ${d.ko || ""}`,
     // Righe senza "== Categoria" sopra: finiscono in "Senza categoria" (così riscrivendo il file non si perdono).
@@ -484,7 +485,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.17.1";
+const FRU_VERSION = "1.18";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -1269,9 +1270,9 @@ function edFieldHtml(f, val, path, attr) {
   switch (f.type) {
     case "help": return `<details class="ed-field ed-wide ed-legend"><summary>${edEsc(f.label)}</summary>${f.html}</details>`;
     case "area": {
-      const rows = Math.min(8, Math.max(2, String(v).split("\n").length));
+      const rows = Math.min(8, Math.max(f.rows || 2, String(v).split("\n").length));
       const tpl = f.templates ? `<select class="ed-tpl" data-edtpl="${edEsc(path)}" aria-label="Inserisci un modello"><option value="">📋 Modello…</option>${f.templates.map((t, i) => `<option value="${i}">${edEsc(t.label)}</option>`).join("")}</select>` : "";
-      return `<div class="ed-field ${f.wide ? "ed-wide" : ""}"><div class="ed-lab-row">${lab}${tpl}</div><textarea class="g3-input" ${a} rows="${rows}" placeholder="${edEsc(f.ph || "")}">${edEsc(v)}</textarea></div>`;
+      return `<div class="ed-field ${f.wide ? "ed-wide" : ""}"><div class="ed-lab-row">${lab}${tpl}</div><textarea class="g3-input" ${a} rows="${rows}" aria-label="${edEsc(f.label)}" placeholder="${edEsc(f.ph || "")}">${edEsc(v)}</textarea></div>`;
     }
     case "select": return `<label class="ed-field ed-narrow">${lab}<select class="g3-input" ${a}>${f.opts.map(o => { const [ov, ol] = Array.isArray(o) ? o : [o, o]; return `<option value="${edEsc(ov)}" ${String(v) === String(ov) ? "selected" : ""}>${edEsc(ol)}</option>`; }).join("")}</select></label>`;
     case "check": return `<label class="ed-field ed-check"><input type="checkbox" ${a} ${f.one ? `data-one="${edEsc(path.split(".")[0])}"` : ""} ${v ? "checked" : ""}>${lab}</label>`;
@@ -1359,6 +1360,8 @@ function edCollect() {
 
 // Jeopardy: nel file il file scelto diventa " {media: nome}" in fondo alla domanda o alla risposta.
 const edMediaTok = n => edOne(n) ? ` {media: ${edOne(n).replace(/[{}|]/g, "")}}` : "";
+// Sottotitolo di una domanda: nel file "{sottotitolo: testo}" in fondo alla domanda, come {media: …}.
+const edSubTok = t => { t = edCell(String(t ?? "").replace(/[{}]/g, "")); return t ? ` {sottotitolo: ${t}}` : ""; };
 const ED_MEDIA_RE = /\.(png|jpe?g|gif|webp|mp3|m4a|wav|ogg|mp4|webm)$/i;
 const edPreview = src => /\.(mp3|m4a|wav|ogg)$/i.test(src) ? `<audio class="ed-preview" src="${edEsc(src)}" controls></audio>`
   : /\.(mp4|webm)$/i.test(src) ? `<video class="ed-preview" src="${edEsc(src)}" controls></video>` : `<img class="ed-preview" src="${edEsc(src)}" alt="">`;
@@ -2892,7 +2895,7 @@ document.addEventListener("change", event => {
 let aggOptOpen = false;   // ⚙ Opzioni chiuse finché non le apri (poi restano aperte quando la pagina si ridisegna)
 document.addEventListener("toggle", ev => { if (ev.target.matches?.(".agg-optbox")) aggOptOpen = ev.target.open; }, true);
 // Spiegazione di un campo: dietro il pulsante ⓘ (aggInfoToggle la apre e la chiude).
-const aggInfo = t => `<button class="plain-button agg-i" type="button" data-info aria-expanded="false" aria-label="Spiegazione" title="Spiegazione">ⓘ</button><small class="agg-help" hidden>${t}</small>`;
+const aggInfo = t => `<button class="plain-button agg-i" type="button" data-info aria-expanded="false" aria-label="Spiegazione" title="Spiegazione">i</button><small class="agg-help" hidden>${t}</small>`;
 document.addEventListener("click", ev => {
   const b = ev.target.closest?.("[data-info]");
   if (!b) return;
@@ -3618,6 +3621,7 @@ async function edModalOk() {
     } else {
       if (clash >= 0 && clash !== md.ci) throw new Error("C'è già la categoria «" + doc.cats[clash] + "».");
       for (const it of doc.items) if (edKey(it.data.cat) === edKey(old)) { it.data.cat = c; spec.norm?.(it.data); }
+      for (const it of doc.items) if (it.data.src && edKey(it.data.src) === edKey(old)) it.data.src = c;   // Bonanza
       doc.cats[md.ci] = c;
     }
     edModal = null;
@@ -4052,7 +4056,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .fru-news-text { max-height: min(60vh, 560px); overflow: auto; white-space: pre-wrap; font: inherit; font-size: .95rem; line-height: 1.45; margin: 0; padding: 12px; border-radius: 10px; background: #00000033; }
   .ed-where { background: #f6c61b26; border-color: #f6c61b88; }
   .ed-catpick { display: flex; flex-direction: column; gap: 6px; }
-  .ed-catpick select { min-width: 200px; }
+  .ed-field:has(> .ed-catpick) { min-width: 200px; }
   .ed-stepper { display: flex; align-items: stretch; gap: 4px; }
   .ed-stepper .plain-button { min-width: 34px; padding: 0 8px; font-size: 1.1rem; font-weight: 900; }
   .ed-field:has(> .ed-stepper) { flex: none; width: auto; min-width: 150px; }
@@ -4126,6 +4130,12 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-field.ed-narrow { flex: 0 1 120px; }
   .ed-field .g3-input { font-size: 1rem; padding: 8px 10px; }
   .ed-field textarea.g3-input { resize: vertical; font-family: inherit; }
+  /* Nel modulo i riquadri della stessa riga iniziano e finiscono insieme (base auto: allargandone uno a mano gli altri lo seguono). */
+  .ed-form-body > .ed-field:not(.ed-image, .ed-check) > :is(.g3-input, .ed-catpick, .ed-stepper), .ed-form-body > .ed-field > .ed-catpick > select { flex: 1 0 auto; }
+  .ed-form-body:has(.ed-tpl) > .ed-field:not(.ed-image) > :is(.ed-lab, .ed-lab-row) { display: flex; align-items: flex-end; min-height: 28px; }
+  /* Jeopardy: foto e audio sempre su una riga loro (il ::after va a capo). */
+  .ed-form-body:has(.ed-tpl)::after { content: ""; order: 1; flex: 0 0 100%; margin-top: -12px; }
+  .ed-form-body:has(.ed-tpl) > .ed-image { order: 2; }
   .ed-lab-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .ed-tpl { font: inherit; font-size: .8rem; padding: 2px 6px; border-radius: 8px; border: 1px solid #a680c4; background: #2a1a3a; color: #fff; cursor: pointer; }
   .ed-lab { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -4159,8 +4169,8 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .agg-field { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .agg-field > label { flex: 1; min-width: 0; }
   .agg-field > .agg-help { flex-basis: 100%; }
-  .agg-i { min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; flex: none; }
-  .agg-sqlrow + .agg-i { align-self: flex-start; margin-top: 18px; }
+  .plain-button.agg-i { position: relative; flex: none; align-self: center; width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; border-radius: 999px; font: italic 600 12px/1 Georgia, serif; cursor: pointer; } .agg-i::after { content: ""; position: absolute; inset: -12px; }
+  .agg-sqlrow + .plain-button.agg-i { align-self: flex-start; margin-top: 30px; }
   .agg-sql { width: 100%; max-width: 720px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: .9em; resize: vertical; }
   .agg-tp { margin: 4px 0 8px; font-size: .85em; }
   .ed-notefield { margin: 8px 0; }
@@ -4192,7 +4202,6 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .agg-card[hidden], .agg-none[hidden] { display: none; }
   .ed-list { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; min-width: 0; }
   .ed-row .ed-field.ed-wide { flex: 3 1 160px; }
-  .ed-row .ed-field:has(textarea) { flex: 6 1 280px; }
   .ed-row .ed-check { padding-bottom: 10px; }
   .ed-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; padding: 6px 8px; border-radius: 10px; background: #ffffff08; }
   .ed-rownum { flex: none; min-width: 1.8em; font-weight: 900; color: #d6b4f5; padding-bottom: 10px; }
@@ -4252,7 +4261,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   .ed-dialog > .ed-field, .ed-dialog > .ed-check { flex: none; }
   .ed-dialog p { margin: 0; }
   .ed-form { width: min(100%, 980px); }
-  .ed-form-body { display: flex; flex-wrap: wrap; gap: 12px; overflow: auto; padding: 2px; }
+  .ed-form-body { display: flex; flex-wrap: wrap; gap: 12px; overflow: hidden auto; padding: 2px; }
   .ed-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
   .ed-choices { display: flex; flex-direction: column; gap: 8px; }
   .ed-inline { font-size: 1rem; padding: 6px 10px; }

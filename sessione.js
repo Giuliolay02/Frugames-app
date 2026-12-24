@@ -618,7 +618,8 @@ function prInfo() {
       if (!jp || jpScreen !== "board") return {...info, note: "Scelta del tabellone e delle squadre"};
       if (!jpOpen) return {...info, head: jp.title, note: "Tabellone: si sceglie una casella"};
       const c = jp.cats[jpOpen.c], it = c?.items[jpOpen.r];
-      return it ? {...info, head: `${c.name} · ${it.points}${it.from ? " · dalla categoria " + it.from : ""}`, q: prText(it.q), a: prText(it.a)} : info;
+      const sub = it && jpSubOf(it);
+      return it ? {...info, head: `${c.name} · ${it.points}${sub ? " — " + sub : ""}`, q: prText(it.q), a: prText(it.a)} : info;
     }
     case 5: case 6: {
       if (brInSetup) return {...info, note: "Scelta dei giocatori"};

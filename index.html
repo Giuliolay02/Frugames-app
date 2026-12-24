@@ -762,7 +762,8 @@
     .jp-mc.jp-mc--one { grid-template-columns: minmax(0, 1fr); width: min(100%, 950px); }
     .jp-mc li { display: flex; align-items: center; gap: .6em; padding: .4em .7em; border-radius: 14px; background: #ffffff10; border: 1px solid #ffffff2e; font-weight: 750; }
     .jp-mc-l { flex: none; width: 1.75em; height: 1.75em; border-radius: 50%; display: grid; place-items: center; background: #f6c61b; color: #2a1a05; font-weight: 900; }
-    .jp-q-from { margin-left: .5em; padding: 2px 10px; border-radius: 999px; background: #ffffff1c; font-size: .85em; }
+    .jp-head { flex: none; max-width: 100%; letter-spacing: .12em; font-size: clamp(1.4rem, 3.2vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
+    .jp-sub { margin-top: .25em; letter-spacing: normal; text-transform: none; font-weight: 700; font-size: .65em; line-height: 1.3; }
     .jp-q-text { flex: 1; min-height: 0; width: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(clamp(1.5rem, 3.4vw, 3.1rem) * var(--q-k, 1)); font-weight: 800; line-height: 1.25; text-wrap: balance; }
     .jp-q-text p, .jp-q-answer p { margin: .15em 0; }
     .jp-q-text img, .jp-q-answer img { max-width: 100%; max-height: 38vh; height: auto; object-fit: contain; border-radius: 10px; }
@@ -841,6 +842,7 @@
       .view.jp { gap: 6px; }
       .jp-panel { padding: 6px !important; }
       .jp-board { gap: 4px; }
+      .jp-head { font-size: 1.1rem; }
       .jp-cat { min-height: 0; padding: 3px 4px; font-size: .72rem; letter-spacing: .02em; border-radius: 8px; }
       .jp-cell { padding: 0; line-height: 1; font-size: clamp(.9rem, 6.5vh, 1.6rem); border-width: 2px; border-radius: 8px; box-shadow: 0 2px 0 #0004; }
       .jp-cell.is-locked { font-size: clamp(.8rem, 5vh, 1.3rem); }
@@ -1966,6 +1968,13 @@
       const m = String(s || "").match(JP_MEDIA);
       return m ? [s.replace(m[0], "").trim(), m[1]] : [String(s || ""), ""];
     }
+    // Sottotitolo di una domanda del Jeopardy: "{sottotitolo: testo}" nel testo della domanda.
+    function jpTakeSub(s) {
+      const m = s.match(/\s*\{sottotitolo:\s*([^{}]*?)\s*\}/i);
+      return m ? [s.replace(m[0], "").trim(), m[1]] : [s, ""];
+    }
+    // La riga sotto "categoria · punteggio": il sottotitolo, preceduto nel Bonanza dalla categoria da cui viene la domanda.
+    const jpSubOf = item => [item.from, item.sub].filter(Boolean).join(" · ");
     function jpMediaHtml(name) {
       const kind = name && !/[\\/]|^\./.test(name) ? JP_MEDIA_KIND[name.split(".").pop().toLowerCase()] : null;
       if (!kind) return "";
@@ -2005,8 +2014,8 @@
             if (parts.length < 3) throw new Error("Riga " + (i + 1) + ' di "' + name + '": usa punti | domanda | risposta.');
             // "[Sport] domanda": domanda presa da un'altra categoria (di solito nel Bonanza).
             const from = parts[1].match(/^\[(.+?)\]\s*(.*)$/);
-            const [q, qm] = jpTakeMedia(from ? from[2] : parts[1]), [a, am] = jpTakeMedia(parts.slice(2).join(" | "));
-            current.items.push({points: parseInt(parts[0], 10) || (current.items.length + 1) * 100, from: from ? from[1].trim() : "", q: escapeHtml(q), a: escapeHtml(a), qm, am});
+            const [q1, qm] = jpTakeMedia(from ? from[2] : parts[1]), [q, sub] = jpTakeSub(q1), [a, am] = jpTakeMedia(parts.slice(2).join(" | "));
+            current.items.push({points: parseInt(parts[0], 10) || (current.items.length + 1) * 100, from: from ? from[1].trim() : "", q: escapeHtml(q), sub, a: escapeHtml(a), qm, am});
           } else throw new Error("Riga " + (i + 1) + ' di "' + name + '" non valida ("' + line + '"). Usa: punti | domanda | risposta');
         });
       }
@@ -2201,7 +2210,7 @@
 
     function jpQuestionHtml() {
       const {c, r, revealed} = jpOpen;
-      const item = jpItem(c, r);
+      const item = jpItem(c, r), sub = jpSubOf(item);
       if (jpOpen.ask) return `<div class="jp-q jp-ask">
           <div class="jp-ask-lock">🔒</div>
           <div class="jp-ask-text">${escapeHtml(jp.cats[c].name)} · ${item.points}<br>Sei sicuro di voler mostrare questa domanda?</div>
@@ -2211,7 +2220,7 @@
           </div>
         </div>`;
       return `<div class="jp-q">
-          <div class="scossa-cat">${escapeHtml(jp.cats[c].name)} · ${item.points}${item.from ? `<span class="jp-q-from">${escapeHtml(item.from)}</span>` : ""}</div>
+          <div class="scossa-cat jp-head">${escapeHtml(jp.cats[c].name)} · ${item.points}${sub ? `<div class="jp-sub">${escapeHtml(sub)}</div>` : ""}</div>
           <div class="jp-q-text">${jpFormatQ(item.q)}${jpMediaHtml(item.qm)}</div>
           <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
           <div class="jp-q-bar">

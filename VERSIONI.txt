@@ -3,6 +3,16 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.18 — 24 dicembre 2026
+- Jeopardy: ogni domanda può avere un sottotitolo. Si scrive nell'editor, nella finestra della domanda. Sul tabellone non
+  si vede: compare quando apri la casella, sotto la categoria e il punteggio. Nel Bonanza prima del sottotitolo c'è la
+  categoria da cui viene la domanda.
+- Jeopardy: nella casella aperta la categoria e il punteggio sono scritti più in grande.
+- Jeopardy: cambiando nome a una categoria del tabellone, le domande del Bonanza che vengono da lì prendono il nome nuovo.
+- Editor: anche il campo della risposta si può allargare trascinando l'angolo in basso a destra, come quello della domanda.
+- Editor: i campi sulla stessa riga hanno la stessa altezza e non si toccano più.
+- Editor: i pulsanti delle spiegazioni («i») hanno il cerchio più piccolo.
+
 1.17.1 — 23 dicembre 2026
 - Tasto Indietro del telefono: premendolo più volte di fila si torna indietro una schermata alla volta. Prima la seconda
   volta chiudeva l'app. Dalla schermata d'inizio Indietro esce, come sempre.
