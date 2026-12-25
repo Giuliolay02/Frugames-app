@@ -774,6 +774,7 @@
     .jp-q-answer .jp-media img, .jp-q-answer .jp-media video { max-height: 26vh; }
     .jp-media audio { width: min(100%, 520px); }
     .jp-q-answer { flex: none; max-width: 100%; max-height: 40%; overflow: auto; font-size: calc(clamp(1.3rem, 2.8vw, 2.5rem) * var(--a-k, 1)); font-weight: 900; line-height: 1.2; }
+    .jp-cols.is-cols { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--a-rows), auto); justify-content: safe center; column-gap: 1.6em; white-space: nowrap; }
     .jp-q-answer.is-shown { background: #1f9d5530; border: 2px solid #8ff0b7; border-radius: 16px; padding: 8px 30px 12px; animation: opt-pop .5s ease-out; }
     .jp-q-label { letter-spacing: .2em; text-transform: uppercase; font-weight: 850; color: #8ff0b7; font-size: .85rem; margin-bottom: 4px; }
     .jp-q-bar { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -1008,6 +1009,8 @@
     // Per mostrarli: testo già sicuro (nlHtml) o da rendere sicuro (escNl).
     const nlHtml = html => html && html.includes("\n") && !/<[a-z]/i.test(html) ? `<span class="nl">${html}</span>` : html;
     const escNl = s => nlHtml(escapeHtml(s));
+    // Risposta del Jeopardy con più righe: ogni riga a sé, così può continuare in più colonne (qFit sceglie quante).
+    const jpLines = html => html && html.includes("\n") && !/<[a-z]/i.test(html) ? `<div class="jp-cols">${html.split("\n").map(l => `<div>${l.trim() || "&nbsp;"}</div>`).join("")}</div>` : html;
 
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
@@ -2237,7 +2240,7 @@
       return `<div class="jp-q">
           <div class="scossa-cat jp-head">${escapeHtml(jp.cats[c].name)} · ${item.points}${sub ? `<div class="jp-sub">${escapeHtml(sub)}</div>` : ""}</div>
           <div class="jp-q-text">${jpFormatQ(item.q)}${jpMediaHtml(item.qm)}</div>
-          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${nlHtml(item.a) || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
+          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${jpLines(item.a) || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
           <div class="jp-q-bar">
             ${revealed ? "" : `<button class="plain-button confirm" type="button" data-action="jpreveal">Mostra risposta<span class="key-hint"> (Ctrl)</span></button>`}
             <button class="plain-button" type="button" data-action="jpclose">← Torna al tabellone (Esc)</button>
@@ -2688,22 +2691,45 @@
     // Le domande con immagini o video restano come sono.
     function qFit(view = activeView) {
       // Prima la risposta del Jeopardy (con gli a capo può avere tante righe): --a-k. Poi la domanda, nello spazio che resta.
-      view?.querySelectorAll("#jp-main .jp-q-answer.is-shown").forEach(el => qFitOne(el, el, "--a-k"));
+      view?.querySelectorAll("#jp-main .jp-q-answer.is-shown").forEach(qFitAnswer);
       view?.querySelectorAll(".jp-q-text").forEach(el => {
         // In Domande a tempo si rimpicciolisce anche la risposta (la variabile sta sul riquadro), così restano in proporzione.
         qFitOne(el, el.closest("#at-main") || el, "--q-k");
       });
     }
+    // Una risposta con tante righe continua accanto: si tiene il numero di colonne che dà le scritte più grandi (a parità, meno colonne).
+    // Se restano piccole il riquadro può diventare più alto, ma solo finché non ci rimette la domanda.
+    function qFitAnswer(el) {
+      const list = el.querySelector(".jp-cols"), rows = list?.children.length || 1, q = el.parentElement.querySelector(".jp-q-text");
+      const cols = n => { list?.classList.toggle("is-cols", n > 1); list?.style.setProperty("--a-rows", Math.ceil(rows / n)); };
+      const pick = max => {
+        el.style.maxHeight = max;
+        let best = {k: 0, n: 1, max};
+        for (let n = 1; n <= Math.min(6, rows) && best.k < 1; n++) { cols(n); const k = qFitOne(el, el, "--a-k"); if (k > best.k + .02) best = {k, n, max}; }
+        return best;
+      };
+      const use = b => { el.style.maxHeight = b.max; cols(b.n); el.style.setProperty("--a-k", b.k); };
+      let best = pick("");
+      if (rows > 1 && best.k < .7 && q) {
+        const worst = b => { use(b); return Math.min(b.k, qFitOne(q, q, "--q-k")); };
+        let w = worst(best);
+        for (const max of ["50%", "60%"]) { const b = pick(max), v = worst(b); if (v > w + .02) { best = b; w = v; } }
+      }
+      use(best);
+    }
     function qFitOne(el, box, name) {
-      if (el.querySelector("img, iframe, video, audio")) return;
-      const fits = k => { box.style.setProperty(name, k); return el.scrollHeight <= el.clientHeight; };
+      if (el.querySelector("img, iframe, video, audio")) return 1;
+      const wide = el.querySelector(".jp-cols") || el;   // le colonne non devono entrare nel margine del riquadro
+      const fits = k => { box.style.setProperty(name, k); return el.scrollHeight <= el.clientHeight && wide.scrollWidth <= wide.clientWidth + 1; };
+      let used = 1;
       el.style.overflow = "hidden";   // la barra di scorrimento, comparendo, restringe il testo e falsa la misura
       if (!fits(1)) {
         let lo = .3, hi = 1;
         while (hi - lo > .01) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-        fits(lo);
+        fits(used = lo);
       }
       el.style.overflow = "";
+      return used;
     }
     addEventListener("resize", () => qFit());
 
