@@ -497,7 +497,7 @@ const fruAlert = text => fruConfirm(text, {cancel: ""});
 
 /* ---------- Schermata d'inizio ---------- */
 // Versione dell'app: alzala a ogni modifica pubblicata e scrivi le novità in VERSIONI.txt.
-const FRU_VERSION = "1.19.1";
+const FRU_VERSION = "1.20";
 function landingHtml() {
   return `
     <section class="view menu landing">
@@ -762,8 +762,8 @@ function edJpSfuse() {
     const bozza = x.act === "open-bozza";
     if (!(bozza ? edView.jpBozza : edView.jpQuiz)) return;
     const where = bozza ? x.where : `Quiz «${x.where}»`, k = key(x.d), old = k && seen.get(k);
-    if (old) { if (!old.used.includes(where)) old.used.push(where); return; }
-    const y = {id: "x" + i, data: spec.toSfuse(x.d), used: [where], ext: x};
+    if (old) { if (!old.used.includes(where)) old.used.push(where); old.at ??= i; return; }
+    const y = {id: "x" + i, data: spec.toSfuse(x.d), used: [where], ext: x, at: i};
     out.push(y);
     if (k) seen.set(k, y);
   });
@@ -887,12 +887,12 @@ async function edRunSearch(q) {
 function edSearchHtml() {
   const spec = edSpec(), r = edSearch.results;
   return `<p class="ed-help">${r.length ? `${r.length === 300 ? "Le prime 300" : r.length} ${r.length === 1 ? "domanda trovata" : "domande trovate"} per «${edEsc(edSearch.q)}».` : `Nessuna domanda trovata per «${edEsc(edSearch.q)}».`}</p>
-    <div class="ed-cards">${r.map(x => `<div class="ed-card ed-qcard">
+    <div class="ed-cards">${r.map((x, i) => `<div class="ed-card ed-qcard">
         ${spec.points && edPts(x.d) !== null ? `<span class="ed-pts">${edPts(x.d)}</span>` : ""}
         ${edQText(spec, x.d)}
         ${edOne(x.d.cat) && spec.kind !== "secche" ? `<span class="ed-catlabel">${edEsc(x.d.cat)}</span>` : ""}
         <span class="ed-catlabel ed-where">${edEsc(x.where)}</span>
-        <div class="ed-card-actions"><button class="plain-button" type="button" data-ed="search-open" data-act="${x.act}" ${Object.entries(x.ds).map(([a, v]) => `data-${a}="${edEsc(v)}"`).join(" ")}>Apri</button></div>
+        <div class="ed-card-actions"><button class="plain-button" type="button" data-ed="search-open" data-act="${x.act}" ${Object.entries(x.ds).map(([a, v]) => `data-${a}="${edEsc(v)}"`).join(" ")}>Apri</button>${edToSfuseOk(x) ? edToSfuseBtn(`data-r="${i}"`) : ""}</div>
       </div>`).join("")}</div>`;
 }
 // Avviso dei doppioni: la stessa domanda (stesso testo principale) già scritta altrove nel gioco.
@@ -1076,9 +1076,10 @@ function edSfuseHtml() {
       ${edSel.size ? `<button class="plain-button" type="button" data-ed="selnone">Deseleziona</button>` : ""}
       ${edHasCats(m) ? `<span class="ed-spacer"></span><button class="plain-button" type="button" data-ed="reg-list">🏷️ Categorie</button>` : ""}
     </div>`;
-  const actions = x => x.ext ? `<button class="plain-button" type="button" data-ed="search-open" data-act="${x.ext.act}" data-i="${edEsc(x.ext.ds.i)}">Apri</button>` : `<button class="plain-button" type="button" data-ed="sfusa-edit" data-id="${x.id}">Modifica</button>
+  const actions = x => x.ext ? `<button class="plain-button" type="button" data-ed="search-open" data-act="${x.ext.act}" data-i="${edEsc(x.ext.ds.i)}">Apri</button>${edToSfuseBtn(`data-x="${x.at}"`)}` : `<button class="plain-button" type="button" data-ed="sfusa-edit" data-id="${x.id}">Modifica</button>
       ${m === 1 ? `<button class="plain-button" type="button" data-ed="prova-one" data-id="${x.id}">▶ Prova</button>` : ""}
       ${single ? `<button class="plain-button" type="button" data-ed="totutte" data-id="${x.id}">→ Tutte</button>` : `<button class="plain-button" type="button" data-ed="tobozza" data-id="${x.id}">→ Bozza</button>`}
+      ${x.at !== undefined ? edToSfuseBtn(`data-x="${x.at}"`) : ""}
       <button class="plain-button ed-del" type="button" data-ed="sfusa-del" data-id="${x.id}" aria-label="Elimina">🗑</button>`;
   const list = m === 4 ? edJpSfuse() : edG.sfuse.items.map(s => ({id: s.id, data: s.data, used: s.used}));
   // Domande spostate in Tutte prima che «→ Tutte» le togliesse da qui.
@@ -1174,7 +1175,7 @@ function edItemCard(spec, d, i, actions, extra = "", after = "") {
 const edRenameBtn = doc => doc.type === "bozza" ? ` <button class="plain-button ed-small" type="button" data-ed="bozza-rename">✎ Rinomina</button>` : "";
 const edDirtyHtml = doc => doc.type !== "bozza" && doc.dirty ? ` <small class="ed-dirty">modifiche non salvate</small>` : "";
 const edSaveBtn = doc => doc.type === "bozza" ? (edCatGame(ed.m) ? "" : `<button class="plain-button confirm" type="button" data-ed="bozza-confirm">✔ Conferma bozza</button>`)
-  : doc.totale && !doc.dirty ? "" : `<button class="plain-button confirm" type="button" data-ed="doc-save" ${doc.dirty ? "" : "disabled"}>💾 Salva</button>`;
+  : doc.totale && !doc.dirty ? "" : `${edSpec().kind === "groups" ? `<button class="plain-button" type="button" data-ed="doc-tobozza">↩ In bozza</button>` : ""}<button class="plain-button confirm" type="button" data-ed="doc-save" ${doc.dirty ? "" : "disabled"}>💾 Salva</button>`;
 const edBoardToggle = () => `<span class="ed-seg"><button type="button" class="${edView.board ? "" : "is-on"}" data-ed="view" data-k="board" data-v="false">☰ Elenco</button><button type="button" class="${edView.board ? "is-on" : ""}" data-ed="view" data-k="board" data-v="true">▦ Tabellone</button></span>`;
 
 function edDocHtml() {
@@ -1194,6 +1195,7 @@ function edDocHtml() {
      ${m === 1 ? `<button class="plain-button" type="button" data-ed="prova-one" data-i="${i}">▶ Prova</button>` : ""}
      <button class="plain-button" type="button" data-ed="item-move" data-i="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Sposta su">↑</button>
      <button class="plain-button" type="button" data-ed="item-move" data-i="${i}" data-d="1" ${i < doc.items.length - 1 ? "" : "disabled"} aria-label="Sposta giù">↓</button>
+     ${edDocToSfuseOk(doc) ? edToSfuseBtn(`data-i="${i}"`) : ""}
      <button class="plain-button ed-del" type="button" data-ed="item-del" data-i="${i}" aria-label="Togli">🗑</button>`;
   return `${title}
     <p class="ed-help">${help}${doc.converted ? " Questo file viene da JeopardyLabs: salvandolo diventa un .txt e si perdono immagini e formattazione." : ""}</p>
@@ -1245,6 +1247,7 @@ function edPoolSectionsHtml(doc) {
   if (!doc.cats.length) return `<div class="ed-empty">Ancora vuota: aggiungi una categoria, scrivi una domanda o prendila dalle sfuse.</div>`;
   const actions = x => `<button class="plain-button" type="button" data-ed="item-edit" data-id="${x.id}">Modifica</button>
       <button class="plain-button" type="button" data-ed="move" data-id="${x.id}">↪ Sposta</button>
+      ${edDocToSfuseOk(doc) ? edToSfuseBtn(`data-id="${x.id}"`) : ""}
       <button class="plain-button ed-del" type="button" data-ed="item-del" data-id="${x.id}" aria-label="Togli">🗑</button>`;
   return doc.cats.map((c, ci) => {
     const its = doc.items.filter(it => edKey(it.data.cat) === edKey(c)), list = spec.points ? edSortPts(its) : its;
@@ -1256,6 +1259,7 @@ function edPoolSectionsHtml(doc) {
           ${spec.bonanza && edIsBonanza(c) ? `<small>domande prese dalle altre categorie</small>` : ""}
           <span class="ed-spacer"></span>
           ${doc.type === "bozza" && edCatGame(ed.m) ? `<button class="plain-button ed-small confirm" type="button" data-ed="cat-confirm" data-cat="${ci}" ${edNeedOk(spec, n) ? "" : `disabled title="Serve ${edNeedTxt(spec)}"`}>✔ Conferma</button>` : ""}
+          ${doc.totale && edCatGame(ed.m) ? `<button class="plain-button ed-small" type="button" data-ed="cat-tobozza" data-cat="${ci}">↩ In bozza</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="item-new" data-cat="${ci}">+ Domanda</button>
           ${n ? `<button class="plain-button ed-small" type="button" data-ed="move" data-cat="${ci}">↪ Sposta domande</button>` : ""}
           <button class="plain-button ed-small" type="button" data-ed="cat-rename" data-cat="${ci}">✎ Rinomina</button>
@@ -1466,7 +1470,7 @@ function edFormHtml() {
       ${SERVED ? aggFlagHtml(ed.m, edForm.aggOld || d, edForm.aggOn, edForm.aggWd, edForm.aggTest, edForm.aggO, edForm.aggDa) : ""}
       ${lists}
       ${edErr ? `<div class="ed-note is-error" role="alert">${edEsc(edErr)}</div>` : ""}
-      <div class="ed-dialog-actions">${edForm.idx !== null && ed.m === 1 ? `<button class="plain-button" type="button" data-ed="prova-form">▶ Prova</button><span class="ed-spacer"></span>` : ""}<button class="plain-button" type="button" data-ed="form-cancel">Annulla</button><button class="plain-button confirm" type="button" data-ed="form-save">Salva</button></div>
+      <div class="ed-dialog-actions">${edForm.idx !== null && ed.m === 1 ? `<button class="plain-button" type="button" data-ed="prova-form">▶ Prova</button>` : ""}${edForm.idx !== null && ctx === "doc" && edDocToSfuseOk(ed.doc) ? edToSfuseBtn(`data-i="${edForm.idx}"`) : ""}<span class="ed-spacer"></span><button class="plain-button" type="button" data-ed="form-cancel">Annulla</button><button class="plain-button confirm" type="button" data-ed="form-save">Salva</button></div>
     </div></div>`;
 }
 
@@ -1953,7 +1957,7 @@ async function edSessionsUsing(path) {
   return ses.list.filter(x => (x.games || []).some(g => g.src === rel)).map(x => x.name);
 }
 // Un quiz completo torna bozza: nuova bozza con lo stesso nome (o "nome 2"…), il file completo si cancella.
-async function edDocToBozza(doc, datas, asked) {
+async function edDocToBozza(doc, datas, asked, stay) {
   const spec = edSpec(), m = ed.m;
   let name = doc.name, n = 2;
   while (edG.bozze.some(b => b.name.toLowerCase() === name.toLowerCase())) name = doc.name + " " + n++;
@@ -1968,9 +1972,113 @@ async function edDocToBozza(doc, datas, asked) {
   for (const s of edG.sfuse.items) if (s.used.includes(old)) { s.used = s.used.filter(u => u !== old); edAddUsed(s, edBozzaLabel(name)); }
   await edSaveSfuse();
   doc.dirty = false;
+  if (stay) return name;
   await edGo({view: "game", m, tab: "bozze", reload: true});
   await edOpenDoc(await edReadBozza(path), "bozze");
   edMsg = asked ? `«${doc.name}» ora è tra le bozze come «${name}». Quando è pronto, «✔ Conferma bozza».` : `«${doc.name}» non era più completo: ora è tra le bozze come «${name}». Quando è pronto, «✔ Conferma bozza».`;
+}
+// Chiede conferma e rimette un quiz completo tra le bozze (dall'elenco o dal quiz aperto).
+const edUsesTxt = uses => uses.length ? `\n\nAttenzione: è nelle sessioni ${uses.map(n => "«" + n + "»").join(", ")}: lì questo gioco non parte finché non lo confermi di nuovo con lo stesso nome.` : "";
+async function edAskBozza(doc) {
+  const uses = await edSessionsUsing(doc.path);
+  if (!await fruConfirm(`Rimettere «${doc.name}» tra le bozze? Esce dai completi finché non confermi di nuovo la bozza.${doc.dirty ? "\nLe modifiche non ancora salvate passano nella bozza." : ""}${edUsesTxt(uses)}`, {ok: "↩ In bozza"})) return;
+  await edDocToBozza(doc, doc.items.map(it => it.data), true);
+}
+
+/* ---------- «↩ Nelle sfuse»: una domanda esce dal quiz e torna libera; il quiz completo torna bozza ----------
+   Si scrive sempre prima dove la domanda arriva e per ultimo dove si toglie: un errore a metà lascia un doppione, mai una domanda persa. */
+const edToSfuseBtn = attrs => `<button class="plain-button" type="button" data-ed="tosfuse" ${attrs}>↩ Nelle sfuse</button>`;
+// Il Logic non ha sfuse; i Gruppi sono solo scelte di domande che stanno già altrove.
+const edToSfuseOk = x => ed.m !== 12 && ["open-bozza", "open-file", "tab"].includes(x.act);
+const edDocToSfuseOk = doc => ed.m !== 12 && (doc.type === "bozza" || doc.totale || edSpec().kind === "groups");
+const edDocLabel = doc => doc.type === "bozza" ? edBozzaLabel(doc.name) : doc.totale ? (edCatGame(ed.m) ? "Categorie complete" : "Tutte le domande") : `Quiz «${doc.name}»`;
+const edAsSfusa = d => { const spec = edSpec(); return spec.toSfuse ? spec.toSfuse(edClone(d)) : edClone(d); };
+const edSameQ = (a, b) => { const k = d => edKey(edSpec().sum(d)) + "|" + edKey(d.a) + "|" + edKey(d.qm); return !!edKey(edSpec().sum(a)) && k(a) === k(b); };
+// Tutto il contenuto, tranne dove sta (categoria e punti).
+const edBody = d => JSON.stringify(Object.keys(d).filter(k => !["cat", "src", "points"].includes(k) && d[k] !== "" && d[k] != null).sort().map(k => [k, d[k]]));
+// La sfusa da cui viene una domanda di questo documento.
+const edSfusaOf = (doc, it) => edG.sfuse.items.find(s => s.id === it.from) || edG.sfuse.items.find(s => s.used.includes(edDocLabel(doc)) && edSameQ(s.data, it.data))
+  || edG.sfuse.items.find(s => edBody(s.data) === edBody(edAsSfusa(it.data)));
+// Il file di un risultato della ricerca; se è quello aperto si usa quello, con le sue modifiche.
+const edPathOf = x => x.act === "open-bozza" ? edG.bozze[Number(x.ds.i)]?.path : x.act === "open-file" ? edG.completi[Number(x.ds.i)]?.path : x.act === "tab" ? edTotalePath(ed.m) : "";
+const edOpenOr = async (path, read) => ed.view === "doc" && ed.doc.path === path ? ed.doc : read();
+
+// Riscrive «Quiz completi» / «Tutte le domande» con queste domande; senza più domande il file si toglie.
+function edTotText(doc, datas) {
+  if (!datas.length) return null;
+  const spec = edSpec(), text = edDocText(spec, doc.comments, doc.header, datas, spec.pool ? edCatsOf(doc.cats.filter(c => edInCat(datas, c).length), datas) : doc.cats);
+  return {text, warnings: edCheck(spec, text, spec.file)};
+}
+async function edTotWrite(doc, items, out) {
+  if (out) await edWrite(doc.path, out.text); else await edDelete(doc.path);
+  doc.items = items;
+  if (edSpec().pool) doc.cats = doc.cats.filter(c => edInCat(items.map(it => it.data), c).length);
+  doc.dirty = false;
+  edG.total = edSpec().pool ? doc.cats.length : items.length;
+}
+// Una categoria completa torna nella bozza del gioco (con lo stesso nome si uniscono); skip = la domanda che va invece nelle sfuse.
+async function edCatToBozza(doc, cat, skip) {
+  const its = doc.items.filter(it => edKey(it.data.cat) === edKey(cat)), rest = doc.items.filter(it => !its.includes(it));
+  const out = edTotText(doc, rest.map(it => it.data));
+  const path = edG.bozze[await edCatBozzaIdx()].path, b = await edOpenOr(path, () => edReadBozza(path)), lab = edBozzaLabel(b.name);
+  for (const it of its) if (it !== skip) {
+    const s = edSfusaOf(doc, it);
+    b.items.push({id: edId(), from: s?.id || null, data: edClone(it.data)});
+    if (s) { s.used = s.used.filter(u => u !== edDocLabel(doc)); edAddUsed(s, lab); }
+  }
+  if (!b.cats.some(c => edKey(c) === edKey(cat))) b.cats.push(cat);
+  edEnsureCats(b);
+  await edSaveBozza(b);
+  await edTotWrite(doc, rest, out);
+  await edSaveSfuse();
+  const e = edG.bozze.find(y => y.path === path);
+  if (e) { e.count = b.items.length; e.cats = [...b.cats]; }
+  edWarn = out?.warnings || [];
+}
+const edCatInBozza = async cat => (await edReadBozza(edG.bozze[await edCatBozzaIdx()].path)).cats.some(c => edKey(c) === edKey(cat));
+
+async function edToSfuse(doc, it, extra = "") {
+  const spec = edSpec(), catGame = doc.totale && edCatGame(ed.m), cat = it.data.cat, label = edDocLabel(doc), inDoc = ed.view === "doc" && ed.doc === doc;
+  const uses = doc.type === "file" && !doc.totale ? await edSessionsUsing(doc.path) : [];
+  const what = doc.type === "bozza" ? `Esce dalla bozza «${doc.name}» e torna libera nelle sfuse.`
+    : catGame ? `Torna nelle sfuse, e la categoria «${cat}» torna in bozza finché non la confermi di nuovo.${await edCatInBozza(cat) ? " Nella bozza c'è già una categoria con questo nome: si uniscono." : ""} I Gruppi già salvati non cambiano.`
+    : doc.totale ? "Esce da «Tutte le domande» e torna nelle sfuse. I Gruppi già salvati non cambiano."
+    : `Torna nelle sfuse, e il quiz «${doc.name}» torna in bozza finché non lo confermi di nuovo.${doc.dirty ? "\nLe altre modifiche non ancora salvate passano nella bozza." : ""}`;
+  if (!await fruConfirm(`Togliere «${spec.sum(it.data) || "(vuota)"}» da qui?\n${what}${extra}${edUsesTxt(uses)}`, {ok: "↩ Nelle sfuse"})) return;
+  const rest = doc.items.filter(x => x !== it), datas = rest.map(x => x.data);
+  const out = doc.totale && !catGame ? edTotText(doc, datas) : null;   // se il file non andrebbe bene ci si ferma qui, prima di scrivere
+  // Dov'altro è la stessa domanda: lì resta segnata.
+  const here = rest.some(x => edSameQ(x.data, it.data));
+  const others = (await edAllItems()).filter(x => edToSfuseOk(x) && edPathOf(x) !== doc.path && edSameQ(x.d, it.data))
+    .map(x => x.act === "open-bozza" ? x.where : x.act === "open-file" ? `Quiz «${x.where}»` : edCatGame(ed.m) ? "Categorie complete" : x.where);
+  const data = edAsSfusa(it.data);
+  let s = edSfusaOf(doc, it);
+  if (s) s.data = {...data, ...(edOne(s.data.cat) ? {cat: s.data.cat} : {})};
+  else edG.sfuse.items.push(s = {id: edId(), data, used: []});
+  spec.norm?.(s.data);
+  if (!here) s.used = s.used.filter(u => u !== label);
+  others.forEach(u => edAddUsed(s, u));
+  if (spec.catReg) await edRegAdd(s.data.cat);
+  await edSaveSfuse();
+  edForm = null; edErr = "";
+  let msg = "Domanda riportata nelle sfuse." + (others.length ? ` È anche in ${[...new Set(others)].join(", ")}: lì resta.` : "");
+  if (doc.type === "bozza") {
+    doc.items = rest;
+    edEnsureCats(doc); edJpSync(doc);
+    await edSaveBozza(doc);
+  } else if (catGame) { await edCatToBozza(doc, cat, it); msg += ` «${cat}» è di nuovo in bozza.`; }
+  else if (doc.totale) { await edTotWrite(doc, rest, out); edWarn = out?.warnings || []; }
+  else {
+    doc.items = rest;
+    const name = await edDocToBozza(doc, datas, true, !inDoc);
+    msg += ` «${doc.name}» è di nuovo in bozza${name && name !== doc.name ? ` come «${name}»` : ""}: quando è pronto, «✔ Conferma bozza».`;
+  }
+  const warn = edWarn;
+  await edLoadGame(ed.m);
+  edSearchAll = null;
+  if (edSearch?.m === ed.m) await edRunSearch(edSearch.q);
+  if (ed.m === 4) await edJpLoadMore();
+  edWarn = warn; edMsg = msg;
 }
 
 /* ---------- Risposte dinamiche: risposte che cambiano nel tempo ("⏳") ----------
@@ -3537,14 +3645,36 @@ async function edAction(act, ds, el) {
         break;
       }
       // Punto 86: un quiz completo torna bozza (il file completo si toglie, le domande restano tutte nella bozza).
+      case "doc-tobozza": await edAskBozza(ed.doc); edRender(); break;
+      case "cat-tobozza": {
+        const c = ed.doc.cats[Number(ds.cat)];
+        if (!c || !await fruConfirm(`Rimettere «${c}» in bozza? Esce dai quiz completi finché non la confermi di nuovo.${await edCatInBozza(c) ? " Nella bozza c'è già una categoria con questo nome: si uniscono." : ""} I Gruppi già salvati non cambiano.`, {ok: "↩ In bozza"})) break;
+        await edCatToBozza(ed.doc, c);
+        edMsg = `«${c}» ora è nella scheda «Bozza».`;
+        edRender();
+        break;
+      }
+      // Da un risultato della ricerca (data-r), da una domanda mostrata tra le sfuse (data-x) o dal quiz aperto (data-i / data-id).
+      case "tosfuse": {
+        const x = ds.r !== undefined ? edSearch?.results[Number(ds.r)] : ds.x !== undefined ? edG.jpAll?.[Number(ds.x)] : null;
+        let doc = ed.doc, it;
+        if (x) {
+          const path = edPathOf(x);
+          doc = await edOpenOr(path, () => x.act === "open-bozza" ? edReadBozza(path) : edReadDoc(ed.m, path, x.act === "open-file" ? x.where : undefined));
+          it = doc.items.find(y => JSON.stringify(y.data) === JSON.stringify(x.d));
+          if (!it) throw new Error("Questa domanda nel frattempo è cambiata: cercala di nuovo.");
+        } else it = doc?.items[edIdx(ds)];
+        if (!it) break;
+        await edToSfuse(doc, it, edForm && ovDirty ? "\nLe modifiche scritte in questa finestra e non salvate si perdono." : "");
+        edRender();
+        break;
+      }
       case "file-tobozza": {
         const c = edG.completi[Number(ds.i)];
         if (!c) break;
-        const uses = await edSessionsUsing(c.path);
-        if (!await fruConfirm(`Rimettere «${c.label}» tra le bozze? Esce dai completi finché non confermi di nuovo la bozza.${uses.length ? `\n\nAttenzione: è nelle sessioni ${uses.map(n => "«" + n + "»").join(", ")}: lì questo gioco non parte finché non lo confermi di nuovo con lo stesso nome.` : ""}`, {ok: "↩ In bozza"})) break;
         const doc = await edReadDoc(ed.m, c.path);
         doc.type = "file"; doc.path = c.path; doc.name = c.label;
-        await edDocToBozza(doc, doc.items.map(it => it.data), true);
+        await edAskBozza(doc);
         break;
       }
       case "open-bozza": await edOpenDoc(await edReadBozza(edG.bozze[Number(ds.i)].path), "bozze"); break;

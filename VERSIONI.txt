@@ -3,6 +3,13 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.20 — 26 dicembre 2026
+- «↩ Nelle sfuse» su ogni domanda che è in un quiz o in una bozza: esce da lì e torna tra le Domande sfuse. Il quiz completo
+  torna in bozza finché non lo confermi di nuovo. Lo trovi nei risultati della ricerca, nell'elenco del quiz aperto e,
+  dal tabellone, nella finestra della domanda.
+- In Cose descritte male, Dinne 20, Domande secche e Avanti un altro torna in bozza solo la categoria di quella domanda.
+- «↩ In bozza» anche dentro il quiz completo aperto e su ogni categoria dei Quiz completi.
+
 1.19.1 — 25 dicembre 2026
 - Jeopardy: una risposta con tante righe continua accanto, in più colonne, invece di rimpicciolirsi troppo. Se serve, il
   riquadro della risposta diventa più alto.
