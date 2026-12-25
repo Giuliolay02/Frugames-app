@@ -3,6 +3,24 @@ Il numero della versione si vede in fondo alla schermata d'inizio e nella finest
 "📦 Trasferisci quiz". Se sul tablet o sul telefono vedi un numero più vecchio di quello
 del PC, chiudi e riapri l'app con internet (anche due volte) per aggiornarla.
 
+1.19 — 25 dicembre 2026
+- Jeopardy: scegli in quale categoria va l'intero tabellone (Generale, Calcio…). In cima alla bozza o al Jeopardy completo
+  c'è «📁 Categoria del Jeopardy» con «Cambia»; nei Completi c'è il pulsante «📁 Categoria» su ognuno.
+- Jeopardy: nei Completi, «📁 Categorie dei Jeopardy» serve a crearle, rinominarle, dare un colore, metterle in ordine ed
+  eliminarle. Eliminandone una, i suoi Jeopardy passano in «Altri».
+- Jeopardy: nell'editor il sottotitolo si legge negli elenchi e sul tabellone, in un'etichetta sopra la domanda.
+- Jeopardy: nel tabellone dell'editor ogni domanda sta nella riga del suo punteggio. Se manca la 300, la casella vuota è
+  quella della 300, e non più l'ultima in basso.
+- Jeopardy: dal tabellone dell'editor puoi anche eliminare una categoria: clicca il suo nome, poi «🗑 Elimina la categoria».
+- Jeopardy: in «Domande sfuse» vedi solo quelle libere. Con «+ In bozza» e «+ Nei quiz» aggiungi all'elenco quelle delle
+  bozze e dei Jeopardy completi, con scritto dove si trovano.
+- Jeopardy: gli stessi due tasti sono anche in «Aggiungi dalle sfuse», che non mostra più le domande già presenti nel quiz
+  che stai scrivendo.
+- Tutti i giochi: gli a capo nelle domande e nelle risposte restano anche nel quiz completo e si vedono nel gioco.
+- Jeopardy: una risposta lunga si rimpicciolisce per stare tutta nella casella, come già faceva la domanda.
+- Jeopardy: le opzioni «•» lasciate vuote non compaiono più come risposte finte.
+- Editor: le righe di pulsanti sopra gli elenchi non si toccano più.
+
 1.18 — 24 dicembre 2026
 - Jeopardy: ogni domanda può avere un sottotitolo. Si scrive nell'editor, nella finestra della domanda. Sul tabellone non
   si vede: compare quando apri la casella, sotto la categoria e il punteggio. Nel Bonanza prima del sottotitolo c'è la

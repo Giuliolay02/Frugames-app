@@ -765,6 +765,7 @@
     .jp-head { flex: none; max-width: 100%; letter-spacing: .12em; font-size: clamp(1.4rem, 3.2vw, 2.1rem); line-height: 1.2; overflow-wrap: anywhere; }
     .jp-sub { margin-top: .25em; letter-spacing: normal; text-transform: none; font-weight: 700; font-size: .65em; line-height: 1.3; }
     .jp-q-text { flex: 1; min-height: 0; width: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(clamp(1.5rem, 3.4vw, 3.1rem) * var(--q-k, 1)); font-weight: 800; line-height: 1.25; text-wrap: balance; }
+    .nl { white-space: pre-line; }
     .jp-q-text p, .jp-q-answer p { margin: .15em 0; }
     .jp-q-text img, .jp-q-answer img { max-width: 100%; max-height: 38vh; height: auto; object-fit: contain; border-radius: 10px; }
     .jp-q-text iframe, .jp-q-answer iframe { max-width: 100%; border: 0; border-radius: 10px; }
@@ -772,7 +773,7 @@
     .jp-media img, .jp-media video { max-width: 100%; max-height: 42vh; border-radius: 12px; }
     .jp-q-answer .jp-media img, .jp-q-answer .jp-media video { max-height: 26vh; }
     .jp-media audio { width: min(100%, 520px); }
-    .jp-q-answer { flex: none; max-width: 100%; max-height: 40%; overflow: auto; font-size: clamp(1.3rem, 2.8vw, 2.5rem); font-weight: 900; line-height: 1.2; }
+    .jp-q-answer { flex: none; max-width: 100%; max-height: 40%; overflow: auto; font-size: calc(clamp(1.3rem, 2.8vw, 2.5rem) * var(--a-k, 1)); font-weight: 900; line-height: 1.2; }
     .jp-q-answer.is-shown { background: #1f9d5530; border: 2px solid #8ff0b7; border-radius: 16px; padding: 8px 30px 12px; animation: opt-pop .5s ease-out; }
     .jp-q-label { letter-spacing: .2em; text-transform: uppercase; font-weight: 850; color: #8ff0b7; font-size: .85rem; margin-bottom: 4px; }
     .jp-q-bar { flex: none; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -838,6 +839,10 @@
     @media (max-width: 780px) { .jp-board { gap: 5px; } .jp-cat { min-height: 40px; padding: 4px; } .jp-team { min-width: 0; } }
     /* Telefono in orizzontale (circa 873×393): poca altezza, quindi tutto più basso perché le caselle restino leggibili. */
     @media (orientation: landscape) and (max-height: 500px) {
+      #jp-main .jp-q { gap: 6px; }
+      #jp-main .jp-q-answer { max-height: 46%; line-height: 1.12; }
+      #jp-main .jp-q-answer.is-shown { padding: 4px 24px 6px; }
+      #jp-main .jp-q-answer .jp-q-label { font-size: .7rem; margin-bottom: 0; }
       .app:has(.view.jp:not(.is-leaving)) { padding: 6px 0; }
       .view.jp { gap: 6px; }
       .jp-panel { padding: 6px !important; }
@@ -995,6 +1000,15 @@
     let step = -1;
     let activeView = null;
 
+    // Gli a capo dentro domande e risposte ("↵" nei file dei quiz) tornano a capo in tutti i lettori (nlBack è in editor.js).
+    for (const n of ["parseScossa", "parseNumero", "parseDescritti", "parseAnime", "parseCategorie", "parseTolkien", "parseSbaglia", "parseRebus", "parseTop5", "parseLogic", "parsePp", "parseTv", "parseAtempo", "parseJeopardy"]) {
+      const read = window[n];
+      window[n] = (...a) => nlBack(read(...a));
+    }
+    // Per mostrarli: testo già sicuro (nlHtml) o da rendere sicuro (escNl).
+    const nlHtml = html => html && html.includes("\n") && !/<[a-z]/i.test(html) ? `<span class="nl">${html}</span>` : html;
+    const escNl = s => nlHtml(escapeHtml(s));
+
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[char]);
     }
@@ -1126,7 +1140,7 @@
         if (st.over) cls.push("show-val");
         const locked = st.over || st.correct.includes(i);
         return `<button type="button" class="${cls.join(" ")}" data-action="opt" data-i="${i}" ${locked ? "disabled" : ""}>
-          <span class="opt-name">${escapeHtml(o.name)}</span>
+          <span class="opt-name">${escNl(o.name)}</span>
           <span class="opt-val">${o.stat ? `<span class="opt-stat">${escapeHtml(o.stat)}</span>` : ""}<span class="opt-pts">${o.wrong ? "NO" : ptsLabel(o.points)}</span></span>
         </button>`;
       }).join("");
@@ -1163,7 +1177,7 @@
           <div class="game-panel scossa-panel">
             <div class="scossa-head">
               <div class="scossa-cat">${escapeHtml(q.category)}</div>
-              <h2 class="scossa-question">${escapeHtml(q.question)}</h2>
+              <h2 class="scossa-question">${escNl(q.question)}</h2>
             </div>
             <div class="scossa-grid" id="scossa-grid" style="--opt-rows: ${Math.ceil(q.options.length / 2)}">${optionsHtml(q, st)}</div>
             <div class="scossa-bar" id="scossa-bar">${statusHtml(q, st)}</div>
@@ -1411,7 +1425,7 @@
       // A pari distanza la posizione in classifica è condivisa.
       const pos = i => 1 + dist.filter(d => d < dist[i]).length;
       return `<div class="g3-truth-label">Risposta esatta</div>
-        <div class="g3-truth-value">${escapeHtml(q.answerText)}</div>${(typeof fruNoteHtml === "function" ? fruNoteHtml(3, q.question) : "")}
+        <div class="g3-truth-value">${escNl(q.answerText)}</div>${(typeof fruNoteHtml === "function" ? fruNoteHtml(3, q.question) : "")}
         <ol class="g3-rank">${rank.map(i => `<li>${pos(i)}. ${escapeHtml(g3Players[i])} — ${formatNum(st.values[i])} (±${formatNum(dist[i])})</li>`).join("")}</ol>`;
     }
 
@@ -1447,7 +1461,7 @@
           </div>
           <div class="game-panel scossa-panel">
             <div class="scossa-head">
-              <h2 class="scossa-question">${escapeHtml(q.question)}</h2>
+              <h2 class="scossa-question">${escNl(q.question)}</h2>
             </div>
             <div class="g3-grid ${g3IsFinal(st) ? "is-final" : ""}" id="g3-grid" style="--final-cols: ${Math.min(4, g3FinalCount(st))}">${g3CardsHtml(st)}</div>
             <div class="g3-truth" id="g3-truth">${g3TruthHtml(q, st)}</div>
@@ -2046,10 +2060,11 @@
     }
     function jpFormatQ(html) {
       const mc = jpSplitMc(html || "");
-      if (!mc) return html;
+      // Una sola opzione "•": non è a scelta multipla, ma va comunque a capo.
+      if (!mc) return nlHtml(html && !/<[a-z]/i.test(html) ? html.replace(/\s+•\s+/g, "\n• ") : html);
       const long = mc.opts.some(o => o.length > 42);
-      return `<div class="jp-mc-q">${mc.q}</div>
-        <ol class="jp-mc ${long ? "jp-mc--one" : ""}">${mc.opts.map((o, i) => `<li><span class="jp-mc-l">${"ABCDEFGH"[i]}</span><span>${o}</span></li>`).join("")}</ol>`;
+      return `<div class="jp-mc-q">${nlHtml(mc.q)}</div>
+        <ol class="jp-mc ${long ? "jp-mc--one" : ""}">${mc.opts.map((o, i) => `<li><span class="jp-mc-l">${"ABCDEFGH"[i]}</span><span>${nlHtml(o)}</span></li>`).join("")}</ol>`;
     }
 
     function jpLoadSaved(file) {
@@ -2222,7 +2237,7 @@
       return `<div class="jp-q">
           <div class="scossa-cat jp-head">${escapeHtml(jp.cats[c].name)} · ${item.points}${sub ? `<div class="jp-sub">${escapeHtml(sub)}</div>` : ""}</div>
           <div class="jp-q-text">${jpFormatQ(item.q)}${jpMediaHtml(item.qm)}</div>
-          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${item.a || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
+          <div class="jp-q-answer ${revealed ? "is-shown" : ""}">${revealed ? `<div class="jp-q-label">Risposta</div>${nlHtml(item.a) || (item.am ? "" : "—")}${jpMediaHtml(item.am)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(4, item.q) : "")}` : ""}</div>
           <div class="jp-q-bar">
             ${revealed ? "" : `<button class="plain-button confirm" type="button" data-action="jpreveal">Mostra risposta<span class="key-hint"> (Ctrl)</span></button>`}
             <button class="plain-button" type="button" data-action="jpclose">← Torna al tabellone (Esc)</button>
@@ -2535,7 +2550,7 @@
       const item = brItems()[step], st = brStates[step];
       const shown = st.revealed ? item.clues.length : st.shown;
       const clues = item.clues.map((c, k) => k < shown
-        ? `<div class="br-clue ${k === shown - 1 && !st.revealed ? "is-current" : ""}">${mode === 5 ? `<span class="br-badge">${ptsLabel(c.n)}</span>` : ""}<span>${escapeHtml(c.text)}</span></div>`
+        ? `<div class="br-clue ${k === shown - 1 && !st.revealed ? "is-current" : ""}">${mode === 5 ? `<span class="br-badge">${ptsLabel(c.n)}</span>` : ""}<span>${escNl(c.text)}</span></div>`
         : `<div class="br-clue is-hidden"><span class="br-badge">${ptsLabel(c.n)}</span><span>Indizio nascosto</span></div>`).join("");
       return `${clues}
         <div class="jp-q-answer ${st.revealed ? "is-shown" : ""}">${st.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(item.title)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(mode, item.title) : "")}` : ""}</div>`;
@@ -2611,8 +2626,8 @@
           ${over
             ? `<div class="br-review-head">Riepilogo: clic su una risposta per correggerla</div>
                <div class="br-log">${brCur.log.length ? brCur.log.map((e, k) => `<button type="button" class="${e.right ? "is-right" : "is-wrong"}" data-action="brtoggle" data-k="${k}"><b>${e.right ? "✓" : "✗"}</b><span>${escapeHtml(cat.qs[e.q].q)}<br><small>${escapeHtml(cat.qs[e.q].a)}</small></span></button>`).join("") : "<p>Nessuna risposta data.</p>"}</div>`
-            : `<div class="jp-q-text">${escapeHtml(q.q)}</div>
-               <div class="jp-q-answer ${brCur.revealed ? "is-shown" : ""}">${brCur.revealed ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(7, q.q) : "")}` : ""}</div>`}
+            : `<div class="jp-q-text">${escNl(q.q)}</div>
+               <div class="jp-q-answer ${brCur.revealed ? "is-shown" : ""}">${brCur.revealed ? `<div class="jp-q-label">Risposta</div>${escNl(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(7, q.q) : "")}` : ""}</div>`}
           <div class="jp-q-bar">
             ${over
               ? `<span class="br-timeup">${brCur.done ? "✔ Categoria completata" : "⏰ Tempo scaduto!"} · ${brCur.got} ${brCur.got === 1 ? "risposta giusta" : "risposte giuste"}</span>
@@ -2672,16 +2687,23 @@
     // Testo della domanda (Jeopardy, Domande a tempo): se non sta, si rimpicciolisce (--q-k) invece di scorrere.
     // Le domande con immagini o video restano come sono.
     function qFit(view = activeView) {
+      // Prima la risposta del Jeopardy (con gli a capo può avere tante righe): --a-k. Poi la domanda, nello spazio che resta.
+      view?.querySelectorAll("#jp-main .jp-q-answer.is-shown").forEach(el => qFitOne(el, el, "--a-k"));
       view?.querySelectorAll(".jp-q-text").forEach(el => {
-        if (el.querySelector("img, iframe, video, audio")) return;
         // In Domande a tempo si rimpicciolisce anche la risposta (la variabile sta sul riquadro), così restano in proporzione.
-        const box = el.closest("#at-main") || el;
-        const fits = k => { box.style.setProperty("--q-k", k); return el.scrollHeight <= el.clientHeight; };
-        if (fits(1)) return;
+        qFitOne(el, el.closest("#at-main") || el, "--q-k");
+      });
+    }
+    function qFitOne(el, box, name) {
+      if (el.querySelector("img, iframe, video, audio")) return;
+      const fits = k => { box.style.setProperty(name, k); return el.scrollHeight <= el.clientHeight; };
+      el.style.overflow = "hidden";   // la barra di scorrimento, comparendo, restringe il testo e falsa la misura
+      if (!fits(1)) {
         let lo = .3, hi = 1;
         while (hi - lo > .01) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
         fits(lo);
-      });
+      }
+      el.style.overflow = "";
     }
     addEventListener("resize", () => qFit());
 
@@ -2992,7 +3014,7 @@
       };
       return `<div class="tk-name">${escapeHtml(item.name)}</div>
         <div class="tk-choices">${btn("A")}${btn("T")}</div>
-        <div class="tk-result ${choice ? "is-shown" : ""}">${choice ? `<div class="tk-verdict ${choice === item.kind ? "ok" : "ko"}">${choice === item.kind ? "✓ Giusto!" : "✗ Sbagliato!"} È ${item.kind === "A" ? "un farmaco" : "un personaggio di Tolkien"}</div><p>${escapeHtml(item.desc)}</p>` : ""}</div>`;
+        <div class="tk-result ${choice ? "is-shown" : ""}">${choice ? `<div class="tk-verdict ${choice === item.kind ? "ok" : "ko"}">${choice === item.kind ? "✓ Giusto!" : "✗ Sbagliato!"} È ${item.kind === "A" ? "un farmaco" : "un personaggio di Tolkien"}</div><p>${escNl(item.desc)}</p>` : ""}</div>`;
     }
 
     // Statistiche di fine partita: contano solo i nomi a cui si è risposto.
@@ -3245,7 +3267,7 @@
             <div class="sb-card ${last ? "is-last" : ""} ${paused ? "is-paused" : ""}">
               ${last ? `<div class="sb-lastbadge">🏆 ULTIMA DOMANDA 🏆</div>` : ""}
               ${it.cat && it.cat !== "Senza categoria" && !paused ? `<div class="scossa-cat">${escapeHtml(it.cat)}</div>` : ""}
-              <div class="sb-q">${paused ? "⏸ In pausa" : `${escapeHtml(L)} o ${escapeHtml(R)}. ${escapeHtml(it.q.charAt(0).toUpperCase() + it.q.slice(1))}`}</div>
+              <div class="sb-q">${paused ? "⏸ In pausa" : `${escapeHtml(L)} o ${escapeHtml(R)}. ${escNl(it.q.charAt(0).toUpperCase() + it.q.slice(1))}`}</div>
               ${paused ? "" : `<div class="sb-answers">${ans("L", L)}${ans("R", R)}</div>`}
             </div>
             <div class="sb-actions">
@@ -3303,7 +3325,7 @@
     }
 
     const rbSolutionHtml = item => /^\?+$/.test(item.solution) || !item.solution
-      ? `<span class="rb-missing">Soluzione non ancora scritta in rebus.txt</span>` : escapeHtml(item.solution);
+      ? `<span class="rb-missing">Soluzione non ancora scritta in rebus.txt</span>` : escNl(item.solution);
 
     function rbHtml() {
       if (brInSetup) return brSetupHtml();
@@ -3411,7 +3433,7 @@
         <section class="view game br">
           ${brTop(`${escapeHtml(gameTitle(11))} · <strong>${step + 1}</strong> / ${brItems().length}`)}
           <div class="game-panel scossa-panel t5-panel">
-            <div class="t5-q">${escapeHtml(q.q)}</div>
+            <div class="t5-q">${escNl(q.q)}</div>
             <div class="t5-list" id="t5-list">${t5ListHtml()}</div>
             <div class="t5-guess">
               ${brSetup.tel && typeof telBtn === "function" ? telBtn() + `<button class="plain-button" type="button" data-action="t5pass">⏭ Passa il turno</button><button class="plain-button" type="button" data-action="t5tel" data-v="" title="Una casella per tutti: scrive il presentatore">✍️ Casella</button>` : `<input class="t5-input" type="text" autocomplete="off" placeholder="Scrivi la risposta…" aria-label="Risposta da controllare">
@@ -3657,7 +3679,7 @@
           if (!cell) { body += `<div class="lg-cell is-empty"></div>`; continue; }
           const open = lgState.open.has(id), shown = open || lgState.revealed;
           body += `<button class="lg-cell ${open ? "is-open" : shown ? "is-revealed" : "is-locked"} ${lgState.sel === id ? "is-sel" : ""}" type="button" data-action="lgcell" data-id="${id}">
-              ${shown ? `<span class="lg-name">${escapeHtml(cell.name)}</span><span class="lg-clue-wrap">${cell.clue ? `<span class="lg-clue">${escapeHtml(cell.clue)}</span>` : ""}</span>` : `<span class="lg-id">${id}</span>`}
+              ${shown ? `<span class="lg-name">${escapeHtml(cell.name)}</span><span class="lg-clue-wrap">${cell.clue ? `<span class="lg-clue">${escNl(cell.clue)}</span>` : ""}</span>` : `<span class="lg-id">${id}</span>`}
             </button>`;
         }
       }
@@ -3765,7 +3787,7 @@
       const overlay = document.createElement("div");
       overlay.className = "lg-zoom";
       overlay.dataset.action = "lgunzoom";
-      overlay.innerHTML = `<div class="lg-zoom-card"><div class="lg-zoom-name"><span class="lg-zoom-id">${id}</span>${escapeHtml(cell.name)}</div>${cell.clue ? `<p class="lg-zoom-clue">${escapeHtml(cell.clue)}</p>` : ""}</div>`;
+      overlay.innerHTML = `<div class="lg-zoom-card"><div class="lg-zoom-name"><span class="lg-zoom-id">${id}</span>${escapeHtml(cell.name)}</div>${cell.clue ? `<p class="lg-zoom-clue">${escNl(cell.clue)}</p>` : ""}</div>`;
       activeView.appendChild(overlay);
       if (!MOTION) return;
       const card = overlay.firstElementChild, a = src.getBoundingClientRect(), b = card.getBoundingClientRect();
@@ -4093,7 +4115,7 @@
         const prev = s.last && s.last.result !== "pass" ? pp.letters[s.last.i] : null;
         center = `<div class="pp-time ${ppLeft() <= 10000 ? "is-low" : ""}" id="pp-time">${ppFmt(ppLeft())}</div>
             <span class="pp-hint">${x.contains ? "Contiene la" : "Inizia con la"} ${x.L}</span>
-            <p class="pp-def ${x.def.length > 90 ? "is-long" : ""}">${escapeHtml(ppCap(x.def))}</p>
+            <p class="pp-def ${x.def.length > 90 ? "is-long" : ""}">${escNl(ppCap(x.def))}</p>
             ${s.peek ? `<span class="pp-peek">${escapeHtml(x.ans)}</span>` : ""}
             ${prev ? `<span class="pp-last ${s.last.result}">${s.last.result === "ok" ? "✓" : "✗ era"} ${escapeHtml(prev.ans)}</span>` : ""}`;
         below = `<div class="pp-controls">
@@ -4260,7 +4282,7 @@
         else if (wrong) cls.push("is-hit");
         else if (st.selected === i) cls.push("is-selected");
         return `<button type="button" class="${cls.join(" ")}" data-action="tvopt" data-i="${i}" ${st.over || wrong ? "disabled" : ""}>
-          <span class="opt-name"><span class="tv-letter">${TV_LETTERS[i]}</span><span>${escapeHtml(o.text)}</span></span>
+          <span class="opt-name"><span class="tv-letter">${TV_LETTERS[i]}</span><span>${escNl(o.text)}</span></span>
         </button>`;
       }).join("");
     }
@@ -4293,7 +4315,7 @@
           </div>
           <div class="game-panel scossa-panel">
             <div class="turn-banner" id="tv-turn">${tvTurnHtml()}</div>
-            <div class="scossa-head"><h2 class="scossa-question">${escapeHtml(q.q)}</h2></div>
+            <div class="scossa-head"><h2 class="scossa-question">${escNl(q.q)}</h2></div>
             <div class="scossa-grid" id="tv-grid" style="--opt-rows: ${Math.ceil(q.opts.length / 2)}">${tvOptsHtml()}</div>
             <div class="scossa-bar" id="tv-bar">${tvBarHtml()}</div>
           </div>
@@ -4598,8 +4620,8 @@
           <div class="scossa-cat">Domanda ${atCur + 1} / ${n}${done !== null ? ` · ✓ indovinata da ${escapeHtml(brPlayers[done]?.name || "")}` : ""}${pause ? ` · <span class="at-pause-label">⏸ Pausa</span>` : ""}</div>
           <div class="turn-banner">${over ? `⏰ Tempo finito per <strong>${who}</strong>` : `Tocca a <strong>${who}</strong>`}</div>
           ${atTimersHtml(pause)}
-          <div class="jp-q-text ${done !== null ? "at-done" : ""}">${escapeHtml(q.q)}</div>
-          <div class="jp-q-answer ${atPeek ? "is-shown" : ""}">${atPeek ? `<div class="jp-q-label">Risposta</div>${escapeHtml(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(15, q.q) : "")}` : ""}</div>
+          <div class="jp-q-text ${done !== null ? "at-done" : ""}">${escNl(q.q)}</div>
+          <div class="jp-q-answer ${atPeek ? "is-shown" : ""}">${atPeek ? `<div class="jp-q-label">Risposta</div>${escNl(q.a)}${(typeof fruNoteHtml === "function" ? fruNoteHtml(15, q.q) : "")}` : ""}</div>
           ${pause ? atPauseHtml(done) : ""}
           <div class="jp-q-bar">
             ${pause
